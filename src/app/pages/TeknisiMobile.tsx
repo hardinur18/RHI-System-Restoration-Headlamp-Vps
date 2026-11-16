@@ -55,11 +55,11 @@ import {
   DropdownMenuTrigger,
 } from "../components/ui/dropdown-menu";
 import { toast } from 'sonner';
-import { supabase } from '../../lib/supabaseClient';
 import { getDistance } from '../../utils/mapUtils';
 import { isTechnicianRole } from '@/app/data/roleHelpers';
 import { getSessionBackedEdgeHeaders } from '@/app/services/internal/sessionClientHeaders';
 import { buildMakeServerUrl } from '@/app/services/internal/functionsBaseUrl';
+import { removeOrderMedia, uploadOrderMedia, type OrderMediaCategory } from '@/app/services/orderMediaService';
 
 const LazyMapCard = React.lazy(() =>
   import('../components/ui/MapCard').then((module) => ({ default: module.MapCard }))
@@ -1205,40 +1205,20 @@ function JobDetailSheet({
     };
 
     // Helper: Upload file to storage
-    const uploadFileToStorage = async (file: File | Blob, folder: string): Promise<string | null> => {
+    const uploadFileToStorage = async (file: File | Blob, folder: OrderMediaCategory): Promise<string | null> => {
         try {
-            const fileExt = file instanceof File ? file.name.split('.').pop() : 'png';
-            const fileName = `${Math.random().toString(36).substring(2, 15)}_${Date.now()}.${fileExt}`;
-            const filePath = `${order.id}/${folder}/${fileName}`;
-
-            const { error: uploadError } = await supabase.storage
-                .from('orders')
-                .upload(filePath, file);
-
-            if (uploadError) throw uploadError;
-
-            const { data } = supabase.storage
-                .from('orders')
-                .getPublicUrl(filePath);
-
-            return data.publicUrl;
+            const result = await uploadOrderMedia(order.id, folder, file);
+            return result.url;
         } catch (error) {
             console.error('Upload error:', error);
-            return null;
+            throw error;
         }
     };
 
-    const deleteFilesFromStorage = async (urls: string[]) => {
+    const deleteFilesFromStorage = async (urls: string[], category: OrderMediaCategory) => {
         if (urls.length === 0) return;
         try {
-            const paths = urls.map(url => {
-                const parts = url.split('/orders/');
-                return parts.length > 1 ? parts[1] : null;
-            }).filter(Boolean) as string[];
-
-            if (paths.length > 0) {
-                await supabase.storage.from('orders').remove(paths);
-            }
+            await removeOrderMedia(order.id, category, urls);
         } catch (e) {
             console.error("Delete files error", e);
         }
@@ -1289,10 +1269,15 @@ function JobDetailSheet({
         }
 
         setIsUploading(true);
+        const newlyUploadedUrls: string[] = [];
         try {
             const uploadedUrls = await Promise.all(
                 validPhotos.map(async (p) => {
-                    if (p.file) return await uploadFileToStorage(p.file, 'before');
+                    if (p.file) {
+                        const url = await uploadFileToStorage(p.file, 'before');
+                        if (url) newlyUploadedUrls.push(url);
+                        return url;
+                    }
                     return null;
                 })
             );
@@ -1305,6 +1290,7 @@ function JobDetailSheet({
             setShowBeforeUpload(false);
             setBeforePhotos([]); // Clear local state after success
         } catch (e) {
+            await deleteFilesFromStorage(newlyUploadedUrls, 'before');
             toast.error("Gagal upload foto/update status");
         } finally {
             setIsUploading(false);
@@ -1323,16 +1309,23 @@ function JobDetailSheet({
         }
 
         setIsUploading(true);
+        const newlyUploadedAfterUrls: string[] = [];
+        const newlyUploadedSignatureUrls: string[] = [];
         try {
             const uploadedAfterUrls = await Promise.all(
                 validPhotos.map(async (p) => {
-                    if (p.file) return await uploadFileToStorage(p.file, 'after');
+                    if (p.file) {
+                        const url = await uploadFileToStorage(p.file, 'after');
+                        if (url) newlyUploadedAfterUrls.push(url);
+                        return url;
+                    }
                     return null;
                 })
             );
             const finalAfterUrls = uploadedAfterUrls.filter((u): u is string => !!u);
 
             const sigUrl = await uploadFileToStorage(signature.blob, 'signature');
+            if (sigUrl) newlyUploadedSignatureUrls.push(sigUrl);
 
             if (finalAfterUrls.length === 0 || !sigUrl) throw new Error("Upload failed");
 
@@ -1347,6 +1340,10 @@ function JobDetailSheet({
             setSignature(null);
             setNote('');
         } catch (e) {
+            await Promise.all([
+                deleteFilesFromStorage(newlyUploadedAfterUrls, 'after'),
+                deleteFilesFromStorage(newlyUploadedSignatureUrls, 'signature'),
+            ]);
             toast.error("Gagal submit laporan");
         } finally {
             setIsUploading(false);
@@ -1361,6 +1358,7 @@ function JobDetailSheet({
         }
 
         setIsUploading(true);
+        const newlyUploadedUrls: string[] = [];
         try {
             const currentOrderPhotos = order.photos?.after || [];
             
@@ -1370,7 +1368,9 @@ function JobDetailSheet({
                     if (p.isExisting && p.url) {
                         return p.url;
                     } else if (p.file) {
-                        return await uploadFileToStorage(p.file, 'after');
+                        const url = await uploadFileToStorage(p.file, 'after');
+                        if (url) newlyUploadedUrls.push(url);
+                        return url;
                     }
                     return null;
                 })
@@ -1378,21 +1378,21 @@ function JobDetailSheet({
             
             const finalUrls = processedPhotos.filter((u): u is string => !!u);
             
-            // 2. Identify Deleted Photos (to remove from storage)
+            // 2. Identify deleted photos. Remove only after the order update succeeds.
             // Any URL in currentOrderPhotos that is NOT in finalUrls should be deleted
             const urlsToDelete = currentOrderPhotos.filter((url: string) => !finalUrls.includes(url));
-            if (urlsToDelete.length > 0) {
-                await deleteFilesFromStorage(urlsToDelete);
-            }
-
-            // 3. Update Order
+            // 3. Update order before deleting old objects so a failed save never breaks existing photos.
             await onUpdateStatus('qc', { afterPhotos: finalUrls });
+            if (urlsToDelete.length > 0) {
+                await deleteFilesFromStorage(urlsToDelete, 'after');
+            }
             
             setIsEditing(false);
             setAfterPhotos([]);
             toast.success("Foto berhasil diperbarui");
         } catch (e) {
             console.error(e);
+            await deleteFilesFromStorage(newlyUploadedUrls, 'after');
             toast.error("Gagal menyimpan perubahan foto");
         } finally {
             setIsUploading(false);

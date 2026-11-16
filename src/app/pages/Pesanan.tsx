@@ -109,6 +109,7 @@ import {
 } from './orders/orderDocumentation';
 import { OrderPhotoViewerDialog } from './orders/OrderPhotoViewerDialog';
 import { prepareOrderPaymentProofUpload, validateOrderPaymentProofFile } from './orders/orderPhotoUpload';
+import { removeOrderMedia, uploadOrderMedia } from '@/app/services/orderMediaService';
 import {
   ORDER_ACTION_ICON_CLASS,
   ORDER_MENU_CONTENT_CLASS,
@@ -746,45 +747,23 @@ export function Pesanan() {
   );
 
   // --- Upload ---
-  const uploadToStorage = async (file: File, path: string) => {
-    try {
-      const rawExt = file.name.split('.').pop()?.toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg';
-      const fileExt = rawExt === 'jpeg' ? 'jpg' : rawExt;
-      const randomPart =
-        typeof crypto !== 'undefined' && 'randomUUID' in crypto
-          ? crypto.randomUUID()
-          : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
-      const fileName = `${path}/${Date.now()}-${randomPart}.${fileExt}`;
-      const { error: uploadError } = await supabase.storage.from('orders').upload(fileName, file, {
-        cacheControl: '31536000',
-        contentType: file.type || undefined,
-        upsert: false,
-      });
-      if (uploadError) throw uploadError;
-      const { data } = supabase.storage.from('orders').getPublicUrl(fileName);
-      return data.publicUrl;
-    } catch (e: unknown) {
-      console.error('Upload failed:', e);
-      throw e;
-    }
-  };
-
   const handleSavePaymentProof = async () => {
     if (!photoViewerOrder || uploadedFiles.length === 0) return;
     setIsUploading(true);
+    let uploadedUrls: string[] = [];
     try {
       const preparedFiles = await Promise.all(
         uploadedFiles.map((file, index) => prepareOrderPaymentProofUpload(file, index))
       );
-      const uploadPromises = preparedFiles.map(file =>
-        uploadToStorage(file, `${photoViewerOrder.id}/payment`)
+      const uploaded = await Promise.all(
+        preparedFiles.map(file => uploadOrderMedia(photoViewerOrder.id, 'payment', file))
       );
-      const newPhotos = await Promise.all(uploadPromises);
+      uploadedUrls = uploaded.map(item => item.url);
       const currentPhotos = photoViewerOrder.photos || {};
       const existingPaymentPhotos = currentPhotos.payment || [];
       const updatedPhotos = {
         ...currentPhotos,
-        payment: [...existingPaymentPhotos, ...newPhotos],
+        payment: [...existingPaymentPhotos, ...uploadedUrls],
         paymentDeleted: false,
         paymentDeletedAt: undefined,
       };
@@ -793,6 +772,11 @@ export function Pesanan() {
       toast.success("Bukti pembayaran berhasil diupload");
       setUploadedFiles([]);
     } catch (e: unknown) {
+      if (uploadedUrls.length > 0) {
+        await removeOrderMedia(photoViewerOrder.id, 'payment', uploadedUrls).catch((cleanupError) => {
+          console.warn('Failed to clean up detached payment proof files:', cleanupError);
+        });
+      }
       toast.error(getOrderCrudErrorMessage(e, 'Gagal upload bukti pembayaran'));
     } finally {
       setIsUploading(false);

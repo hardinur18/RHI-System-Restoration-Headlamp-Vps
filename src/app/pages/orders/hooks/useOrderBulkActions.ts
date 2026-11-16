@@ -4,7 +4,7 @@ import { Order, ServiceType, User } from '../../master-data/data';
 import { isReasonRequiredStatus } from '../cancelReasonOptions';
 import { getOrderCrudErrorMessage } from '../orderCrudErrors';
 import { logActivity } from '@/app/services/auditService';
-import { supabase } from '@/lib/supabaseClient';
+import { removeOrderMedia } from '@/app/services/orderMediaService';
 
 interface UseOrderBulkActionsParams {
   orders: Order[];
@@ -99,7 +99,7 @@ export function useOrderBulkActions({
         }
 
         const updates: Partial<Order> = {};
-        let paymentProofPathsToRemove: string[] = [];
+        let paymentProofFilesToRemove: string[] = [];
         if (bulkField === 'technicianId') updates.technicianId = bulkValue;
         else if (bulkField === 'csId') updates.csId = bulkValue;
         else if (bulkField === 'advertiserId') updates.advertiserId = bulkValue;
@@ -115,20 +115,16 @@ export function useOrderBulkActions({
           const paymentPhotos = currentPhotos.payment || [];
 
           if (paymentPhotos.length > 0) {
-            paymentProofPathsToRemove = paymentPhotos.map((url: string) => {
-              const parts = url.split('/public/orders/');
-              return parts.length > 1 ? parts[1] : null;
-            }).filter((path): path is string => Boolean(path));
+            paymentProofFilesToRemove = [...paymentPhotos];
           }
           updates.photos = { ...currentPhotos, payment: [], paymentDeleted: true, paymentDeletedAt: new Date().toISOString() };
         }
 
         await updateOrder({ ...order, ...updates });
-        if (paymentProofPathsToRemove.length > 0) {
-          const { error: storageError } = await supabase.storage.from('orders').remove(paymentProofPathsToRemove);
-          if (storageError) {
+        if (paymentProofFilesToRemove.length > 0) {
+          await removeOrderMedia(order.id, 'payment', paymentProofFilesToRemove).catch((storageError) => {
             console.warn('Failed to remove detached payment proof files:', storageError);
-          }
+          });
         }
         successCount++;
       } catch (error: unknown) {

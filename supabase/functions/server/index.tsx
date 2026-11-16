@@ -62,6 +62,198 @@ import {
 } from "../../../utils/leadDuplicate.ts";
 
 const app = new Hono();
+// ORDER_MEDIA_ROUTE_START
+
+const ORDER_MEDIA_BUCKET = "orders";
+const ORDER_MEDIA_MAX_BYTES = 10 * 1024 * 1024;
+const ORDER_MEDIA_ALLOWED_TYPES = new Map([
+  ["image/jpeg", "jpg"],
+  ["image/jpg", "jpg"],
+  ["image/png", "png"],
+  ["image/webp", "webp"],
+]);
+const ORDER_MEDIA_CATEGORIES = new Set(["payment", "before", "after", "signature"]);
+
+type OrderMediaCategory = "payment" | "before" | "after" | "signature";
+type OrderMediaOrder = { id: string; technician_id?: string | null };
+type OrderMediaRequester = {
+  authUser: { id: string };
+  isOwner: boolean;
+  permissions: Set<string>;
+  actorName: string;
+};
+type OrderMediaAuthResult = {
+  requester: OrderMediaRequester | null;
+  response: Response | null;
+};
+type OrderMediaDependencies = {
+  supabase: any;
+  requireAuthorizedRequester: (c: any) => Promise<OrderMediaAuthResult>;
+  logActivity: (user: string, action: string, detail: string, ip: string) => Promise<unknown>;
+  runBackgroundTask: (label: string, task: Promise<unknown>) => void;
+};
+
+function cleanOrderId(value: unknown) {
+  const orderId = String(value || "").trim();
+  return /^[A-Za-z0-9_-]{1,80}$/.test(orderId) ? orderId : "";
+}
+
+function parseCategory(value: unknown): OrderMediaCategory | null {
+  const category = String(value || "").trim().toLowerCase();
+  return ORDER_MEDIA_CATEGORIES.has(category) ? category as OrderMediaCategory : null;
+}
+
+function canManageOrderMedia(
+  requester: OrderMediaRequester,
+  order: OrderMediaOrder,
+  category: OrderMediaCategory,
+) {
+  const hasPermission = (permission: string) => requester.isOwner || requester.permissions.has(permission);
+  if (hasPermission("order.edit")) return true;
+
+  if (category === "payment") {
+    return (
+      hasPermission("order.payment.edit_status") ||
+      hasPermission("finance.manage")
+    );
+  }
+
+  return (
+    hasPermission("teknisi.view_mobile") &&
+    requester.authUser.id === order.technician_id
+  );
+}
+
+function decodeObjectPath(value: unknown) {
+  const raw = String(value || "").trim();
+  if (!raw) return "";
+
+  const marker = `/storage/v1/object/public/${ORDER_MEDIA_BUCKET}/`;
+  const path = raw.includes(marker) ? raw.split(marker)[1] : raw;
+  try {
+    return decodeURIComponent(path).replace(/^\/+/, "");
+  } catch {
+    return path.replace(/^\/+/, "");
+  }
+}
+
+function getValidatedObjectPaths(values: unknown, orderId: string, category: OrderMediaCategory) {
+  if (!Array.isArray(values) || values.length === 0 || values.length > 20) return null;
+  const prefix = `${orderId}/${category}/`;
+  const paths = values.map(decodeObjectPath);
+  if (paths.some((path) => !path.startsWith(prefix) || path.includes(".."))) return null;
+  return Array.from(new Set(paths));
+}
+
+async function loadOrder(supabase: any, orderId: string) {
+  const { data, error } = await supabase
+    .from("orders")
+    .select("id, technician_id")
+    .eq("id", orderId)
+    .maybeSingle();
+  if (error) throw error;
+  return data as OrderMediaOrder | null;
+}
+
+function registerOrderMediaRoutes(app: Hono, dependencies: OrderMediaDependencies) {
+  const { supabase, requireAuthorizedRequester, logActivity, runBackgroundTask } = dependencies;
+
+  app.post("/make-server-f781cd00/order-media/upload", async (c: any) => {
+    const auth = await requireAuthorizedRequester(c);
+    if (auth.response) return auth.response;
+
+    try {
+      const formData = await c.req.raw.formData();
+      const orderId = cleanOrderId(formData.get("orderId"));
+      const category = parseCategory(formData.get("category"));
+      const file = formData.get("file");
+      if (!orderId || !category || !(file instanceof File)) {
+        return c.json({ error: "Data upload dokumentasi tidak lengkap." }, 400);
+      }
+      if (!file.size || file.size > ORDER_MEDIA_MAX_BYTES) {
+        return c.json({ error: "Ukuran foto maksimal 10 MB." }, 400);
+      }
+
+      const extension = ORDER_MEDIA_ALLOWED_TYPES.get(file.type.toLowerCase());
+      if (!extension) {
+        return c.json({ error: "Foto harus berformat JPG, PNG, atau WebP." }, 400);
+      }
+
+      const order = await loadOrder(supabase, orderId);
+      if (!order) return c.json({ error: "Pesanan tidak ditemukan." }, 404);
+      if (!auth.requester || !canManageOrderMedia(auth.requester, order, category)) {
+        return c.json({ error: "Anda tidak memiliki akses upload dokumentasi pesanan ini." }, 403);
+      }
+
+      const objectPath = `${orderId}/${category}/${Date.now()}-${crypto.randomUUID()}.${extension}`;
+      const uploadBody = new Blob([await file.arrayBuffer()], { type: file.type });
+      const { error: uploadError } = await supabase.storage
+        .from(ORDER_MEDIA_BUCKET)
+        .upload(objectPath, uploadBody, {
+          cacheControl: "31536000",
+          contentType: file.type,
+          upsert: false,
+        });
+      if (uploadError) throw uploadError;
+
+      const { data } = supabase.storage.from(ORDER_MEDIA_BUCKET).getPublicUrl(objectPath);
+      runBackgroundTask(
+        `order-media-upload:${orderId}`,
+        Promise.resolve(logActivity(
+          auth.requester.actorName,
+          "Upload Order Media",
+          `Uploaded ${category} documentation for order ${orderId}`,
+          "System",
+        )),
+      );
+      return c.json({ url: data.publicUrl, path: objectPath });
+    } catch (error) {
+      console.error("Order media upload failed:", error);
+      return c.json({ error: error instanceof Error ? error.message : "Gagal upload dokumentasi pesanan." }, 500);
+    }
+  });
+
+  app.post("/make-server-f781cd00/order-media/remove", async (c: any) => {
+    const auth = await requireAuthorizedRequester(c);
+    if (auth.response) return auth.response;
+
+    try {
+      const body = await c.req.json();
+      const orderId = cleanOrderId(body?.orderId);
+      const category = parseCategory(body?.category);
+      if (!orderId || !category) {
+        return c.json({ error: "Data penghapusan dokumentasi tidak lengkap." }, 400);
+      }
+
+      const paths = getValidatedObjectPaths(body?.files, orderId, category);
+      if (!paths) return c.json({ error: "Daftar file dokumentasi tidak valid." }, 400);
+
+      const order = await loadOrder(supabase, orderId);
+      if (!order) return c.json({ error: "Pesanan tidak ditemukan." }, 404);
+      if (!auth.requester || !canManageOrderMedia(auth.requester, order, category)) {
+        return c.json({ error: "Anda tidak memiliki akses menghapus dokumentasi pesanan ini." }, 403);
+      }
+
+      const { error: removeError } = await supabase.storage.from(ORDER_MEDIA_BUCKET).remove(paths);
+      if (removeError) throw removeError;
+
+      runBackgroundTask(
+        `order-media-remove:${orderId}`,
+        Promise.resolve(logActivity(
+          auth.requester.actorName,
+          "Remove Order Media",
+          `Removed ${paths.length} ${category} documentation file(s) for order ${orderId}`,
+          "System",
+        )),
+      );
+      return c.json({ success: true, removed: paths.length });
+    } catch (error) {
+      console.error("Order media removal failed:", error);
+      return c.json({ error: error instanceof Error ? error.message : "Gagal menghapus dokumentasi pesanan." }, 500);
+    }
+  });
+}
+// ORDER_MEDIA_ROUTE_END
 const CS_ASSIGNMENT_STATUSES = new Set(["available", "busy", "offline"]);
 const DEFAULT_ALLOWED_CORS_ORIGINS = [
   "https://polesheadlamp.id",
@@ -3859,6 +4051,13 @@ registerAppDataRoutes(app, {
   runBackgroundTask,
   assertNoBlockingLeadDuplicate,
   getHttpErrorStatus,
+});
+
+registerOrderMediaRoutes(app, {
+  supabase,
+  requireAuthorizedRequester,
+  logActivity,
+  runBackgroundTask,
 });
 
 // --- EMBED LEAD FORMS API ---
