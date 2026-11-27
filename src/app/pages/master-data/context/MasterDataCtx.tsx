@@ -154,6 +154,7 @@ import {
 import {
   mapFetchedRows,
   mergeRowsById,
+  replaceRowsInDateRange,
   toBusinessDayUtcRange,
 } from './internal/masterDataRangeUtils';
 import {
@@ -375,6 +376,7 @@ interface MasterDataContextType {
   ensureLeadsForDateRange: (range: { from: string; to: string }) => Promise<void>;
   ensureProspectBookingsForDateRange: (range: { from: string; to: string }) => Promise<void>;
   ensureTechnicianSchedulesForDateRange: (range: { from: string; to: string }) => Promise<void>;
+  refreshScheduleForDateRange: (range: { from: string; to: string }) => Promise<void>;
   ensureAdPerformanceInputsForDateRange: (range: { from: string; to: string }) => Promise<void>;
   refreshAdPerformanceInputsForDateRange: (range: { from: string; to: string }) => Promise<void>;
 
@@ -455,6 +457,7 @@ export const MasterDataProvider: React.FC<{
   const fetchingLeadDateRangesRef = React.useRef(new Map<string, Promise<void>>());
   const fetchingProspectBookingDateRangesRef = React.useRef(new Map<string, Promise<void>>());
   const fetchingTechnicianScheduleDateRangesRef = React.useRef(new Map<string, Promise<void>>());
+  const refreshingScheduleDateRangesRef = React.useRef(new Map<string, Promise<void>>());
   const fetchingAdPerformanceDateRangesRef = React.useRef(new Map<string, Promise<void>>());
   const leadSocialContactsRef = React.useRef<Record<string, LeadSocialFields>>({});
   const leadSpamDailyInputsUseFallbackRef = React.useRef(false);
@@ -1337,6 +1340,105 @@ export const MasterDataProvider: React.FC<{
     });
 
     fetchingTechnicianScheduleDateRangesRef.current.set(rangeKey, request);
+    return request;
+  }, []);
+
+  const refreshScheduleForDateRange = React.useCallback(async ({
+    from,
+    to,
+  }: {
+    from: string;
+    to: string;
+  }) => {
+    if (!from || !to) return;
+
+    const rangeKey = `${from}:${to}`;
+    const existingRequest = refreshingScheduleDateRangesRef.current.get(rangeKey);
+    if (existingRequest) return existingRequest;
+
+    const generation = orderLoadGenerationRef.current;
+    const orderOptions: AppDataPageOptions = {
+      orderBy: 'service_date',
+      ascending: false,
+      gte: { service_date: from },
+      lte: { service_date: to },
+    };
+    const bookingOptions: AppDataPageOptions = {
+      orderBy: 'schedule_date',
+      ascending: false,
+      gte: { schedule_date: from },
+      lte: { schedule_date: to },
+    };
+    const technicianScheduleOptions: AppDataPageOptions = {
+      orderBy: 'date',
+      ascending: false,
+      gte: { date: from },
+      lte: { date: to },
+    };
+
+    const request = (async () => {
+      const results = await Promise.allSettled([
+        fetchRangeRows('orders', orderOptions, (rows) => rows.map(mapOrderFromDB), 500, true),
+        fetchRangeRows('prospect_bookings', bookingOptions, (rows) => rows.map(mapProspectBookingFromDB), 500, false),
+        fetchRangeRows('technician_schedules', technicianScheduleOptions, (rows) => rows.map(mapScheduleFromDB), 500, false),
+      ]);
+
+      if (generation !== orderLoadGenerationRef.current) return;
+
+      const [ordersResult, bookingsResult, schedulesResult] = results;
+
+      if (ordersResult.status === 'fulfilled') {
+        setOrders((previousRows) => replaceRowsInDateRange(
+          ordersResult.value,
+          previousRows,
+          from,
+          to,
+          (row) => row.serviceDate,
+        ));
+        fetchedOrderDateRangesRef.current.add(`service:${from}:${to}:all`);
+      }
+
+      if (bookingsResult.status === 'fulfilled') {
+        setProspectBookings((previousRows) => replaceRowsInDateRange(
+          bookingsResult.value,
+          previousRows,
+          from,
+          to,
+          (row) => row.scheduleDate,
+        ));
+        fetchedProspectBookingDateRangesRef.current.add(rangeKey);
+      }
+
+      if (schedulesResult.status === 'fulfilled') {
+        setTechnicianSchedules((previousRows) => replaceRowsInDateRange(
+          schedulesResult.value,
+          previousRows,
+          from,
+          to,
+          (row) => row.date,
+        ));
+        fetchedTechnicianScheduleDateRangesRef.current.add(rangeKey);
+      }
+
+      const failedSources = results
+        .map((result, index) => ({
+          result,
+          source: ['orders', 'prospect_bookings', 'technician_schedules'][index],
+        }))
+        .filter((item): item is { result: PromiseRejectedResult; source: string } => item.result.status === 'rejected');
+
+      if (failedSources.length > 0) {
+        console.warn('[MasterData] schedule range refresh partially failed', failedSources.map((item) => ({
+          source: item.source,
+          error: item.result.reason,
+        })));
+        throw new Error(`Gagal menyegarkan ${failedSources.map((item) => item.source).join(', ')}`);
+      }
+    })().finally(() => {
+      refreshingScheduleDateRangesRef.current.delete(rangeKey);
+    });
+
+    refreshingScheduleDateRangesRef.current.set(rangeKey, request);
     return request;
   }, []);
 
@@ -2606,6 +2708,7 @@ export const MasterDataProvider: React.FC<{
       fetchingLeadDateRangesRef.current.clear();
       fetchingProspectBookingDateRangesRef.current.clear();
       fetchingTechnicianScheduleDateRangesRef.current.clear();
+      refreshingScheduleDateRangesRef.current.clear();
       fetchingAdPerformanceDateRangesRef.current.clear();
       setRefreshTrigger(prev => prev + 1);
       toast.info("Memperbarui data...");
@@ -3415,6 +3518,7 @@ export const MasterDataProvider: React.FC<{
     fetchingLeadDateRangesRef.current.clear();
     fetchingProspectBookingDateRangesRef.current.clear();
     fetchingTechnicianScheduleDateRangesRef.current.clear();
+    refreshingScheduleDateRangesRef.current.clear();
     fetchingAdPerformanceDateRangesRef.current.clear();
 
     const deferredTimers: number[] = [];
@@ -3492,7 +3596,11 @@ export const MasterDataProvider: React.FC<{
         const technicianId = shouldUseTechnicianScopedOrdersBootstrap ? currentUser?.id : undefined;
         const priorityOrders = await fetchTodayOrdersDirectly(todayKey, orderFetch.mapper, technicianId);
         if (isCancelled) return;
-        orderFetch.setter(priorityOrders);
+        if (isScheduleOperationalPath) {
+          orderFetch.setter((previousRows) => mergeRowsById(priorityOrders, previousRows));
+        } else {
+          orderFetch.setter(priorityOrders);
+        }
         // Publish completeness before releasing the page's range loader.
         fetchedOrderDateRangesRef.current.add(`service:${todayKey}:${todayKey}:${technicianId || 'all'}`);
 
@@ -3954,7 +4062,7 @@ export const MasterDataProvider: React.FC<{
     currentRole, currentUser, isCurrentUserResolved, currentUserIssue, setCurrentRole, setCurrentUser,
     isMasterDataLoading, isOperationalDataLoading, isOrdersLoading, isLeadsLoading,
     ensureOrdersForDateRange, ensureLeadsForDateRange, ensureProspectBookingsForDateRange, ensureTechnicianSchedulesForDateRange,
-    ensureAdPerformanceInputsForDateRange, refreshAdPerformanceInputsForDateRange,
+    refreshScheduleForDateRange, ensureAdPerformanceInputsForDateRange, refreshAdPerformanceInputsForDateRange,
   }), [
     areas, branches, activeBranches, services, vehicles, platforms, subChannels, 
     adAccounts, adAccountAssignments, adAccountOwnerAssignments, sources, payments, roles, users,
@@ -3963,7 +4071,7 @@ export const MasterDataProvider: React.FC<{
     auditLogs, currentRole, currentUser, isCurrentUserResolved, currentUserIssue, refreshTrigger,
     isMasterDataLoading, isOperationalDataLoading, isOrdersLoading, isLeadsLoading,
     ensureOrdersForDateRange, ensureLeadsForDateRange, ensureProspectBookingsForDateRange, ensureTechnicianSchedulesForDateRange,
-    ensureAdPerformanceInputsForDateRange, refreshAdPerformanceInputsForDateRange
+    refreshScheduleForDateRange, ensureAdPerformanceInputsForDateRange, refreshAdPerformanceInputsForDateRange
   ]);
 
   return (

@@ -12,12 +12,15 @@ export const getDeferredBootstrapTablesForPath = (path: string) => {
   if (
     normalizedPath.startsWith('/orders') ||
     normalizedPath.startsWith('/leads') ||
-    normalizedPath.startsWith('/schedule') ||
     normalizedPath.startsWith('/monitoring') ||
     (normalizedPath.startsWith('/technician') && !isTechnicianMobilePath)
   ) {
     add('prospect_bookings', 'technician_schedules');
   }
+
+  // Schedule owns a month-scoped loader for both tables. Loading their full
+  // history here duplicates the same work and is especially expensive when a
+  // mobile PWA resumes from the background.
 
   if (normalizedPath.startsWith('/leads')) {
     add('lead_social_contacts', 'prospect_labels');

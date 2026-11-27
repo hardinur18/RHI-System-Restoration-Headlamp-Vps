@@ -16,6 +16,21 @@ export const mergeRowsById = (nextRows: any[], previousRows: any[]) => {
   ];
 };
 
+export const replaceRowsInDateRange = <T extends { id?: string }>(
+  nextRows: T[],
+  previousRows: T[],
+  from: string,
+  to: string,
+  getDateKey: (row: T) => string | undefined,
+) => {
+  const outsideRange = previousRows.filter((row) => {
+    const dateKey = getDateKey(row);
+    return !dateKey || dateKey < from || dateKey > to;
+  });
+
+  return mergeRowsById(nextRows, outsideRange) as T[];
+};
+
 export const toBusinessDayUtcRange = (fromDateKey: string, toDateKey = fromDateKey) => {
   const parseDateKey = (dateKey: string) => {
     const [year, month, day] = dateKey.split('-').map(Number);

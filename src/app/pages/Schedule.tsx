@@ -17,6 +17,16 @@ import { getCoordinatesFromUrl, expandShortUrl } from '@/utils/mapUtils';
 import { copyToClipboard } from '@/lib/clipboard';
 import { startPerfTimer } from '@/app/utils/perfTelemetry';
 import {
+  clearScheduleBookingPersistence,
+  getScheduleBookingDraftStorageKey,
+  readScheduleBookingContext,
+  readScheduleSnapshot,
+  readScheduleUiState,
+  writeScheduleBookingContext,
+  writeScheduleSnapshot,
+  writeScheduleUiState,
+} from '@/app/services/schedulePersistence';
+import {
   buildActiveScheduleConflictMap,
   getScheduleConflictItemKey,
   validateProspectBookingScheduleFromDB,
@@ -410,10 +420,10 @@ export default function Schedule() {
     isOrdersLoading,
     isOperationalDataLoading,
     refreshTrigger,
-    triggerRefresh,
     ensureOrdersForDateRange,
     ensureProspectBookingsForDateRange,
     ensureTechnicianSchedulesForDateRange,
+    refreshScheduleForDateRange,
   } = useMasterData();
   const { hasPermission } = usePermissions();
   const isDesktop = useMediaQuery("(min-width: 768px)");
@@ -435,8 +445,6 @@ export default function Schedule() {
   const branchById = useMemo(() => {
     return new Map(branches.map((branch) => [branch.id, branch]));
   }, [branches]);
-  const technicianSchedules = rawTechnicianSchedules;
-
   // Filter orders for Advertiser
   const orders = useMemo(() => {
       if (isAdvertiserUser) {
@@ -495,8 +503,105 @@ export default function Schedule() {
   const [leadFormInstanceKey, setLeadFormInstanceKey] = useState(0);
   const [isScheduleRangeLoading, setIsScheduleRangeLoading] = useState(false);
   const [scheduleRangeError, setScheduleRangeError] = useState<string | null>(null);
+  const [loadedScheduleMonthKey, setLoadedScheduleMonthKey] = useState('');
+  const [cachedScheduleItems, setCachedScheduleItems] = useState<ScheduleItem[]>([]);
+  const [cachedTechnicianSchedules, setCachedTechnicianSchedules] = useState<TechnicianSchedule[]>([]);
   const lastPwaResumeRefreshAtRef = useRef(0);
+  const scheduleRefreshInFlightRef = useRef<Promise<void> | null>(null);
+  const snapshotOwnerIdRef = useRef<string | undefined>(undefined);
+  const snapshotMonthKeyRef = useRef(currentMonthKey);
+  const [scheduleStateOwnerId, setScheduleStateOwnerId] = useState('');
   const canOpenAddProspectFromTimeline = hasPermission('leads.create');
+
+  useEffect(() => {
+    const previousOwnerId = snapshotOwnerIdRef.current;
+    const monthChanged = snapshotMonthKeyRef.current !== currentMonthKey;
+    const authenticatedOwnerChanged = Boolean(
+      previousOwnerId && currentUser?.id && previousOwnerId !== currentUser.id,
+    );
+    const snapshot = readScheduleSnapshot<ScheduleItem, TechnicianSchedule>(
+      currentUser?.id,
+      currentMonthKey,
+    );
+    setCachedScheduleItems(snapshot?.items || []);
+    setCachedTechnicianSchedules(snapshot?.technicianSchedules || []);
+    if (monthChanged || authenticatedOwnerChanged) {
+      setLoadedScheduleMonthKey('');
+    }
+    snapshotOwnerIdRef.current = currentUser?.id;
+    snapshotMonthKeyRef.current = currentMonthKey;
+  }, [currentMonthKey, currentUser?.id]);
+
+  useEffect(() => {
+    const userId = currentUser?.id;
+    if (!userId || scheduleStateOwnerId === userId) return;
+
+    const savedState = readScheduleUiState(userId);
+    if (savedState) {
+      setView(savedState.view);
+      setListDateMode(savedState.listDateMode);
+      setCurrentDate(toCalendarDate(new Date(`${savedState.currentDate}T00:00:00`)));
+      setDatePickerMonth(toCalendarDate(new Date(`${savedState.currentDate}T00:00:00`)));
+      setAvailabilityPreset(savedState.availabilityPreset);
+      if (savedState.availabilityFrom) {
+        const from = toCalendarDate(new Date(`${savedState.availabilityFrom}T00:00:00`));
+        const to = toCalendarDate(new Date(`${savedState.availabilityTo || savedState.availabilityFrom}T00:00:00`));
+        setAvailabilityDateRange({ from, to });
+        setAvailabilityPickerMonth(from);
+      }
+      setSelectedBranchId(savedState.selectedBranchId);
+      setSelectedCSId(savedState.selectedCSId);
+      setSelectedTechId(savedState.selectedTechId);
+      setSelectedAdvertiserId(savedState.selectedAdvertiserId);
+      setShowLateOperatingSlot(savedState.showLateOperatingSlot);
+    }
+
+    const savedBookingContext = readScheduleBookingContext(userId);
+    if (savedBookingContext && canOpenAddProspectFromTimeline) {
+      setAddProspectContext(savedBookingContext);
+      setLeadFormInstanceKey((prev) => prev + 1);
+      setIsAddProspectOpen(true);
+    }
+
+    setScheduleStateOwnerId(userId);
+  }, [canOpenAddProspectFromTimeline, currentUser?.id, scheduleStateOwnerId]);
+
+  useEffect(() => {
+    const userId = currentUser?.id;
+    if (!userId || scheduleStateOwnerId !== userId) return;
+
+    writeScheduleUiState(userId, {
+      view,
+      listDateMode,
+      currentDate: currentDateKey,
+      availabilityPreset,
+      availabilityFrom: availabilityDateRange.from
+        ? format(availabilityDateRange.from, 'yyyy-MM-dd')
+        : undefined,
+      availabilityTo: availabilityDateRange.to
+        ? format(availabilityDateRange.to, 'yyyy-MM-dd')
+        : undefined,
+      selectedBranchId,
+      selectedCSId,
+      selectedTechId,
+      selectedAdvertiserId,
+      showLateOperatingSlot,
+    });
+  }, [
+    availabilityDateRange.from,
+    availabilityDateRange.to,
+    availabilityPreset,
+    currentDateKey,
+    currentUser?.id,
+    listDateMode,
+    scheduleStateOwnerId,
+    selectedAdvertiserId,
+    selectedBranchId,
+    selectedCSId,
+    selectedTechId,
+    showLateOperatingSlot,
+    view,
+  ]);
 
   useEffect(() => {
     const intervalId = window.setInterval(() => {
@@ -551,6 +656,8 @@ export default function Schedule() {
 
         if (hasPrimaryScheduleFailure) {
           setScheduleRangeError('Sebagian data jadwal bulan ini belum berhasil dimuat. Coba refresh data.');
+        } else {
+          setLoadedScheduleMonthKey(currentMonthKey);
         }
 
         endTimer(hasPrimaryScheduleFailure ? 'partial' : 'ok', {
@@ -594,16 +701,49 @@ export default function Schedule() {
     const refreshVisibleSchedule = (reason: string) => {
       if (document.visibilityState !== 'visible') return;
       if ('onLine' in navigator && !navigator.onLine) return;
+      if (isScheduleRangeLoading) return;
 
       const now = Date.now();
-      if (now - lastPwaResumeRefreshAtRef.current < SCHEDULE_PWA_RESUME_REFRESH_COOLDOWN_MS) return;
+      const resumeStorageKey = `rhi:schedule-resume-refresh:${currentUser?.id || 'anonymous'}`;
+      let persistedLastRefresh = 0;
+      try {
+        persistedLastRefresh = Number(window.sessionStorage.getItem(resumeStorageKey) || 0);
+      } catch {
+        // Some older/private WebViews can reject sessionStorage access.
+      }
+      const lastRefreshAt = Math.max(lastPwaResumeRefreshAtRef.current, persistedLastRefresh);
+      if (now - lastRefreshAt < SCHEDULE_PWA_RESUME_REFRESH_COOLDOWN_MS) return;
+      if (scheduleRefreshInFlightRef.current) return;
 
       lastPwaResumeRefreshAtRef.current = now;
+      try {
+        window.sessionStorage.setItem(resumeStorageKey, String(now));
+      } catch {
+        // The in-memory cooldown still prevents refresh storms in this mount.
+      }
       setScheduleRangeError(null);
-      triggerRefresh();
+      setIsScheduleRangeLoading(true);
+
+      const monthStart = format(startOfMonth(currentDate), 'yyyy-MM-dd');
+      const monthEnd = format(endOfMonth(currentDate), 'yyyy-MM-dd');
+      const refreshRequest = refreshScheduleForDateRange({ from: monthStart, to: monthEnd })
+        .then(() => {
+          setLoadedScheduleMonthKey(currentMonthKey);
+        })
+        .catch((error) => {
+          console.warn('[Schedule] refresh after PWA resume failed; keeping current data', { reason, error });
+          setScheduleRangeError('Data lama tetap ditampilkan. Sinkronisasi jadwal terbaru belum berhasil.');
+        })
+        .finally(() => {
+          if (scheduleRefreshInFlightRef.current === refreshRequest) {
+            scheduleRefreshInFlightRef.current = null;
+          }
+          setIsScheduleRangeLoading(false);
+        });
+      scheduleRefreshInFlightRef.current = refreshRequest;
 
       if (import.meta.env.DEV) {
-        console.info('[Schedule] refreshed after PWA resume', { reason });
+        console.info('[Schedule] refreshing active month after PWA resume', { reason, monthStart, monthEnd });
       }
     };
 
@@ -628,11 +768,12 @@ export default function Schedule() {
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('pageshow', handlePageShow);
     };
-  }, [triggerRefresh]);
+  }, [currentDate, currentMonthKey, currentUser?.id, isScheduleRangeLoading, refreshScheduleForDateRange]);
 
   const openAddProspectFromTimeline = (request: AddProspectFormRequest) => {
     if (!canOpenAddProspectFromTimeline) return;
     setAddProspectContext(request);
+    writeScheduleBookingContext(currentUser?.id, request);
     setLeadFormInstanceKey((prev) => prev + 1);
     setIsAddProspectOpen(true);
   };
@@ -641,6 +782,7 @@ export default function Schedule() {
     setIsAddProspectOpen(open);
     if (!open) {
       setAddProspectContext(null);
+      clearScheduleBookingPersistence(currentUser?.id);
     }
   };
 
@@ -800,7 +942,7 @@ export default function Schedule() {
     const conflictMessage = await validateScheduleBookingBeforeSubmit(booking);
     if (conflictMessage) {
       toast.error(conflictMessage);
-      return;
+      return false;
     }
 
     const newBooking: ProspectBooking = {
@@ -840,6 +982,8 @@ export default function Schedule() {
       }
       setIsAddProspectOpen(false);
       setAddProspectContext(null);
+      clearScheduleBookingPersistence(currentUser?.id);
+      return true;
     } catch (err) {
       try {
         await deleteLead(newLead.id, { silent: true });
@@ -848,6 +992,7 @@ export default function Schedule() {
       }
       console.error("Error submitting booking from timeline:", err);
       toast.error("Gagal membuat booking prospek");
+      return false;
     }
   };
 
@@ -876,6 +1021,18 @@ export default function Schedule() {
     return map;
   }, [users]);
 
+  const technicianSchedules = useMemo(() => {
+    if (loadedScheduleMonthKey === currentMonthKey) return rawTechnicianSchedules;
+
+    const schedulesById = new Map(rawTechnicianSchedules.map((schedule) => [schedule.id, schedule]));
+    cachedTechnicianSchedules
+      .filter((schedule) => schedule.date.startsWith(currentMonthKey))
+      .forEach((schedule) => {
+        if (!schedulesById.has(schedule.id)) schedulesById.set(schedule.id, schedule);
+      });
+    return Array.from(schedulesById.values());
+  }, [cachedTechnicianSchedules, currentMonthKey, loadedScheduleMonthKey, rawTechnicianSchedules]);
+
   const technicianOffScheduleByKey = useMemo(() => {
     return new Map(
       technicianSchedules.map((schedule) => [`${schedule.date}|${schedule.userId}`, schedule])
@@ -885,6 +1042,38 @@ export default function Schedule() {
   const activeCS = useMemo(() => users.filter((u) => isCsRole(u.role) && u.status === 'active'), [users]);
   const activeAdvertisers = useMemo(() => users.filter((u) => isAdvertiserRole(u.role) && u.status === 'active'), [users]);
   const branchFilterOptions = branches;
+
+  useEffect(() => {
+    if (selectedBranchId !== 'all' && branches.length > 0 && !branches.some((branch) => branch.id === selectedBranchId)) {
+      setSelectedBranchId('all');
+    }
+    if (selectedCSId !== 'all' && activeCS.length > 0 && !activeCS.some((user) => user.id === selectedCSId)) {
+      setSelectedCSId('all');
+    }
+    if (
+      selectedAdvertiserId !== 'all' &&
+      activeAdvertisers.length > 0 &&
+      !activeAdvertisers.some((user) => user.id === selectedAdvertiserId)
+    ) {
+      setSelectedAdvertiserId('all');
+    }
+    if (selectedTechId !== 'all' && users.length > 0) {
+      const selectedTechnician = users.find((user) => user.id === selectedTechId && isTechnicianRole(user.role) && user.status === 'active');
+      if (!selectedTechnician || (selectedBranchId !== 'all' && selectedTechnician.branchId !== selectedBranchId)) {
+        setSelectedTechId('all');
+      }
+    }
+  }, [
+    activeAdvertisers,
+    activeCS,
+    branches,
+    selectedAdvertiserId,
+    selectedBranchId,
+    selectedCSId,
+    selectedTechId,
+    users,
+  ]);
+
   const selectedDisplayBranches = useMemo(
     () => selectedBranchId === 'all'
       ? branches
@@ -945,7 +1134,7 @@ export default function Schedule() {
     }
   };
 
-  const scheduleItems = useMemo<ScheduleItem[]>(() => {
+  const liveScheduleItems = useMemo<ScheduleItem[]>(() => {
     const orderItems: ScheduleItem[] = orders
       .filter((order) => !INACTIVE_SCHEDULE_STATUSES.has(order.status))
       .map((order) => ({
@@ -1002,6 +1191,39 @@ export default function Schedule() {
 
     return [...orderItems, ...bookingItems];
   }, [orders, prospectBookings, serviceNameById]);
+
+  const scheduleItems = useMemo<ScheduleItem[]>(() => {
+    if (loadedScheduleMonthKey === currentMonthKey) return liveScheduleItems;
+
+    const cachedItemsForMonth = cachedScheduleItems.filter((item) =>
+      toScheduleDateKey(item.serviceDate)?.startsWith(currentMonthKey)
+    );
+    const liveItemsById = new Map(liveScheduleItems.map((item) => [item.id, item]));
+    cachedItemsForMonth.forEach((item) => {
+      if (!liveItemsById.has(item.id)) liveItemsById.set(item.id, item);
+    });
+    return Array.from(liveItemsById.values());
+  }, [cachedScheduleItems, currentMonthKey, liveScheduleItems, loadedScheduleMonthKey]);
+
+  useEffect(() => {
+    if (!currentUser?.id || loadedScheduleMonthKey !== currentMonthKey) return;
+
+    writeScheduleSnapshot(currentUser.id, {
+      monthKey: currentMonthKey,
+      items: liveScheduleItems.filter((item) =>
+        toScheduleDateKey(item.serviceDate)?.startsWith(currentMonthKey)
+      ),
+      technicianSchedules: rawTechnicianSchedules.filter((schedule) =>
+        schedule.date.startsWith(currentMonthKey)
+      ),
+    });
+  }, [
+    currentMonthKey,
+    currentUser?.id,
+    liveScheduleItems,
+    loadedScheduleMonthKey,
+    rawTechnicianSchedules,
+  ]);
 
   const scheduleConflictByItemKey = useMemo(
     () => buildActiveScheduleConflictMap(orders, prospectBookings),
@@ -1691,9 +1913,29 @@ export default function Schedule() {
     ? 'Pilih salah satu hari untuk pindah ke bulan tersebut.'
     : 'Pilih tanggal untuk melihat timeline atau jadwal harian.';
 
-  const handleRefreshSchedule = () => {
+  const handleRefreshSchedule = async () => {
+    if (scheduleRefreshInFlightRef.current) return scheduleRefreshInFlightRef.current;
+
     setScheduleRangeError(null);
-    triggerRefresh();
+    setIsScheduleRangeLoading(true);
+    const monthStart = format(startOfMonth(currentDate), 'yyyy-MM-dd');
+    const monthEnd = format(endOfMonth(currentDate), 'yyyy-MM-dd');
+    const refreshRequest = refreshScheduleForDateRange({ from: monthStart, to: monthEnd })
+      .then(() => {
+        setLoadedScheduleMonthKey(currentMonthKey);
+      })
+      .catch((error) => {
+        console.warn('[Schedule] manual range refresh failed; keeping current data', error);
+        setScheduleRangeError('Data lama tetap ditampilkan. Sinkronisasi jadwal terbaru belum berhasil.');
+      })
+      .finally(() => {
+        if (scheduleRefreshInFlightRef.current === refreshRequest) {
+          scheduleRefreshInFlightRef.current = null;
+        }
+        setIsScheduleRangeLoading(false);
+      });
+    scheduleRefreshInFlightRef.current = refreshRequest;
+    return refreshRequest;
   };
 
   const openDatePicker = () => {
@@ -3711,6 +3953,7 @@ export default function Schedule() {
                 allowStatusSelection={false}
                 editableCustomerFields
                 submitLabel="Buat Booking Jadwal"
+                draftStorageKey={getScheduleBookingDraftStorageKey(currentUser?.id)}
                 onSubmit={handleSubmitBookingFromTimeline}
                 onCancel={() => handleAddProspectSheetOpenChange(false)}
               />

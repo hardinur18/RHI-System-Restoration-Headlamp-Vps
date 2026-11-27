@@ -9,6 +9,7 @@
   "scripts": {
     "build": "vite build",
     "test:order-location": "node --no-warnings=ExperimentalWarning scripts/test-order-map-location.mjs",
+    "test:schedule-resume": "node --no-warnings=ExperimentalWarning scripts/test-schedule-resume-contract.mjs",
     "test:order-media": "node scripts/test-order-media-contract.mjs",
     "dev": "vite",
     "dev:uat": "node scripts/dev-uat.mjs",

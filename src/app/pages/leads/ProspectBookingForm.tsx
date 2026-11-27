@@ -21,7 +21,8 @@ interface ProspectBookingFormProps {
   allowStatusSelection?: boolean;
   editableCustomerFields?: boolean;
   submitLabel?: string;
-  onSubmit: (booking: ProspectBooking) => Promise<void> | void;
+  draftStorageKey?: string;
+  onSubmit: (booking: ProspectBooking) => Promise<void | boolean> | void | boolean;
   onCancelBooking?: (booking: ProspectBooking) => Promise<void> | void;
   onCancel: () => void;
 }
@@ -35,6 +36,46 @@ const BOOKING_STATUS_OPTIONS: Array<{ value: ProspectBooking['status']; label: s
 
 const isInactiveBookingStatus = (status: ProspectBooking['status']) =>
   status === 'cancelled' || status === 'reschedule';
+
+const BOOKING_DRAFT_TTL_MS = 12 * 60 * 60 * 1000;
+
+const readPersistedBookingDraft = (
+  storageKey: string | undefined,
+  fallback: ProspectBooking,
+) => {
+  if (!storageKey || typeof window === 'undefined') return fallback;
+
+  try {
+    const envelope = JSON.parse(window.localStorage.getItem(storageKey) || 'null') as {
+      savedAt?: number;
+      value?: Partial<ProspectBooking>;
+    } | null;
+    if (
+      !envelope?.value ||
+      !Number.isFinite(envelope.savedAt) ||
+      Date.now() - Number(envelope.savedAt) > BOOKING_DRAFT_TTL_MS
+    ) {
+      window.localStorage.removeItem(storageKey);
+      return fallback;
+    }
+
+    return {
+      ...fallback,
+      ...envelope.value,
+      id: envelope.value.id || fallback.id,
+      leadId: fallback.leadId,
+      createdAt: envelope.value.createdAt || fallback.createdAt,
+      updatedAt: envelope.value.updatedAt || fallback.updatedAt,
+    } as ProspectBooking;
+  } catch {
+    return fallback;
+  }
+};
+
+const clearPersistedBookingDraft = (storageKey?: string) => {
+  if (!storageKey || typeof window === 'undefined') return;
+  window.localStorage.removeItem(storageKey);
+};
 
 const createDraftBooking = (
   lead: Lead,
@@ -96,6 +137,7 @@ export function ProspectBookingForm({
   allowStatusSelection = true,
   editableCustomerFields = false,
   submitLabel,
+  draftStorageKey,
   onSubmit,
   onCancelBooking,
   onCancel,
@@ -107,11 +149,28 @@ export function ProspectBookingForm({
       : AVAILABLE_TIME_SLOTS),
     [availableTimeSlots]
   );
-  const [formData, setFormData] = useState<ProspectBooking>(() => createDraftBooking(lead, booking, initialBookingOverrides, effectiveTimeSlots));
+  const [formData, setFormData] = useState<ProspectBooking>(() => {
+    const fallback = createDraftBooking(lead, booking, initialBookingOverrides, effectiveTimeSlots);
+    return booking ? fallback : readPersistedBookingDraft(draftStorageKey, fallback);
+  });
 
   useEffect(() => {
-    setFormData(createDraftBooking(lead, booking, initialBookingOverrides, effectiveTimeSlots));
-  }, [lead, booking, initialBookingOverrides, effectiveTimeSlots]);
+    const fallback = createDraftBooking(lead, booking, initialBookingOverrides, effectiveTimeSlots);
+    setFormData(booking ? fallback : readPersistedBookingDraft(draftStorageKey, fallback));
+  }, [lead, booking, initialBookingOverrides, effectiveTimeSlots, draftStorageKey]);
+
+  useEffect(() => {
+    if (!draftStorageKey || booking || typeof window === 'undefined') return;
+
+    try {
+      window.localStorage.setItem(draftStorageKey, JSON.stringify({
+        savedAt: Date.now(),
+        value: formData,
+      }));
+    } catch {
+      // Draft persistence is best-effort and must never block form input.
+    }
+  }, [booking, draftStorageKey, formData]);
 
   useEffect(() => {
     if (effectiveTimeSlots.includes(formData.scheduleTime)) return;
@@ -178,7 +237,10 @@ export function ProspectBookingForm({
       updatedAt: new Date().toISOString(),
     };
 
-    await onSubmit(nextBooking);
+    const result = await onSubmit(nextBooking);
+    if (result !== false) {
+      clearPersistedBookingDraft(draftStorageKey);
+    }
   };
 
   const handleCancelBooking = async () => {
@@ -189,6 +251,11 @@ export function ProspectBookingForm({
       status: 'cancelled',
       updatedAt: new Date().toISOString(),
     });
+  };
+
+  const handleCancel = () => {
+    clearPersistedBookingDraft(draftStorageKey);
+    onCancel();
   };
 
   return (
@@ -385,7 +452,7 @@ export function ProspectBookingForm({
       </MasterDataDialogBody>
 
       <DialogFooter className="masterDataFormActions">
-        <Button type="button" variant="outline" onClick={onCancel} className="w-full sm:w-auto">
+        <Button type="button" variant="outline" onClick={handleCancel} className="w-full sm:w-auto">
           Batal
         </Button>
         {booking && booking.status !== 'cancelled' && onCancelBooking && (
