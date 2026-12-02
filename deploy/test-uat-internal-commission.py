@@ -21,6 +21,7 @@ anon = {'apikey': keys['ANON_KEY'], 'Authorization': 'Bearer ' + keys['ANON_KEY'
 marker = 'rhi-commission-test-' + uuid.uuid4().hex
 user_id = None
 future_run_ids = []
+fixture_order_ids = []
 checks = []
 
 
@@ -88,6 +89,73 @@ try:
     check('saved snapshot returns every auditable order item beyond the 1000-row API limit', len(snapshot['items']) > 1700)
     check('saved snapshot remains draft until Owner review', snapshot['run']['status'] == 'draft')
 
+    order_template = call('GET', '/rest/v1/orders?select=*&limit=1', admin)[0]
+    late_order_id = marker + '-late-order'
+    fixture_order_ids.append(late_order_id)
+    late_order = {
+        **order_template,
+        'id': late_order_id,
+        'lead_id': None,
+        'lead_date': '2097-01-28',
+        'service_date': '2097-02-05',
+        'status': 'pending',
+        'finished_at': None,
+        'customer_name': marker,
+        'customer_phone': '080000000000',
+        'advertiser_id': None,
+        'income': 100000,
+        'price': 100000,
+    }
+    call('POST', '/rest/v1/orders', admin, json=late_order)
+    source = call('POST', prefix + '/runs/calculate', headers, json={
+        'periodStart': '2097-01-28', 'periodEnd': '2097-02-27',
+    })['run']
+    future_run_ids.append(source['id'])
+    call('POST', prefix + '/runs/' + source['id'] + '/transition', headers, json={'action': 'review'})
+    call('POST', prefix + '/runs/' + source['id'] + '/transition', headers, json={'action': 'lock'})
+    call('POST', prefix + '/runs/' + source['id'] + '/transition', headers, json={'action': 'paid'})
+    call('PATCH', '/rest/v1/orders?id=eq.' + late_order_id, admin, json={
+        'status': 'done', 'finished_at': '2097-03-05T10:00:00+07:00',
+    })
+
+    reconciliation = call(
+        'GET',
+        prefix + '/data?periodStart=2097-02-28&periodEnd=2097-03-27',
+        headers,
+    )['reconciliationGroups']
+    check(
+        'late completion is summarized as one aggregate source period',
+        len(reconciliation) == 1
+        and reconciliation[0]['sourcePeriodStart'] == '2097-01-28'
+        and float(reconciliation[0]['delta']['totalCommission']) == 3000,
+    )
+    check('positive aggregate reconciliation may be included', reconciliation[0]['canInclude'] is True)
+    missing_decision = requests.post(base + prefix + '/runs/calculate', headers=headers, json={
+        'periodStart': '2097-02-28', 'periodEnd': '2097-03-27',
+    }, timeout=30)
+    check('aggregate reconciliation requires explicit Owner validation', missing_decision.status_code == 409)
+    included = call('POST', prefix + '/runs/calculate', headers, json={
+        'periodStart': '2097-02-28', 'periodEnd': '2097-03-27',
+        'reconciliationDecisions': [{
+            'sourcePeriodStart': '2097-01-28', 'decision': 'include', 'note': '',
+        }],
+    })['run']
+    future_run_ids.append(included['id'])
+    check('aggregate difference is saved once as the current reconciliation total', float(included['reconciliation_total']) == 3000)
+    included_items = call(
+        'GET',
+        '/rest/v1/internal_commission_run_items?run_id=eq.' + included['id'] + '&item_kind=eq.reconciliation&select=*',
+        admin,
+    )
+    check(
+        'aggregate ledger keeps recipient totals without exposing customer rows',
+        len(included_items) == 2
+        and all(str(item['order_id']).startswith('recon:2097-01-28:') for item in included_items),
+    )
+    call('POST', prefix + '/runs/' + included['id'] + '/transition', headers, json={'action': 'review'})
+    call('POST', prefix + '/runs/' + included['id'] + '/transition', headers, json={'action': 'lock'})
+    call('POST', prefix + '/runs/' + included['id'] + '/transition', headers, json={'action': 'paid'})
+
     future = call('POST', prefix + '/runs/calculate', headers, json={
         'periodStart': '2098-01-28', 'periodEnd': '2098-02-27',
     })['run']
@@ -109,6 +177,11 @@ try:
 
     duplicate = call('POST', prefix + '/runs/calculate', headers, json={
         'periodStart': '2098-02-28', 'periodEnd': '2098-03-27',
+        'reconciliationDecisions': [{
+            'sourcePeriodStart': '2098-01-28',
+            'decision': 'defer',
+            'note': 'UAT koreksi negatif ditunda',
+        }],
     })['run']
     duplicate_run_id = duplicate['id']
     future_run_ids.append(duplicate_run_id)
@@ -130,6 +203,8 @@ finally:
         call('DELETE', '/rest/v1/internal_commission_run_events?run_id=eq.' + future_run_id, admin)
         call('DELETE', '/rest/v1/internal_commission_run_items?run_id=eq.' + future_run_id, admin)
         call('DELETE', '/rest/v1/internal_commission_runs?id=eq.' + future_run_id, admin)
+    for fixture_order_id in fixture_order_ids:
+        call('DELETE', '/rest/v1/orders?id=eq.' + fixture_order_id, admin)
     if user_id:
         call('DELETE', '/rest/v1/profiles?id=eq.' + user_id, admin)
         call('DELETE', '/auth/v1/admin/users/' + user_id, admin)

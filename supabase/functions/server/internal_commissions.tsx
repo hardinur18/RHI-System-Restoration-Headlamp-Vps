@@ -45,16 +45,6 @@ const addDays = (dateKey: string, days: number) => {
   date.setUTCDate(date.getUTCDate() + days);
   return date.toISOString().slice(0, 10);
 };
-const getPeriodForDate = (dateKey: string) => {
-  const date = new Date(`${dateKey}T00:00:00Z`);
-  const start = new Date(Date.UTC(
-    date.getUTCFullYear(),
-    date.getUTCDate() >= 28 ? date.getUTCMonth() : date.getUTCMonth() - 1,
-    28,
-  ));
-  const end = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 1, 27));
-  return { start: start.toISOString().slice(0, 10), end: end.toISOString().slice(0, 10) };
-};
 const getTierRate = (cpr: number, tiers: any[]) => {
   if (!Number.isFinite(cpr) || cpr < 0) return 0;
   return Number((tiers || DEFAULT_TIERS).find((tier) => {
@@ -114,30 +104,185 @@ async function resolveNames(supabase: ReturnType<typeof createAdminClient>, agre
   return new Map((data || []).map((item: any) => [String(item.id), String(item.name || "")]));
 }
 
-async function periodCpr(
-  supabase: ReturnType<typeof createAdminClient>,
+function calculateAggregatePeriod(
+  historicalOrders: any[],
+  historicalAds: any[],
   start: string,
   end: string,
-  advertiserId: string,
-  tiers: any[],
+  agreement: ReturnType<typeof normalizeAgreement>,
+  recognizedBeforeOrOn: string,
 ) {
-  const { data: locked } = await supabase
-    .from("internal_commission_runs")
-    .select("metrics")
-    .eq("period_start", start)
-    .eq("period_end", end)
-    .in("status", ["locked", "paid"])
-    .maybeSingle();
-  const lockedRate = Number((locked?.metrics as any)?.aditRate);
-  if (Number.isFinite(lockedRate)) return lockedRate;
+  const orders = historicalOrders.filter((order: any) => order.lead_date >= start && order.lead_date <= end);
+  const ads = historicalAds.filter((ad: any) =>
+    ad.date >= start && ad.date <= end && String(ad.advertiser_id || "") === agreement.aditAdvertiserId
+  );
+  const cutoffTime = Date.parse(`${addDays(recognizedBeforeOrOn, 1)}T00:00:00Z`);
+  const eligible = (orders || []).filter((order: any) => {
+    if (order.status !== "done") return false;
+    if (!order.finished_at) return true;
+    const finishedTime = Date.parse(String(order.finished_at));
+    return Number.isFinite(finishedTime) && finishedTime < cutoffTime;
+  });
+  const aditDeals = (orders || []).filter((order: any) =>
+    String(order.advertiser_id || "") === agreement.aditAdvertiserId
+  );
+  const aditDone = eligible.filter((order: any) =>
+    String(order.advertiser_id || "") === agreement.aditAdvertiserId
+  );
+  const eligibleRevenue = eligible.reduce((sum: number, order: any) => sum + toAmount(order.income || order.price), 0);
+  const aditRevenue = aditDone.reduce((sum: number, order: any) => sum + toAmount(order.income || order.price), 0);
+  const aditSpendDashboard = (ads || []).reduce((sum: number, ad: any) => sum + toAmount(ad.amount_spent), 0);
+  const aditDealCount = aditDeals.length;
+  const aditCprDeal = aditDealCount ? aditSpendDashboard / aditDealCount : 0;
+  const aditRate = aditDealCount ? getTierRate(aditCprDeal, agreement.aditTiers) : 0;
+  const avitCommission = roundMoney(eligibleRevenue * agreement.avitRate / 100);
+  const nidaCommission = roundMoney(eligibleRevenue * agreement.nidaRate / 100);
+  const aditCommission = roundMoney(aditRevenue * aditRate / 100);
+  return {
+    eligibleRevenue: roundMoney(eligibleRevenue), eligibleOrderCount: eligible.length,
+    aditRevenue: roundMoney(aditRevenue), aditSpendDashboard: roundMoney(aditSpendDashboard),
+    aditDealCount, aditCprDeal: roundMoney(aditCprDeal), aditRate,
+    avitCommission, nidaCommission, aditCommission,
+    totalCommission: roundMoney(avitCommission + nidaCommission + aditCommission),
+  };
+}
 
-  const [deals, ads] = await Promise.all([
-    fetchAllPages<any>((from, to) => supabase.from("orders").select("id").gte("lead_date", start).lte("lead_date", end).eq("advertiser_id", advertiserId).range(from, to)),
-    fetchAllPages<any>((from, to) => supabase.from("daily_ads").select("amount_spent").gte("date", start).lte("date", end).eq("advertiser_id", advertiserId).range(from, to)),
+const emptyAggregate = () => ({
+  eligibleRevenue: 0, eligibleOrderCount: 0, aditRevenue: 0, aditSpendDashboard: 0,
+  aditDealCount: 0, aditCprDeal: 0, aditRate: 0, avitCommission: 0,
+  nidaCommission: 0, aditCommission: 0, totalCommission: 0,
+});
+
+const aggregateDelta = (locked: any, updated: any) => ({
+  eligibleRevenue: roundMoney(updated.eligibleRevenue - locked.eligibleRevenue),
+  eligibleOrderCount: updated.eligibleOrderCount - locked.eligibleOrderCount,
+  aditRevenue: roundMoney(updated.aditRevenue - locked.aditRevenue),
+  aditSpendDashboard: roundMoney(updated.aditSpendDashboard - locked.aditSpendDashboard),
+  aditDealCount: updated.aditDealCount - locked.aditDealCount,
+  aditCprDeal: roundMoney(updated.aditCprDeal - locked.aditCprDeal),
+  aditRate: roundMoney(updated.aditRate - locked.aditRate),
+  avitCommission: roundMoney(updated.avitCommission - locked.avitCommission),
+  nidaCommission: roundMoney(updated.nidaCommission - locked.nidaCommission),
+  aditCommission: roundMoney(updated.aditCommission - locked.aditCommission),
+  totalCommission: roundMoney(updated.totalCommission - locked.totalCommission),
+});
+
+async function buildAggregateReconciliationGroups(
+  supabase: ReturnType<typeof createAdminClient>,
+  currentPeriodStart: string,
+  currentPeriodEnd: string,
+  decisions: Array<any> = [],
+) {
+  const historyFloor = addDays(currentPeriodStart, -550);
+  const priorRuns = await fetchAllPages<any>((from, to) => supabase
+    .from("internal_commission_runs")
+    .select("id,period_start,period_end,status,source_snapshot_at,agreement_snapshot,metrics,locked_at")
+    .gte("period_start", historyFloor).lt("period_start", currentPeriodStart)
+    .in("status", ["locked", "paid"])
+    .order("period_start", { ascending: true }).range(from, to));
+  if (!priorRuns.length) return [];
+
+  const runIds = priorRuns.map((run: any) => run.id);
+  const agreementByPeriod = new Map(priorRuns.map((run: any) => [
+    String(run.period_start), normalizeAgreement(run.agreement_snapshot || {}),
+  ]));
+  const recipientIds = [...new Set([...agreementByPeriod.values()].flatMap((agreement: any) => [
+    agreement.avitUserId, agreement.nidaUserId, agreement.aditAdvertiserId,
+  ]).filter(Boolean))];
+  const earliestPeriodStart = String(priorRuns[0].period_start);
+  const [recognizedItems, historicalOrders, historicalAds, profileResult] = await Promise.all([
+    fetchAllPages<any>((from, to) => supabase
+      .from("internal_commission_run_items")
+      .select("run_id,recipient_key,source_period_start,source_period_end,basis_amount,commission_amount")
+      .in("run_id", runIds).range(from, to)),
+    fetchAllPages<any>((from, to) => supabase.from("orders")
+      .select("id,lead_date,finished_at,status,advertiser_id,income,price")
+      .gte("lead_date", earliestPeriodStart).lt("lead_date", currentPeriodStart).range(from, to)),
+    fetchAllPages<any>((from, to) => supabase.from("daily_ads")
+      .select("date,advertiser_id,amount_spent")
+      .gte("date", earliestPeriodStart).lt("date", currentPeriodStart).range(from, to)),
+    recipientIds.length
+      ? supabase.from("profiles").select("id,name").in("id", recipientIds)
+      : Promise.resolve({ data: [], error: null }),
   ]);
-  const spend = (ads || []).reduce((sum: number, row: any) => sum + toAmount(row.amount_spent), 0);
-  const dealCount = (deals || []).length;
-  return dealCount ? getTierRate(spend / dealCount, tiers) : 0;
+  if (profileResult.error) throw profileResult.error;
+  const names = new Map((profileResult.data || []).map((item: any) => [String(item.id), String(item.name || "")]));
+  const decisionByPeriod = new Map(decisions.map((item: any) => [toDate(item?.sourcePeriodStart), item]));
+  const sourceRunByPeriod = new Map<string, any>();
+  for (const run of priorRuns) sourceRunByPeriod.set(String(run.period_start), run);
+
+  const recognizedByPeriod = new Map<string, any>();
+  for (const item of recognizedItems) {
+    const key = String(item.source_period_start);
+    const totals = recognizedByPeriod.get(key) || {
+      eligibleRevenue: 0, aditRevenue: 0, avitCommission: 0, nidaCommission: 0, aditCommission: 0,
+    };
+    const recipient = String(item.recipient_key);
+    if (recipient === "avit") {
+      totals.eligibleRevenue += toAmount(item.basis_amount);
+      totals.avitCommission += toAmount(item.commission_amount);
+    } else if (recipient === "nida") {
+      totals.nidaCommission += toAmount(item.commission_amount);
+    } else if (recipient === "adit") {
+      totals.aditRevenue += toAmount(item.basis_amount);
+      totals.aditCommission += toAmount(item.commission_amount);
+    }
+    recognizedByPeriod.set(key, totals);
+  }
+
+  const latestOperationalBySource = new Map<string, any>();
+  for (const run of priorRuns) {
+    for (const group of Array.isArray(run?.metrics?.reconciliationGroups) ? run.metrics.reconciliationGroups : []) {
+      if (group?.decision === "include" && group?.sourcePeriodStart && group?.updated) {
+        latestOperationalBySource.set(String(group.sourcePeriodStart), group.updated);
+      }
+    }
+  }
+
+  const groups: any[] = [];
+  for (const [sourceStart, sourceRun] of sourceRunByPeriod) {
+    const sourceEnd = String(sourceRun.period_end);
+    const agreement = agreementByPeriod.get(sourceStart) as ReturnType<typeof normalizeAgreement>;
+    if (!agreement.avitUserId || !agreement.nidaUserId || !agreement.aditAdvertiserId) continue;
+    const updated = calculateAggregatePeriod(historicalOrders, historicalAds, sourceStart, sourceEnd, agreement, currentPeriodEnd);
+    const recognized = recognizedByPeriod.get(sourceStart) || {};
+    const lastOperational = latestOperationalBySource.get(sourceStart) || sourceRun.metrics || {};
+    const locked = {
+      ...emptyAggregate(),
+      eligibleRevenue: roundMoney(recognized.eligibleRevenue || 0),
+      eligibleOrderCount: Number(lastOperational.eligibleOrderCount || 0),
+      aditRevenue: roundMoney(recognized.aditRevenue || 0),
+      aditSpendDashboard: toAmount(lastOperational.aditSpendDashboard),
+      aditDealCount: Number(lastOperational.aditDealCount || 0),
+      aditCprDeal: toAmount(lastOperational.aditCprDeal),
+      aditRate: toAmount(lastOperational.aditRate),
+      avitCommission: roundMoney(recognized.avitCommission || 0),
+      nidaCommission: roundMoney(recognized.nidaCommission || 0),
+      aditCommission: roundMoney(recognized.aditCommission || 0),
+      totalCommission: roundMoney((recognized.avitCommission || 0) + (recognized.nidaCommission || 0) + (recognized.aditCommission || 0)),
+    };
+    const delta = aggregateDelta(locked, updated);
+    const hasCommissionMovement = [delta.avitCommission, delta.nidaCommission, delta.aditCommission]
+      .some((value) => Math.abs(Number(value) || 0) >= 0.5);
+    if (!hasCommissionMovement) continue;
+    const savedDecision = decisionByPeriod.get(sourceStart) || {};
+    const canInclude = delta.totalCommission > 0 &&
+      delta.avitCommission >= -0.5 && delta.nidaCommission >= -0.5 && delta.aditCommission >= -0.5;
+    groups.push({
+      key: `${sourceStart}:${sourceEnd}`,
+      sourcePeriodStart: sourceStart, sourcePeriodEnd: sourceEnd,
+      sourceStatus: sourceRun.status, lockedSnapshotAt: sourceRun.locked_at || sourceRun.source_snapshot_at,
+      locked, updated, delta,
+      decision: savedDecision.decision === "include" || savedDecision.decision === "defer" ? savedDecision.decision : "pending",
+      note: toText(savedDecision.note).slice(0, 240), canInclude,
+      recipients: {
+        avit: { id: agreement.avitUserId, name: names.get(agreement.avitUserId) || "Avit" },
+        nida: { id: agreement.nidaUserId, name: names.get(agreement.nidaUserId) || "Nida" },
+        adit: { id: agreement.aditAdvertiserId, name: names.get(agreement.aditAdvertiserId) || "Adit Pramuji" },
+      },
+    });
+  }
+  return groups.sort((left, right) => right.sourcePeriodStart.localeCompare(left.sourcePeriodStart));
 }
 
 async function calculateRun(
@@ -145,7 +290,7 @@ async function calculateRun(
   periodStart: string,
   periodEnd: string,
   agreement: ReturnType<typeof normalizeAgreement>,
-  includeReconciliation = true,
+  reconciliationGroups: any[] = [],
 ) {
   const names = await resolveNames(supabase, agreement);
   const [orders, ads, settlements] = await Promise.all([
@@ -197,25 +342,31 @@ async function calculateRun(
     }
   });
 
-  const historyFloor = addDays(periodStart, -366);
-  const lateOrders = includeReconciliation
-    ? await fetchAllPages<any>((from, to) => supabase.from("orders")
-      .select("id,lead_date,finished_at,status,advertiser_id,income,price")
-      .gte("lead_date", historyFloor).lt("lead_date", periodStart)
-      .eq("status", "done").gte("finished_at", `${periodStart}T00:00:00`).lt("finished_at", `${addDays(periodEnd, 1)}T00:00:00`).range(from, to))
-    : [];
-
-  const rateBySourcePeriod = new Map<string, number>();
-  for (const order of lateOrders || []) {
-    const sourcePeriod = getPeriodForDate(String(order.lead_date).slice(0, 10));
-    addItem("avit", agreement.avitUserId, names.get(agreement.avitUserId) || "Avit", order, agreement.avitRate, "reconciliation", sourcePeriod);
-    addItem("nida", agreement.nidaUserId, names.get(agreement.nidaUserId) || "Nida", order, agreement.nidaRate, "reconciliation", sourcePeriod);
-    if (String(order.advertiser_id || "") === agreement.aditAdvertiserId) {
-      const key = `${sourcePeriod.start}:${sourcePeriod.end}`;
-      if (!rateBySourcePeriod.has(key)) {
-        rateBySourcePeriod.set(key, await periodCpr(supabase, sourcePeriod.start, sourcePeriod.end, agreement.aditAdvertiserId, agreement.aditTiers));
-      }
-      addItem("adit", agreement.aditAdvertiserId, names.get(agreement.aditAdvertiserId) || "Adit Pramuji", order, rateBySourcePeriod.get(key) || 0, "reconciliation", sourcePeriod);
+  for (const group of reconciliationGroups.filter((item: any) => item.decision === "include" && item.canInclude)) {
+    const values = [
+      ["avit", group.delta.avitCommission, group.delta.eligibleRevenue, group.updated.avitCommission, group.recipients.avit],
+      ["nida", group.delta.nidaCommission, group.delta.eligibleRevenue, group.updated.nidaCommission, group.recipients.nida],
+      ["adit", group.delta.aditCommission, group.delta.aditRevenue, group.updated.aditCommission, group.recipients.adit],
+    ];
+    for (const [recipientKey, commissionAmount, basisAmount, updatedCommission, recipient] of values as any[]) {
+      if (Number(commissionAmount) <= 0) continue;
+      items.push({
+        recipientKey,
+        recipientUserId: recipient.id,
+        recipientName: recipient.name,
+        orderId: `recon:${group.sourcePeriodStart}:${periodStart}:${recipientKey}`,
+        itemKind: "reconciliation",
+        sourcePeriodStart: group.sourcePeriodStart,
+        sourcePeriodEnd: group.sourcePeriodEnd,
+        leadDate: group.sourcePeriodEnd,
+        completedDate: periodEnd,
+        advertiserId: recipientKey === "adit" ? recipient.id : "",
+        orderStatus: "aggregate_reconciliation",
+        basisAmount: Math.max(0, Number(basisAmount) || 0),
+        rate: recipientKey === "adit" ? group.updated.aditRate : recipientKey === "avit" ? agreement.avitRate : agreement.nidaRate,
+        commissionAmount: roundMoney(Number(commissionAmount)),
+        calculationBasis: `Total terbaru ${roundMoney(Number(updatedCommission))} dikurangi total yang pernah dikunci`,
+      });
     }
   }
 
@@ -237,7 +388,8 @@ async function calculateRun(
       cancelledOrderCount: periodOrders.filter((order: any) => order.status === "cancelled").length,
       unattributedOrderCount: eligible.filter((order: any) => !order.advertiser_id).length,
       aditRevenue, aditSpendDashboard, aditSpendTotal, aditDealCount, aditCprDeal, aditRate,
-      lateOrderCount: new Set(items.filter((item) => item.itemKind === "reconciliation").map((item) => item.orderId)).size,
+      reconciliationPeriodCount: reconciliationGroups.filter((item: any) => item.decision === "include").length,
+      reconciliationGroups: reconciliationGroups.map(({ recipients: _recipients, ...group }: any) => group),
     },
   };
 }
@@ -280,8 +432,16 @@ app.get("/data", async (c) => {
       fetchAllPages<any>((from, to) => supabase.from("internal_commission_run_items").select("*").eq("run_id", run.id).order("recipient_key").range(from, to)),
       fetchAllPages<any>((from, to) => supabase.from("internal_commission_run_events").select("*").eq("run_id", run.id).order("created_at", { ascending: false }).range(from, to)),
     ]) : [[], []];
+    const savedDecisions = Array.isArray(run?.metrics?.reconciliationGroups)
+      ? run.metrics.reconciliationGroups.map((group: any) => ({
+        sourcePeriodStart: group.sourcePeriodStart, decision: group.decision, note: group.note,
+      }))
+      : [];
+    const reconciliationGroups = run && ["locked", "paid"].includes(run.status)
+      ? run.metrics?.reconciliationGroups || []
+      : await buildAggregateReconciliationGroups(supabase, periodStart, periodEnd, savedDecisions);
     const calculation = !run && agreement
-      ? await calculateRun(supabase, periodStart, periodEnd, agreement, false)
+      ? await calculateRun(supabase, periodStart, periodEnd, agreement, [])
       : null;
     const preview = calculation ? {
       sourceSnapshotAt: calculation.sourceSnapshotAt,
@@ -294,8 +454,9 @@ app.get("/data", async (c) => {
         return totals;
       }, {}),
       orders: calculation.orderRows,
+      reconciliationGroups,
     } : null;
-    return c.json({ agreement, run, items, events, preview });
+    return c.json({ agreement, run, items, events, preview, reconciliationGroups });
   } catch (error) {
     console.error("[InternalCommission] data failed", error);
     return c.json({ error: errorMessage(error, "Gagal memuat komisi.") }, 500);
@@ -339,7 +500,21 @@ app.post("/runs/calculate", async (c) => {
     const supabase = createAdminClient();
     const agreement = await loadAgreement(supabase, periodStart);
     if (!agreement) return c.json({ error: "Akad aktif belum disimpan untuk periode ini." }, 409);
-    const calculation = await calculateRun(supabase, periodStart, periodEnd, agreement);
+    const decisions = Array.isArray(body?.reconciliationDecisions) ? body.reconciliationDecisions : [];
+    const reconciliationGroups = await buildAggregateReconciliationGroups(supabase, periodStart, periodEnd, decisions);
+    const invalidGroup = reconciliationGroups.find((group: any) =>
+      !["include", "defer"].includes(group.decision) ||
+      (group.decision === "include" && !group.canInclude) ||
+      (group.decision === "defer" && !group.note)
+    );
+    if (invalidGroup) {
+      return c.json({
+        error: invalidGroup.decision === "defer" && !invalidGroup.note
+          ? "Alasan wajib diisi untuk rekonsiliasi yang ditunda."
+          : "Validasi semua selisih periode lama sebelum menyimpan draft.",
+      }, 409);
+    }
+    const calculation = await calculateRun(supabase, periodStart, periodEnd, agreement, reconciliationGroups);
     const { data: runId, error: rpcError } = await supabase.rpc("fn_internal_commission_save_draft", {
       p_period_start: periodStart, p_period_end: periodEnd,
       p_source_snapshot_at: calculation.sourceSnapshotAt,
@@ -365,6 +540,21 @@ app.post("/runs/:runId/transition", async (c) => {
     const action = toText((await c.req.json())?.action);
     if (!["review", "reopen", "lock", "paid"].includes(action)) return c.json({ error: "Aksi tidak valid." }, 400);
     const supabase = createAdminClient();
+    if (action === "review") {
+      const { data: pendingRun, error: pendingRunError } = await supabase
+        .from("internal_commission_runs").select("metrics").eq("id", c.req.param("runId")).single();
+      if (pendingRunError) throw pendingRunError;
+      const groups = Array.isArray(pendingRun?.metrics?.reconciliationGroups)
+        ? pendingRun.metrics.reconciliationGroups
+        : [];
+      if (groups.some((group: any) =>
+        !["include", "defer"].includes(group.decision) ||
+        (group.decision === "include" && !group.canInclude) ||
+        (group.decision === "defer" && !toText(group.note))
+      )) {
+        return c.json({ error: "Rekonsiliasi periode sebelumnya belum divalidasi." }, 409);
+      }
+    }
     const { data, error } = await supabase.rpc("fn_internal_commission_transition", {
       p_run_id: c.req.param("runId"), p_action: action,
       p_actor_id: auth.requester.authUser.id, p_actor_name: auth.requester.actorName, p_note: "",

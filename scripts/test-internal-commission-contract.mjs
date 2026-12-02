@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 
 const {
   calculateInternalCommission,
+  calculateAggregateCommissionDifference,
   getCommissionPeriod,
   getCprCommissionRate,
   shiftCommissionPeriod,
@@ -60,5 +62,70 @@ assert.equal(result.avitCommission, 60_000);
 assert.equal(result.nidaCommission, 30_000);
 assert.equal(result.aditCommission, 20_000);
 assert.equal(result.totalCommission, 110_000);
+
+const lockedAggregate = {
+  eligibleRevenue: 200_000_000,
+  eligibleOrderCount: 600,
+  aditRevenue: 40_000_000,
+  aditSpendDashboard: 55_000_000,
+  aditDealCount: 550,
+  aditCprDeal: 100_000,
+  aditRate: 1,
+  avitCommission: 4_000_000,
+  nidaCommission: 2_000_000,
+  aditCommission: 400_000,
+  totalCommission: 6_400_000,
+};
+const updatedAggregate = {
+  eligibleRevenue: 225_575_000,
+  eligibleOrderCount: 659,
+  aditRevenue: 50_000_000,
+  aditSpendDashboard: 59_840_678,
+  aditDealCount: 576,
+  aditCprDeal: 103_890.066,
+  aditRate: 1,
+  avitCommission: 4_511_500,
+  nidaCommission: 2_255_750,
+  aditCommission: 500_000,
+  totalCommission: 7_267_250,
+};
+assert.deepEqual(
+  calculateAggregateCommissionDifference(lockedAggregate, updatedAggregate),
+  {
+    eligibleRevenue: 25_575_000,
+    eligibleOrderCount: 59,
+    aditRevenue: 10_000_000,
+    aditSpendDashboard: 4_840_678,
+    aditDealCount: 26,
+    aditCprDeal: 3_890.07,
+    aditRate: 0,
+    avitCommission: 511_500,
+    nidaCommission: 255_750,
+    aditCommission: 100_000,
+    totalCommission: 867_250,
+  },
+  'aggregate reconciliation must subtract the amount already recognized from the latest totals',
+);
+
+const recipientCorrection = calculateAggregateCommissionDifference(
+  { ...lockedAggregate, avitCommission: 4_100_000, aditCommission: 400_000, totalCommission: 6_500_000 },
+  { ...lockedAggregate, avitCommission: 4_000_000, aditCommission: 500_000, totalCommission: 6_500_000 },
+);
+assert.equal(recipientCorrection.totalCommission, 0, 'net-zero corrections must remain mathematically neutral');
+assert.equal(recipientCorrection.avitCommission, -100_000, 'recipient-level negative corrections must stay visible');
+assert.equal(recipientCorrection.aditCommission, 100_000, 'recipient-level positive corrections must stay visible');
+
+const backendSource = readFileSync(new URL('../supabase/functions/server/internal_commissions.tsx', import.meta.url), 'utf8');
+assert.match(backendSource, /hasCommissionMovement/, 'backend must retain net-zero recipient corrections for review');
+assert.match(backendSource, /decision === "include" && (?:group|item)\.canInclude/, 'only validated aggregate adjustments may enter a run');
+assert.match(backendSource, /recon:\$\{group\.sourcePeriodStart\}/, 'aggregate adjustments need an internal idempotency key');
+assert.match(backendSource, /Alasan wajib diisi/, 'deferred reconciliation requires an audit reason');
+
+const pageSource = readFileSync(new URL('../src/app/pages/finance/internal-commission/InternalCommissionPage.tsx', import.meta.url), 'utf8');
+const reconciliationPanel = pageSource.split('<TabsContent value="reconciliation"')[1]?.split('<TabsContent value="history"')[0] || '';
+assert.ok(reconciliationPanel, 'aggregate reconciliation panel must exist');
+assert.doesNotMatch(reconciliationPanel, /customerName|order\.id|PreviewOrderRows/, 'reconciliation UI must not expose order-level detail');
+assert.match(reconciliationPanel, /Masukkan ke periode ini/, 'Owner must be able to include an aggregate adjustment');
+assert.match(reconciliationPanel, /Alasan penundaan \(wajib diisi\)/, 'Owner must provide an audit reason when deferring');
 
 console.log('Internal commission contract tests passed.');

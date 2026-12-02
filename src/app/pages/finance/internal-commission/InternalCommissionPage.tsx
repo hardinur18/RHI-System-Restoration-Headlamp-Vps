@@ -42,6 +42,8 @@ import {
   type CommissionRun,
   type CommissionRunEvent,
   type CommissionHistorySummary,
+  type CommissionReconciliationDecision,
+  type CommissionReconciliationGroup,
   type CommissionRunItem,
   type CommissionPreview,
   type CommissionPreviewOrder,
@@ -50,7 +52,6 @@ import {
   DEFAULT_COMMISSION_TIERS,
   calculateInternalCommission,
   getCommissionPeriod,
-  getLateCompletionCandidates,
   getOrderLeadDate,
   getOrderRevenue,
   isDateInPeriod,
@@ -296,6 +297,7 @@ export function InternalCommissionPage() {
   const [run, setRun] = React.useState<CommissionRun | null>(null);
   const [historyRuns, setHistoryRuns] = React.useState<CommissionHistorySummary[]>([]);
   const [serverPreview, setServerPreview] = React.useState<CommissionPreview | null>(null);
+  const [reconciliationGroups, setReconciliationGroups] = React.useState<CommissionReconciliationGroup[]>([]);
   const [runItems, setRunItems] = React.useState<CommissionRunItem[]>([]);
   const [runEvents, setRunEvents] = React.useState<CommissionRunEvent[]>([]);
   const [effectiveFrom, setEffectiveFrom] = React.useState('2026-01-01');
@@ -341,6 +343,7 @@ export function InternalCommissionPage() {
       const data = await getInternalCommissionData(period.start, period.end);
       setRun(data.run);
       setServerPreview(data.preview || null);
+      setReconciliationGroups(data.reconciliationGroups || data.preview?.reconciliationGroups || []);
       setRunItems(data.items || []);
       setRunEvents(data.events || []);
       if (data.agreement) {
@@ -357,6 +360,7 @@ export function InternalCommissionPage() {
     } catch (error) {
       setRun(null);
       setServerPreview(null);
+      setReconciliationGroups([]);
       setRunItems([]);
       setRunEvents([]);
       setLedgerNotice(error instanceof Error ? error.message : 'Ledger belum tersedia.');
@@ -440,10 +444,6 @@ export function InternalCommissionPage() {
     resolveAdvertiserId,
   }), [normalizedAds, orders, period, resolveAdvertiserId, settings]);
 
-  const lateCandidates = React.useMemo(
-    () => getLateCompletionCandidates(orders, period),
-    [orders, period],
-  );
   const activeUsers = React.useMemo(() => users.filter((user) => user.status === 'active'), [users]);
   const advertisers = React.useMemo(
     () => activeUsers.filter((user) => user.role === 'Advertiser'),
@@ -477,10 +477,42 @@ export function InternalCommissionPage() {
     }
   };
 
+  const updateReconciliationDecision = (
+    sourcePeriodStart: string,
+    decision: CommissionReconciliationDecision,
+    note?: string,
+  ) => {
+    setReconciliationGroups((groups) => groups.map((group) =>
+      group.sourcePeriodStart === sourcePeriodStart
+        ? { ...group, decision, note: note ?? group.note }
+        : group
+    ));
+  };
+
   const calculateSnapshot = async () => {
+    const invalidGroup = reconciliationGroups.find((group) =>
+      group.decision === 'pending' ||
+      (group.decision === 'include' && !group.canInclude) ||
+      (group.decision === 'defer' && !(group.note || '').trim())
+    );
+    if (invalidGroup) {
+      setActiveTab('reconciliation');
+      toast.error(invalidGroup.decision === 'defer'
+        ? 'Isi alasan untuk periode yang ditunda.'
+        : 'Validasi semua selisih periode sebelumnya terlebih dahulu.');
+      return;
+    }
     setIsMutating(true);
     try {
-      const result = await calculateInternalCommissionRun(period.start, period.end);
+      const result = await calculateInternalCommissionRun(
+        period.start,
+        period.end,
+        reconciliationGroups.map((group) => ({
+          sourcePeriodStart: group.sourcePeriodStart,
+          decision: group.decision,
+          note: group.note,
+        })),
+      );
       setRun(result.run);
       toast.success('Snapshot komisi berhasil dihitung dari database');
       await Promise.all([loadLedger(), loadHistory()]);
@@ -520,7 +552,7 @@ export function InternalCommissionPage() {
       ['Penerima', 'Order', 'Jenis', 'Periode sumber', 'Tanggal lead', 'Tanggal selesai', 'Dasar', 'Rate (%)', 'Komisi'],
       ...runItems.map((item) => [
         item.recipient_name,
-        item.order_id,
+        item.item_kind === 'reconciliation' ? '' : item.order_id,
         item.item_kind === 'reconciliation' ? 'Rekonsiliasi' : 'Periode berjalan',
         `${item.source_period_start} s.d. ${item.source_period_end}`,
         item.lead_date,
@@ -599,7 +631,16 @@ export function InternalCommissionPage() {
   const displayedBaseTotal = run ? Number(run.base_commission_total) : serverPreview?.baseTotal ?? calculation.totalCommission;
   const displayedReconciliationTotal = run ? Number(run.reconciliation_total) : serverPreview?.reconciliationTotal ?? 0;
   const displayedGrandTotal = run ? Number(run.grand_total) : serverPreview?.grandTotal ?? calculation.totalCommission;
-  const reconciliationItems = runItems.filter((item) => item.item_kind === 'reconciliation');
+  const reconciliationPendingCount = reconciliationGroups.filter((group) => group.decision === 'pending').length;
+  const reconciliationIncludedTotal = reconciliationGroups
+    .filter((group) => group.decision === 'include')
+    .reduce((total, group) => total + Number(group.delta.totalCommission || 0), 0);
+  const reconciliationDeferredCount = reconciliationGroups.filter((group) => group.decision === 'defer').length;
+  const reconciliationInvalidCount = reconciliationGroups.filter((group) =>
+    group.decision === 'pending' ||
+    (group.decision === 'include' && !group.canInclude) ||
+    (group.decision === 'defer' && !(group.note || '').trim())
+  ).length;
   const previewOrders = serverPreview?.orders || [];
   const previewEligibleOrders = previewOrders.filter((order) => order.status === 'done');
   const previewPendingOrders = previewOrders.filter((order) => !['done', 'cancelled'].includes(order.status));
@@ -849,37 +890,171 @@ export function InternalCommissionPage() {
         </TabsContent>
 
         <TabsContent value="reconciliation" className="space-y-4">
-          <div className="surfacePanel flex gap-3 p-4">
-            <RefreshCw className="mt-0.5 h-5 w-5 shrink-0 text-blue-600" />
-            <div>
-              <h2 className="font-bold text-slate-900 dark:text-white">Sisa periode sebelumnya</h2>
-              <p className="mt-1 text-sm text-slate-500">Order dari periode lead lama yang baru selesai sekarang. Rate Adit mengikuti CPR Deal periode asal; ledger mencegah order dibayar dua kali.</p>
+          <div className="surfacePanel flex flex-col gap-4 p-4 sm:p-5 lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex gap-3">
+              <RefreshCw className="mt-0.5 h-5 w-5 shrink-0 text-blue-600" />
+              <div>
+                <h2 className="font-bold text-slate-900 dark:text-white">Rekonsiliasi periode sebelumnya</h2>
+                <p className="mt-1 max-w-3xl text-sm leading-6 text-slate-500">
+                  Sistem membandingkan total terbaru dengan nominal yang pernah dikunci. Hanya selisih yang disetujui Owner yang masuk ke periode ini.
+                </p>
+              </div>
+            </div>
+            <div className="grid grid-cols-3 gap-2 text-center text-xs sm:min-w-[340px]">
+              <div className="rounded-xl bg-slate-50 px-3 py-2.5 dark:bg-slate-900"><strong className="block text-base text-slate-900 dark:text-white">{reconciliationGroups.length}</strong><span className="text-slate-500">Periode</span></div>
+              <div className="rounded-xl bg-blue-50 px-3 py-2.5"><strong className="block text-base text-blue-700">{formatCurrency(reconciliationIncludedTotal)}</strong><span className="text-blue-600">Dimasukkan</span></div>
+              <div className="rounded-xl bg-amber-50 px-3 py-2.5"><strong className="block text-base text-amber-700">{reconciliationPendingCount}</strong><span className="text-amber-600">Belum valid</span></div>
             </div>
           </div>
-          <OperationalTableCard>
-            {run && reconciliationItems.length > 0 ? (
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[860px] text-sm">
-                  <thead><tr className="border-b bg-slate-50/80 text-left text-xs font-semibold uppercase text-slate-500 dark:bg-slate-900/70">
-                    <th className="px-5 py-3">Order</th><th className="px-5 py-3">Penerima</th><th className="px-5 py-3">Periode asal</th><th className="px-5 py-3">Selesai</th><th className="px-5 py-3 text-right">Dasar</th><th className="px-5 py-3 text-right">Rate</th><th className="px-5 py-3 text-right">Komisi</th>
-                  </tr></thead>
-                  <tbody>{reconciliationItems.map((item) => (
-                    <tr key={item.id} className="border-b border-slate-100 last:border-0 dark:border-slate-800">
-                      <td className="px-5 py-3.5 font-semibold text-blue-700">{item.order_id}</td>
-                      <td className="px-5 py-3.5 font-medium">{item.recipient_name}</td>
-                      <td className="px-5 py-3.5 text-slate-600">{item.source_period_start} – {item.source_period_end}</td>
-                      <td className="px-5 py-3.5 text-slate-600">{item.completed_date || '-'}</td>
-                      <td className="px-5 py-3.5 text-right">{formatCurrency(item.basis_amount)}</td>
-                      <td className="px-5 py-3.5 text-right font-semibold">{formatNumber(item.rate)}%</td>
-                      <td className="px-5 py-3.5 text-right font-bold">{formatCurrency(item.commission_amount)}</td>
-                    </tr>
-                  ))}</tbody>
-                </table>
+
+          {reconciliationGroups.length === 0 ? (
+            <div className="surfacePanel p-10 text-center">
+              <CheckCircle2 className="mx-auto h-9 w-9 text-emerald-500" />
+              <p className="mt-3 font-semibold text-slate-800 dark:text-slate-100">Tidak ada selisih periode lama</p>
+              <p className="mt-1 text-sm text-slate-500">Seluruh komisi periode sebelumnya sudah sesuai dengan nilai yang pernah dikunci.</p>
+            </div>
+          ) : reconciliationGroups.map((group) => {
+            const isReadOnly = Boolean(run && (run.status === 'locked' || run.status === 'paid'));
+            const rows = [
+              {
+                label: 'Omzet selesai',
+                detail: `${group.locked.eligibleOrderCount} → ${group.updated.eligibleOrderCount} order`,
+                locked: group.locked.eligibleRevenue,
+                updated: group.updated.eligibleRevenue,
+                delta: group.delta.eligibleRevenue,
+              },
+              { label: 'Komisi Avit', detail: '2% seluruh omzet selesai', locked: group.locked.avitCommission, updated: group.updated.avitCommission, delta: group.delta.avitCommission },
+              { label: 'Komisi Nida', detail: '1% seluruh omzet selesai', locked: group.locked.nidaCommission, updated: group.updated.nidaCommission, delta: group.delta.nidaCommission },
+              { label: 'Komisi Adit', detail: 'Omzet Adit × tier CPR Deal', locked: group.locked.aditCommission, updated: group.updated.aditCommission, delta: group.delta.aditCommission },
+            ];
+            return (
+              <div key={group.key} className="surfacePanel overflow-hidden">
+                <div className="flex flex-col gap-3 border-b border-slate-200 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5 dark:border-slate-800">
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="font-bold text-slate-900 dark:text-white">{formatDateKey(group.sourcePeriodStart)} – {formatDateKey(group.sourcePeriodEnd)}</h3>
+                      <Badge variant="outline" className={runStatusTone(group.sourceStatus)}>{RUN_STATUS_LABEL[group.sourceStatus]}</Badge>
+                    </div>
+                    <p className="mt-1 text-xs text-slate-500">Rekap acuan {formatDateTime(group.lockedSnapshotAt)}</p>
+                  </div>
+                  <Badge variant="outline" className={cn(
+                    'w-fit rounded-full px-3 py-1 text-xs',
+                    group.decision === 'include' ? 'border-blue-200 bg-blue-50 text-blue-700' :
+                      group.decision === 'defer' ? 'border-amber-200 bg-amber-50 text-amber-700' :
+                        'border-slate-200 bg-slate-50 text-slate-600',
+                  )}>
+                    {group.decision === 'include' ? 'Masuk periode ini' : group.decision === 'defer' ? 'Ditunda' : 'Belum divalidasi'}
+                  </Badge>
+                </div>
+
+                <div className="grid gap-3 p-4 sm:grid-cols-3 sm:p-5">
+                  <div className="rounded-2xl bg-slate-50 p-4 dark:bg-slate-900">
+                    <p className="text-xs font-medium text-slate-500">Total pernah dikunci</p>
+                    <p className="mt-1 text-lg font-bold text-slate-900 dark:text-white">{formatCurrency(group.locked.totalCommission)}</p>
+                  </div>
+                  <div className="rounded-2xl bg-slate-50 p-4 dark:bg-slate-900">
+                    <p className="text-xs font-medium text-slate-500">Total terbaru</p>
+                    <p className="mt-1 text-lg font-bold text-slate-900 dark:text-white">{formatCurrency(group.updated.totalCommission)}</p>
+                  </div>
+                  <div className={cn('rounded-2xl p-4', group.delta.totalCommission >= 0 ? 'bg-blue-50' : 'bg-rose-50')}>
+                    <p className={cn('text-xs font-medium', group.delta.totalCommission >= 0 ? 'text-blue-600' : 'text-rose-600')}>Selisih komisi</p>
+                    <p className={cn('mt-1 text-lg font-extrabold', group.delta.totalCommission >= 0 ? 'text-blue-700' : 'text-rose-700')}>
+                      {group.delta.totalCommission > 0 ? '+' : ''}{formatCurrency(group.delta.totalCommission)}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="border-y border-slate-100 px-4 dark:border-slate-800 sm:px-5">
+                  <div className="hidden grid-cols-4 gap-3 py-2 text-xs font-medium text-slate-400 sm:grid">
+                    <span>Komponen</span><span className="text-right">Pernah dikunci</span><span className="text-right">Terbaru</span><span className="text-right">Selisih</span>
+                  </div>
+                  {rows.map((row) => (
+                    <div key={row.label} className="border-t border-slate-100 py-3 text-sm first:border-0 dark:border-slate-800">
+                      <div className="sm:hidden">
+                        <p className="font-medium text-slate-700 dark:text-slate-200">{row.label}</p>
+                        <p className="mt-0.5 text-xs text-slate-400">{row.detail}</p>
+                        <div className="mt-2 grid grid-cols-3 gap-2">
+                          <div><span className="block text-[11px] text-slate-400">Dikunci</span><span className="text-xs text-slate-600">{formatCurrency(row.locked)}</span></div>
+                          <div><span className="block text-[11px] text-slate-400">Terbaru</span><span className="text-xs text-slate-700">{formatCurrency(row.updated)}</span></div>
+                          <div className="text-right"><span className="block text-[11px] text-slate-400">Selisih</span><span className={cn('text-xs font-semibold', row.delta >= 0 ? 'text-blue-700' : 'text-rose-700')}>{row.delta > 0 ? '+' : ''}{formatCurrency(row.delta)}</span></div>
+                        </div>
+                      </div>
+                      <div className="hidden grid-cols-4 items-center gap-3 sm:grid">
+                        <div><span className="font-medium text-slate-700 dark:text-slate-200">{row.label}</span><span className="mt-0.5 block text-xs text-slate-400">{row.detail}</span></div>
+                        <span className="text-right text-slate-500">{formatCurrency(row.locked)}</span>
+                        <span className="text-right text-slate-700">{formatCurrency(row.updated)}</span>
+                        <span className={cn('text-right font-semibold', row.delta >= 0 ? 'text-blue-700' : 'text-rose-700')}>{row.delta > 0 ? '+' : ''}{formatCurrency(row.delta)}</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="grid gap-3 bg-slate-50/60 p-4 text-sm sm:grid-cols-4 sm:p-5 dark:bg-slate-900/40">
+                  <div><span className="block text-xs text-slate-500">Spend Adit</span><strong>{formatCurrency(group.locked.aditSpendDashboard)} → {formatCurrency(group.updated.aditSpendDashboard)}</strong></div>
+                  <div><span className="block text-xs text-slate-500">Deal Adit</span><strong>{group.locked.aditDealCount} → {group.updated.aditDealCount}</strong></div>
+                  <div><span className="block text-xs text-slate-500">CPR Deal</span><strong>{formatCurrency(group.locked.aditCprDeal)} → {formatCurrency(group.updated.aditCprDeal)}</strong></div>
+                  <div><span className="block text-xs text-slate-500">Tier Adit</span><strong>{formatNumber(group.locked.aditRate)}% → {formatNumber(group.updated.aditRate)}%</strong></div>
+                </div>
+
+                <div className="space-y-3 p-4 sm:p-5">
+                  {!group.canInclude && (
+                    <div className="flex gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">
+                      <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                      <span>Selisih negatif atau koreksi antar-penerima harus ditunda dan ditinjau manual; sistem tidak akan memotong pembayaran otomatis.</span>
+                    </div>
+                  )}
+                  <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                    <Button
+                      type="button"
+                      variant={group.decision === 'include' ? 'default' : 'outline'}
+                      disabled={isReadOnly || !group.canInclude}
+                      aria-pressed={group.decision === 'include'}
+                      onClick={() => updateReconciliationDecision(group.sourcePeriodStart, 'include')}
+                    >
+                      <CheckCircle2 className="h-4 w-4" /> Masukkan ke periode ini
+                    </Button>
+                    <Button
+                      type="button"
+                      variant={group.decision === 'defer' ? 'default' : 'outline'}
+                      disabled={isReadOnly}
+                      aria-pressed={group.decision === 'defer'}
+                      onClick={() => updateReconciliationDecision(group.sourcePeriodStart, 'defer')}
+                    >
+                      <Clock3 className="h-4 w-4" /> Tunda
+                    </Button>
+                  </div>
+                  {group.decision === 'defer' && (
+                    <Input
+                      value={group.note}
+                      disabled={isReadOnly}
+                      placeholder="Alasan penundaan (wajib diisi)"
+                      maxLength={240}
+                      onChange={(event) => updateReconciliationDecision(group.sourcePeriodStart, 'defer', event.target.value)}
+                    />
+                  )}
+                </div>
               </div>
-            ) : (
-              <OrderRows orders={lateCandidates} resolveAdvertiserName={resolveAdvertiserName} emptyLabel="Tidak ditemukan order periode lama yang selesai pada periode ini." />
-            )}
-          </OperationalTableCard>
+            );
+          })}
+
+          {reconciliationGroups.length > 0 && (
+            <div className={cn(
+              'surfacePanel flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5',
+              reconciliationInvalidCount === 0 ? 'border-emerald-200' : 'border-amber-200',
+            )}>
+              <div>
+                <p className="font-semibold text-slate-900 dark:text-white">
+                  {reconciliationInvalidCount === 0 ? 'Validasi rekonsiliasi lengkap' : `${reconciliationInvalidCount} periode perlu dilengkapi`}
+                </p>
+                <p className="mt-1 text-sm text-slate-500">
+                  {reconciliationDeferredCount} ditunda · {formatCurrency(reconciliationIncludedTotal)} akan ditambahkan ke draft periode ini.
+                </p>
+              </div>
+              <Button type="button" onClick={calculateSnapshot} disabled={isMutating || reconciliationInvalidCount > 0}>
+                <Save className="h-4 w-4" /> Validasi & simpan draft
+              </Button>
+            </div>
+          )}
         </TabsContent>
 
         <TabsContent value="history" className="space-y-4">

@@ -18,7 +18,7 @@ export type CommissionRun = {
   status: CommissionRunStatus;
   source_snapshot_at: string;
   agreement_snapshot: CommissionAgreement;
-  metrics: Record<string, number>;
+  metrics: Record<string, unknown>;
   base_commission_total: number;
   reconciliation_total: number;
   grand_total: number;
@@ -82,14 +82,45 @@ export type CommissionRunEvent = {
   created_at: string;
 };
 
+export type CommissionReconciliationDecision = 'pending' | 'include' | 'defer';
+
+export type CommissionReconciliationTotals = {
+  eligibleRevenue: number;
+  eligibleOrderCount: number;
+  aditRevenue: number;
+  aditSpendDashboard: number;
+  aditDealCount: number;
+  aditCprDeal: number;
+  aditRate: number;
+  avitCommission: number;
+  nidaCommission: number;
+  aditCommission: number;
+  totalCommission: number;
+};
+
+export type CommissionReconciliationGroup = {
+  key: string;
+  sourcePeriodStart: string;
+  sourcePeriodEnd: string;
+  sourceStatus: 'locked' | 'paid';
+  lockedSnapshotAt: string;
+  locked: CommissionReconciliationTotals;
+  updated: CommissionReconciliationTotals;
+  delta: CommissionReconciliationTotals;
+  decision: CommissionReconciliationDecision;
+  note: string;
+  canInclude: boolean;
+};
+
 export type CommissionPreview = {
   sourceSnapshotAt: string;
-  metrics: Record<string, number>;
+  metrics: Record<string, unknown>;
   baseTotal: number;
   reconciliationTotal: number;
   grandTotal: number;
   recipientTotals: Record<'avit' | 'nida' | 'adit', number>;
   orders: CommissionPreviewOrder[];
+  reconciliationGroups: CommissionReconciliationGroup[];
 };
 
 export type CommissionPreviewOrder = {
@@ -107,6 +138,7 @@ type CommissionDataResponse = {
   items: CommissionRunItem[];
   events: CommissionRunEvent[];
   preview: CommissionPreview | null;
+  reconciliationGroups: CommissionReconciliationGroup[];
 };
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -134,10 +166,14 @@ export const saveInternalCommissionAgreement = (agreement: CommissionAgreement) 
     body: JSON.stringify(agreement),
   });
 
-export const calculateInternalCommissionRun = (periodStart: string, periodEnd: string) =>
+export const calculateInternalCommissionRun = (
+  periodStart: string,
+  periodEnd: string,
+  reconciliationDecisions: Array<Pick<CommissionReconciliationGroup, 'sourcePeriodStart' | 'decision' | 'note'>> = [],
+) =>
   request<{ run: CommissionRun }>('/runs/calculate', {
     method: 'POST',
-    body: JSON.stringify({ periodStart, periodEnd }),
+    body: JSON.stringify({ periodStart, periodEnd, reconciliationDecisions }),
   });
 
 export const transitionInternalCommissionRun = (

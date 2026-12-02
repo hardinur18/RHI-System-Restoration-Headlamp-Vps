@@ -45,6 +45,19 @@ export type CommissionCalculation = {
   totalCommission: number;
 };
 
+export type AggregateCommissionTotals = Pick<CommissionCalculation,
+  | 'eligibleRevenue'
+  | 'aditRevenue'
+  | 'aditSpendDashboard'
+  | 'aditDealCount'
+  | 'aditCprDeal'
+  | 'aditRate'
+  | 'avitCommission'
+  | 'nidaCommission'
+  | 'aditCommission'
+  | 'totalCommission'
+> & { eligibleOrderCount: number };
+
 export const DEFAULT_COMMISSION_TIERS: CommissionTier[] = [
   { min: 100_000, max: null, rate: 1, label: '\u2265 Rp100.000' },
   { min: 80_000, max: 100_000, rate: 2, label: 'Rp80.000 - < Rp100.000' },
@@ -179,11 +192,22 @@ export const calculateInternalCommission = ({
   };
 };
 
-export const getLateCompletionCandidates = (orders: Order[], selectedPeriod: CommissionPeriod) =>
-  orders.filter((order) => {
-    if (order.status !== 'done') return false;
-    const leadDate = getOrderLeadDate(order);
-    const completedDate = (order.finishedAt || '').slice(0, 10);
-    if (!leadDate || !completedDate) return false;
-    return leadDate < selectedPeriod.start && completedDate >= selectedPeriod.start && completedDate <= selectedPeriod.end;
-  });
+const signedMoney = (value: number) => Math.round((Number(value) || 0) * 100) / 100;
+
+export const calculateAggregateCommissionDifference = (
+  locked: AggregateCommissionTotals,
+  updated: AggregateCommissionTotals,
+): AggregateCommissionTotals => ({
+  eligibleRevenue: signedMoney(updated.eligibleRevenue - locked.eligibleRevenue),
+  eligibleOrderCount: updated.eligibleOrderCount - locked.eligibleOrderCount,
+  aditRevenue: signedMoney(updated.aditRevenue - locked.aditRevenue),
+  // Spend, deal, CPR, and rate are audit movements, not monetary additions.
+  aditSpendDashboard: signedMoney(updated.aditSpendDashboard - locked.aditSpendDashboard),
+  aditDealCount: updated.aditDealCount - locked.aditDealCount,
+  aditCprDeal: signedMoney(updated.aditCprDeal - locked.aditCprDeal),
+  aditRate: signedMoney(updated.aditRate - locked.aditRate),
+  avitCommission: signedMoney(updated.avitCommission - locked.avitCommission),
+  nidaCommission: signedMoney(updated.nidaCommission - locked.nidaCommission),
+  aditCommission: signedMoney(updated.aditCommission - locked.aditCommission),
+  totalCommission: signedMoney(updated.totalCommission - locked.totalCommission),
+});
