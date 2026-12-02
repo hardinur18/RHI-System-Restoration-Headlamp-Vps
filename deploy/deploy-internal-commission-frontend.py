@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Atomically promote the verified Owner internal-commission frontend release."""
+"""Atomically promote a verified Owner internal-commission frontend release."""
 
+import argparse
 import datetime
 import fcntl
 import hashlib
@@ -15,17 +16,26 @@ import tarfile
 import requests
 
 
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--commit", required=True)
+parser.add_argument("--previous-commit", required=True)
+parser.add_argument("--archive-sha256", required=True)
+args = parser.parse_args()
+
 assert socket.gethostname().split(".")[0] == "srv2126686" and os.geteuid() == 0
 os.umask(0o077)
 lock = open("/run/lock/rhi-frontend-deploy.lock", "w")
 fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
 
-commit = "c7aef50d106f97bab5365cfd4f89efbc04f7e5be"
-previous_commit = "4240ac8381718373bb4e72fe7a6869b1cf703de0"
+commit = args.commit.lower()
+previous_commit = args.previous_commit.lower()
+expected_archive_sha256 = args.archive_sha256.lower()
+assert len(commit) == 40 and all(character in "0123456789abcdef" for character in commit)
+assert len(previous_commit) == 40 and all(character in "0123456789abcdef" for character in previous_commit)
+assert len(expected_archive_sha256) == 64 and all(character in "0123456789abcdef" for character in expected_archive_sha256)
 short = commit[:12]
 migration = Path("/opt/rhi/migration")
 archive = migration / f"frontend-{short}.tgz"
-expected_archive_sha256 = "8ef82e8344d0600155548fd7152cff0756745379a5287a2f5064cd612c27c31e"
 staged = migration / f"frontend-{short}"
 web = Path("/var/www/rhi")
 current = web / "current"

@@ -625,21 +625,29 @@ export function InternalCommissionPage() {
         <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-400">Periode tanggal lead</p>
-              {isCurrentPeriod && <Badge variant="outline" className="border-blue-200 bg-blue-50 text-blue-700">Berjalan</Badge>}
+              <p className="text-sm font-medium text-slate-600 dark:text-slate-300">Periode tanggal lead</p>
+              {isCurrentPeriod && (
+                <Badge variant="outline" className="h-6 rounded-full border-blue-100 bg-blue-50/70 px-2.5 text-[11px] font-medium text-blue-700">
+                  Berjalan
+                </Badge>
+              )}
               <Badge variant="outline" className={cn(
-                'gap-1.5',
+                'h-6 gap-1.5 rounded-full px-2.5 text-[11px] font-medium',
                 run?.status === 'paid' ? 'border-emerald-200 bg-emerald-50 text-emerald-800' :
                   run?.status === 'locked' ? 'border-blue-200 bg-blue-50 text-blue-800' :
                     run?.status === 'review' ? 'border-violet-200 bg-violet-50 text-violet-800' :
-                      'border-slate-200 bg-slate-50 text-slate-700',
+                      'border-slate-200 bg-slate-50/80 text-slate-600',
               )}>
-                {run?.status === 'paid' || run?.status === 'locked' ? <LockKeyhole className="h-3.5 w-3.5" /> : <Clock3 className="h-3.5 w-3.5" />}
-                {run ? RUN_STATUS_LABEL[run.status] : 'Estimasi realtime'}
+                {run?.status === 'paid' || run?.status === 'locked' ? <LockKeyhole className="h-3 w-3" /> : <Clock3 className="h-3 w-3" />}
+                {run ? RUN_STATUS_LABEL[run.status] : 'Estimasi langsung'}
               </Badge>
             </div>
-            <p className="mt-1.5 text-lg font-bold text-slate-950 dark:text-white">{period.label}</p>
-            <p className="mt-1 text-xs text-slate-500">Data server diperbarui {dataSnapshotAt ? formatDateTime(dataSnapshotAt) : 'sedang dimuat'} · nominal final setelah periode dikunci.</p>
+            <p className="mt-2 text-base font-semibold tracking-tight text-slate-950 dark:text-white">{period.label}</p>
+            <p className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">
+              Diperbarui {dataSnapshotAt ? formatDateTime(dataSnapshotAt) : 'sedang dimuat'}
+              <span className="mx-1.5 text-slate-300 dark:text-slate-600">•</span>
+              Final setelah periode dikunci
+            </p>
           </div>
           <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center xl:justify-end">
             <div className="flex items-center gap-2">
