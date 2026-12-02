@@ -43,12 +43,18 @@ assert old_manifest["purpose"] == "production"
 staged.mkdir(mode=0o700)
 with tarfile.open(archive, "r:gz") as bundle:
     members = bundle.getmembers()
+    safe_members = []
     for member in members:
         relative = Path(member.name)
         assert not relative.is_absolute()
         assert ".." not in relative.parts
         assert not member.issym() and not member.islnk()
-    bundle.extractall(staged, filter="data")
+        # BSD tar stores macOS extended attributes as AppleDouble sidecars.
+        # They are not application assets and nginx deliberately blocks them.
+        if any(part.startswith("._") for part in relative.parts):
+            continue
+        safe_members.append(member)
+    bundle.extractall(staged, members=safe_members, filter="data")
 
 candidate_manifest = json.loads((staged / "release.json").read_text())
 assert candidate_manifest["commit"] == commit
