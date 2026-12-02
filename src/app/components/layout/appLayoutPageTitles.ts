@@ -8,6 +8,7 @@ const APP_LAYOUT_PAGE_TITLES: Partial<Record<string, string>> = {
   'recurring-expenses': 'Pengeluaran Rutin',
   cashflow: 'Biaya Operasional',
   payroll: 'Payroll & Komisi',
+  'internal-commission': 'Komisi Internal & Rekonsiliasi',
   'ads-realtime': 'Integrasi Iklan',
   'ads-monitoring': 'Monitoring Performance',
   'ads-monitoring-workspace': 'Ads Monitoring',

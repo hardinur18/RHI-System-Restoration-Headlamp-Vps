@@ -224,6 +224,14 @@ export const AUTH_APP_ROUTES: AppRouteDefinition[] = [
     permission: 'payroll.view',
   },
   {
+    id: 'internal-commission',
+    tabId: 'internal-commission',
+    path: '/finance/internal-commission',
+    title: 'Komisi Internal & Rekonsiliasi',
+    access: 'permission',
+    permission: 'internal_commission.view',
+  },
+  {
     id: 'recurring-expenses',
     tabId: 'recurring-expenses',
     path: '/finance/recurring-expenses',

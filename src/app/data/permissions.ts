@@ -89,6 +89,7 @@ export const PERMISSIONS = definePermissions([
 
   // --- KEUANGAN ---
   { key: 'finance.view', label: 'Akses Menu Keuangan', group: 'Keuangan', description: 'Payroll, biaya operasional, hutang piutang, dan laporan' },
+  { key: 'internal_commission.view', label: 'Akses Komisi Internal', group: 'Keuangan', description: 'Khusus Owner: akad persentase dan rekonsiliasi periode' },
   { key: 'operational_expenses.view', label: 'Lihat Biaya Operasional', group: 'Keuangan - Biaya Operasional' },
   { key: 'operational_expenses.create', label: 'Tambah Biaya Operasional', group: 'Keuangan - Biaya Operasional' },
   { key: 'operational_expenses.edit', label: 'Edit Biaya Operasional', group: 'Keuangan - Biaya Operasional' },

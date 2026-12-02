@@ -4,7 +4,7 @@ import {
   Megaphone, UserPlus, ClipboardList, Calendar, Map,
   Wallet, ArrowRightLeft, ScrollText, FileBarChart, Package, ShieldCheck, MessageSquare,
   Share2, RefreshCw, Briefcase, TrendingUp, DollarSign, Repeat, ChevronDown,
-  FileText, Images, Target, Activity
+  FileText, Images, Target, Activity, BadgePercent
 } from 'lucide-react';
 import { cn } from './ui/utils';
 import appLogo from "@/assets/polesheadlamp-app-logo-round.png";
@@ -144,6 +144,7 @@ const NAV_GROUPS: NavGroup[] = [
         canNavigate: false,
         children: [
           { icon: DollarSign, label: 'Payroll & Gaji', id: 'payroll', permission: 'payroll.view' },
+          { icon: BadgePercent, label: 'Komisi Internal', id: 'internal-commission', permission: 'internal_commission.view', ownerOnly: true },
           { icon: RefreshCw, label: 'Pengeluaran Rutin', id: 'recurring-expenses', permission: 'recurring_expenses.view' },
           { icon: ArrowRightLeft, label: 'Biaya Operasional', id: 'cashflow', permission: 'operational_expenses.view' },
           { icon: ScrollText, label: 'Hutang & Piutang', id: 'debts', permission: 'debts.view' },

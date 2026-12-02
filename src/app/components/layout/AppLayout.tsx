@@ -246,6 +246,12 @@ export function AppLayout() {
           return;
       }
 
+      if (activeTab === 'internal-commission' && currentRole !== 'Owner') {
+          const fallbackTab = getAccessibleFallbackTab();
+          if (fallbackTab) handleNavigate(fallbackTab);
+          return;
+      }
+
       const requiredPermission = APP_LAYOUT_TAB_PERMISSIONS[activeTab];
       if (requiredPermission) {
           const isAllowed = hasRequiredPermission(requiredPermission, hasPermission);
@@ -276,6 +282,10 @@ export function AppLayout() {
     // --- 1. ACCESS CONTROL CHECK ---
     const requiredPermission = APP_LAYOUT_TAB_PERMISSIONS[activeTab];
     let isAllowed = true;
+
+    if (activeTab === 'internal-commission' && currentRole !== 'Owner') {
+        isAllowed = false;
+    }
 
     if (requiredPermission) {
         const isAllowedByCurrentSnapshot = hasRequiredPermission(requiredPermission, hasPermission);

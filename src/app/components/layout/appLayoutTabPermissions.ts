@@ -43,6 +43,7 @@ export const APP_LAYOUT_TAB_PERMISSIONS: Partial<Record<string, AppLayoutTabPerm
   debts: 'debts.view',
   'finance-report': 'finance_report.view',
   payroll: 'payroll.view',
+  'internal-commission': 'internal_commission.view',
   inventory: 'inventory.view',
   'inventory-products': 'inventory.view',
   'inventory-transactions': 'stock.transaction.view',

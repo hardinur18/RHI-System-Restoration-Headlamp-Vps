@@ -141,6 +141,10 @@ const PayrollPage = React.lazy(() =>
   import('../../pages/finance/PayrollPage').then((module) => ({ default: module.PayrollPage })),
 );
 
+const InternalCommissionPage = React.lazy(() =>
+  import('../../pages/finance/internal-commission/InternalCommissionPage').then((module) => ({ default: module.InternalCommissionPage })),
+);
+
 const StockManagementPage = React.lazy(() =>
   import('../../pages/stock/StockManagementPage').then((module) => ({ default: module.StockManagementPage })),
 );
@@ -271,6 +275,8 @@ export function AppPageContent({ activeTab, currentRole, resolvedDashboardViewMo
         return <Laporan mode="finance" />;
       case 'payroll':
         return <PayrollPage />;
+      case 'internal-commission':
+        return currentRole === 'Owner' ? <InternalCommissionPage /> : accessDenied;
       case 'inventory':
       case 'inventory-products':
         return <StockManagementPage key={activeTab} defaultTab="products" />;

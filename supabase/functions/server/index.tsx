@@ -5,6 +5,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import * as kv from "./kv_store.tsx";
 import permissionsRoute from "./permissions.tsx";
 import payrollRoute from "./payroll.tsx";
+import internalCommissionsRoute from "./internal_commissions.tsx";
 import telegramRoute from "./telegram.tsx";
 import metaMessagingRoute from "./meta_messaging.tsx";
 import googleAdsRoute, { syncGoogleAdsSnapshotRange } from "./google_ads.tsx";
@@ -365,6 +366,7 @@ app.use("/*", async (c, next) => {
 
 app.route("/make-server-f781cd00/permissions", permissionsRoute);
 app.route("/make-server-f781cd00/payroll", payrollRoute);
+app.route("/make-server-f781cd00/internal-commissions", internalCommissionsRoute);
 app.route("/make-server-f781cd00/telegram", telegramRoute);
 app.route("/make-server-f781cd00/meta/messaging", metaMessagingRoute);
 app.route("/make-server-f781cd00/google", googleAdsRoute);
