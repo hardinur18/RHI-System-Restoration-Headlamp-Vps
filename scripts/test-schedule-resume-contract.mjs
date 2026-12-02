@@ -133,6 +133,26 @@ assert.match(
   /SCHEDULE_PWA_RESUME_REFRESH_COOLDOWN_MS/,
   'PWA resume must have a refresh cooldown',
 );
+assert.match(
+  scheduleSource,
+  /normalizeCustomerPhone\(booking\.customerPhone\)/,
+  'timeline booking must normalize the customer phone before matching an existing lead',
+);
+assert.match(
+  scheduleSource,
+  /Booking terhubung ke prospek WhatsApp yang sudah ada/,
+  'timeline booking must preserve the live existing-lead linkage behavior',
+);
+assert.match(
+  scheduleSource,
+  /Nomor ini sudah memiliki booking aktif/,
+  'timeline booking must reject a duplicate active booking for the same lead',
+);
+assert.match(
+  scheduleSource,
+  /updateLead\(existingLead\)/,
+  'a failed booking must restore the original linked lead',
+);
 
 const bookingFormSource = await readFile(
   new URL('../src/app/pages/leads/ProspectBookingForm.tsx', import.meta.url),

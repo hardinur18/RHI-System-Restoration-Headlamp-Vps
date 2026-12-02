@@ -31,6 +31,7 @@ import {
   getScheduleConflictItemKey,
   validateProspectBookingScheduleFromDB,
 } from '@/app/services/orderScheduleValidation';
+import { normalizeCustomerPhone } from '@/app/pages/orders/orderFormModel';
 import {
   Select,
   SelectContent,
@@ -424,6 +425,7 @@ export default function Schedule() {
     ensureProspectBookingsForDateRange,
     ensureTechnicianSchedulesForDateRange,
     refreshScheduleForDateRange,
+    updateLead,
   } = useMasterData();
   const { hasPermission } = usePermissions();
   const isDesktop = useMediaQuery("(min-width: 768px)");
@@ -924,20 +926,59 @@ export default function Schedule() {
       return result;
     };
 
-    const newLead: Lead = {
-      id: generateShortId(),
-      name: booking.customerName.trim(),
-      phone: booking.customerPhone.trim(),
-      status: 'Booking',
-      timestamp: new Date().toISOString(),
-      lastContact: 'Baru saja',
-      notes: booking.notes,
-      csId: booking.csId || (isCsUser ? currentUser?.id : undefined),
-      advertiserId: booking.advertiserId || (isAdvertiserUser ? currentUser?.id : undefined),
-      vehicleId: booking.vehicleId,
-      platformId: booking.platformId,
-      subChannelId: booking.subChannelId,
-    };
+    const normalizedPhone = normalizeCustomerPhone(booking.customerPhone);
+    const existingLead = normalizedPhone
+      ? leads
+          .filter((lead) =>
+            normalizeCustomerPhone(lead.phone) === normalizedPhone &&
+            lead.status !== 'Cancel' &&
+            lead.status !== 'Closing'
+          )
+          .sort((left, right) =>
+            (Date.parse(right.timestamp) || 0) - (Date.parse(left.timestamp) || 0)
+          )[0]
+      : undefined;
+    const existingActiveBooking = existingLead
+      ? rawProspectBookings.find((item) =>
+          item.leadId === existingLead.id &&
+          !item.orderId &&
+          !INACTIVE_SCHEDULE_STATUSES.has(item.status)
+        )
+      : undefined;
+
+    if (existingActiveBooking || existingLead?.status === 'Booking') {
+      toast.error('Nomor ini sudah memiliki booking aktif. Buka prospek yang ada untuk mengubah jadwal.');
+      return false;
+    }
+
+    const mergedNotes = Array.from(new Set(
+      [existingLead?.notes, booking.notes].filter((value): value is string => Boolean(value?.trim()))
+    )).join('\n\n');
+    const newLead: Lead = existingLead
+      ? {
+          ...existingLead,
+          status: 'Booking',
+          notes: mergedNotes || existingLead.notes,
+          csId: existingLead.csId || booking.csId || (isCsUser ? currentUser?.id : undefined),
+          advertiserId: existingLead.advertiserId || booking.advertiserId || (isAdvertiserUser ? currentUser?.id : undefined),
+          vehicleId: booking.vehicleId || existingLead.vehicleId,
+          platformId: existingLead.platformId || booking.platformId,
+          subChannelId: existingLead.subChannelId || booking.subChannelId,
+        }
+      : {
+          id: generateShortId(),
+          name: booking.customerName.trim(),
+          phone: booking.customerPhone.trim(),
+          status: 'Booking',
+          timestamp: new Date().toISOString(),
+          lastContact: 'Baru saja',
+          notes: booking.notes,
+          csId: booking.csId || (isCsUser ? currentUser?.id : undefined),
+          advertiserId: booking.advertiserId || (isAdvertiserUser ? currentUser?.id : undefined),
+          vehicleId: booking.vehicleId,
+          platformId: booking.platformId,
+          subChannelId: booking.subChannelId,
+        };
 
     const conflictMessage = await validateScheduleBookingBeforeSubmit(booking);
     if (conflictMessage) {
@@ -952,15 +993,28 @@ export default function Schedule() {
       customerPhone: newLead.phone,
       csId: newLead.csId,
       advertiserId: newLead.advertiserId,
+      vehicleId: booking.vehicleId || newLead.vehicleId,
+      platformId: newLead.platformId || booking.platformId,
+      subChannelId: newLead.subChannelId || booking.subChannelId,
       status: 'tentative',
       createdAt: booking.createdAt || new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     };
 
+    let createdLead = false;
+    let updatedExistingLead = false;
     try {
-      await addLead(newLead, { silent: true });
+      if (existingLead) {
+        await Promise.resolve(updateLead(newLead));
+        updatedExistingLead = true;
+      } else {
+        await addLead(newLead, { silent: true });
+        createdLead = true;
+      }
       await addProspectBooking(newBooking, { silent: true });
-      toast.success("Booking prospek berhasil dibuat");
+      toast.success(existingLead
+        ? 'Booking terhubung ke prospek WhatsApp yang sudah ada'
+        : 'Booking prospek berhasil dibuat');
       if (currentUser) {
         const slotLabel = [addProspectContext?.scheduleDate, addProspectContext?.scheduleTime].filter(Boolean).join(' ');
         logActivity(
@@ -970,7 +1024,7 @@ export default function Schedule() {
           `Membuat booking prospek dari timeline: ${newLead.name}${slotLabel ? ` (${slotLabel})` : ''}`,
           newBooking.id,
           {
-            source: 'schedule_timeline',
+            source: existingLead ? 'schedule_timeline_existing_lead' : 'schedule_timeline',
             leadId: newLead.id,
             branchId: newBooking.branchId,
             technicianId: newBooking.technicianId,
@@ -985,10 +1039,18 @@ export default function Schedule() {
       clearScheduleBookingPersistence(currentUser?.id);
       return true;
     } catch (err) {
-      try {
-        await deleteLead(newLead.id, { silent: true });
-      } catch (cleanupError) {
-        console.error("Failed to rollback prospect after booking error:", cleanupError);
+      if (createdLead) {
+        try {
+          await deleteLead(newLead.id, { silent: true });
+        } catch (cleanupError) {
+          console.error("Failed to rollback prospect after booking error:", cleanupError);
+        }
+      } else if (updatedExistingLead && existingLead) {
+        try {
+          await Promise.resolve(updateLead(existingLead));
+        } catch (cleanupError) {
+          console.error("Failed to rollback linked prospect after booking error:", cleanupError);
+        }
       }
       console.error("Error submitting booking from timeline:", err);
       toast.error("Gagal membuat booking prospek");
