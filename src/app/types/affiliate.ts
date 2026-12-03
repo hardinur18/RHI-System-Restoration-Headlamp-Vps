@@ -11,7 +11,7 @@ export interface Affiliate {
 }
 
 /**
- * SQL Structure for Supabase:
+ * SQL structure in the RHI VPS database:
  * 
  * create table public.affiliates (
  *   id text not null primary key, -- Using text ID (AF-XXXX) as per current logic, or UUID if preferred

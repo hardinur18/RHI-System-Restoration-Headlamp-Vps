@@ -1,10 +1,10 @@
-import { buildMakeServerUrl } from './internal/functionsBaseUrl';
+import { buildRhiApiUrl } from './internal/rhiApiBaseUrl';
 import { fetchWithTimeout } from './internal/fetchWithTimeout';
-import { getSessionBackedEdgeHeaders } from './internal/sessionClientHeaders';
+import { getSessionApiHeaders } from './internal/sessionApiHeaders';
 import type { ServiceErrorPayload } from './internal/serviceTypes';
-import { fetchAdsSnapshotDatasetFromSupabase } from './adsSnapshotDbFallback';
+import { fetchAdsSnapshotDatasetFromVpsDatabase } from './adsSnapshotDbFallback';
 
-export const tiktokAdsFunctionsBaseUrl = buildMakeServerUrl();
+export const tiktokAdsFunctionsBaseUrl = buildRhiApiUrl();
 
 const TIKTOK_BUSINESS_CENTER_CACHE_KEY = 'polesheadlamp_tiktok_business_centers_cache_v1';
 const TIKTOK_ADVERTISER_CACHE_KEY = 'polesheadlamp_tiktok_advertisers_cache_v1';
@@ -203,7 +203,7 @@ export function getCachedTikTokAdvertisers() {
 
 export async function fetchTikTokAdsTokenHealth() {
   const response = await fetchWithTimeout(`${tiktokAdsFunctionsBaseUrl}/tiktok/token-health`, {
-    headers: await getSessionBackedEdgeHeaders(),
+    headers: await getSessionApiHeaders(),
   });
 
   const payload = await response.json().catch(() => ({} as ServiceErrorPayload));
@@ -218,7 +218,7 @@ export async function fetchTikTokAdsAuthorizeUrl() {
   return await fetchTikTokJson<TikTokAdsAuthorizeUrlResponse>(
     `${tiktokAdsFunctionsBaseUrl}/tiktok/authorize-url`,
     {
-      headers: await getSessionBackedEdgeHeaders(),
+      headers: await getSessionApiHeaders(),
     },
   );
 }
@@ -228,7 +228,7 @@ export async function exchangeTikTokAdsAuthorizationCode(code: string) {
     `${tiktokAdsFunctionsBaseUrl}/tiktok/exchange-code`,
     {
       method: 'POST',
-      headers: await getSessionBackedEdgeHeaders({ includeJsonContentType: true }),
+      headers: await getSessionApiHeaders({ includeJsonContentType: true }),
       body: JSON.stringify({ code }),
     },
   );
@@ -239,7 +239,7 @@ export async function fetchTikTokBusinessCenters() {
     const payload = await fetchTikTokJson<{ businessCenters?: TikTokBusinessCenter[] }>(
       `${tiktokAdsFunctionsBaseUrl}/tiktok/business-centers`,
       {
-        headers: await getSessionBackedEdgeHeaders(),
+        headers: await getSessionApiHeaders(),
       },
     );
 
@@ -256,7 +256,7 @@ export async function fetchTikTokAdvertisers() {
     const payload = await fetchTikTokJson<{ advertisers?: TikTokAdvertiser[] }>(
       `${tiktokAdsFunctionsBaseUrl}/tiktok/advertisers`,
       {
-        headers: await getSessionBackedEdgeHeaders(),
+        headers: await getSessionApiHeaders(),
       },
     );
 
@@ -273,7 +273,7 @@ export async function fetchTikTokAdsIntegrationConfigs() {
     const payload = await fetchTikTokJson<{ configs?: TikTokAdsIntegrationConfig[] }>(
       `${tiktokAdsFunctionsBaseUrl}/tiktok/integration-configs`,
       {
-        headers: await getSessionBackedEdgeHeaders(),
+        headers: await getSessionApiHeaders(),
       },
     );
 
@@ -311,7 +311,7 @@ export async function saveTikTokAdsIntegrationConfig(
       `${tiktokAdsFunctionsBaseUrl}/tiktok/integration-configs/${adAccountId}`,
       {
         method: 'POST',
-        headers: await getSessionBackedEdgeHeaders({ includeJsonContentType: true }),
+        headers: await getSessionApiHeaders({ includeJsonContentType: true }),
         body: JSON.stringify({
           enabled,
           businessCenterId: extra?.businessCenterId,
@@ -351,7 +351,7 @@ export async function fetchTikTokAdsSnapshotDataset({
   includeLastKnown?: boolean;
 }) {
   try {
-    return await fetchAdsSnapshotDatasetFromSupabase<TikTokAdsSnapshotRow>({
+    return await fetchAdsSnapshotDatasetFromVpsDatabase<TikTokAdsSnapshotRow>({
       platformKey: 'tiktok',
       from,
       to,
@@ -361,7 +361,7 @@ export async function fetchTikTokAdsSnapshotDataset({
     }) as TikTokAdsSnapshotDatasetResponse;
   } catch (databaseError) {
     console.warn(
-      '[TikTok Ads] direct snapshot database read failed; falling back to Edge Function.',
+      '[TikTok Ads] direct snapshot database read failed; falling back to backend VPS.',
       databaseError instanceof Error ? databaseError.message : databaseError,
     );
   }
@@ -384,7 +384,7 @@ export async function fetchTikTokAdsSnapshotDataset({
   }
 
   return await fetchTikTokJson<TikTokAdsSnapshotDatasetResponse>(url.toString(), {
-    headers: await getSessionBackedEdgeHeaders(),
+    headers: await getSessionApiHeaders(),
   });
 }
 
@@ -435,7 +435,7 @@ export async function syncTikTokAdsSnapshotDataset({
       `${tiktokAdsFunctionsBaseUrl}/tiktok/sync-snapshots`,
       {
         method: 'POST',
-        headers: await getSessionBackedEdgeHeaders({ includeJsonContentType: true }),
+        headers: await getSessionApiHeaders({ includeJsonContentType: true }),
         body: JSON.stringify({
           from,
           to,

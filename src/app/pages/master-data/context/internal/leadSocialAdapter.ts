@@ -4,8 +4,8 @@ import {
   mapLeadSocialFromMaster,
   pickLeadSocialFields,
 } from './mappers/leadMappers';
-import { buildMakeServerUrl } from '@/app/services/internal/functionsBaseUrl';
-import { getSessionBackedEdgeHeaders } from '@/app/services/internal/sessionClientHeaders';
+import { buildRhiApiUrl } from '@/app/services/internal/rhiApiBaseUrl';
+import { getSessionApiHeaders } from '@/app/services/internal/sessionApiHeaders';
 
 type LeadSocialAdapterConfig = {
   masterType: string;
@@ -15,7 +15,7 @@ const buildLeadSocialUrl = (
   config: LeadSocialAdapterConfig,
   leadId?: string,
 ) => {
-  const baseUrl = buildMakeServerUrl(`/master/${config.masterType}`);
+  const baseUrl = buildRhiApiUrl(`/master/${config.masterType}`);
   return leadId ? `${baseUrl}/${leadId}` : baseUrl;
 };
 
@@ -23,7 +23,7 @@ export const fetchLeadSocialContactMap = async (
   config: LeadSocialAdapterConfig,
 ): Promise<Record<string, LeadSocialFields>> => {
   const response = await fetch(buildLeadSocialUrl(config), {
-    headers: await getSessionBackedEdgeHeaders(),
+    headers: await getSessionApiHeaders(),
   });
 
   if (!response.ok) {
@@ -46,7 +46,7 @@ export const upsertLeadSocialContactRecord = async (
 ): Promise<LeadSocialFields> => {
   const response = await fetch(buildLeadSocialUrl(config), {
     method: 'POST',
-    headers: await getSessionBackedEdgeHeaders({ includeJsonContentType: true }),
+    headers: await getSessionApiHeaders({ includeJsonContentType: true }),
     body: JSON.stringify({
       id: lead.id,
       ...pickLeadSocialFields(lead),
@@ -67,7 +67,7 @@ export const deleteLeadSocialContactRecord = async (
 ): Promise<void> => {
   const response = await fetch(buildLeadSocialUrl(config, leadId), {
     method: 'DELETE',
-    headers: await getSessionBackedEdgeHeaders(),
+    headers: await getSessionApiHeaders(),
   });
 
   if (!response.ok && response.status !== 404) {

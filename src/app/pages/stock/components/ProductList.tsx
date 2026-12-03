@@ -6,7 +6,7 @@ import { Dialog, DialogDescription, DialogHeader, DialogTitle } from "@/app/comp
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/app/components/ui/select";
 import { Plus, Search, Edit, Trash2, RefreshCcw, Loader2, Wand2, Check, ChevronsUpDown, ClipboardList, Boxes, PackageCheck, WalletCards } from "lucide-react";
 import { toast } from "sonner";
-import { supabase } from "@/lib/supabaseClient";
+import { rhiVpsClient } from "@/lib/rhiVpsClient";
 import { Badge } from "@/app/components/ui/badge";
 import { useMasterData } from "@/app/pages/master-data/context";
 import { Popover, PopoverContent, PopoverTrigger } from "@/app/components/ui/popover";
@@ -173,11 +173,11 @@ export function ProductList() {
     setLoading(true);
     try {
         const [productsRes, transactionsRes, unitsRes] = await Promise.all([
-            supabase.from('products').select('*').order('name', { ascending: true }),
-            supabase
+            rhiVpsClient.from('products').select('*').order('name', { ascending: true }),
+            rhiVpsClient
               .from('stock_transactions')
               .select('id, product_id, type, quantity, unit_price, total_value, date, created_at'),
-            supabase.from('stock_units').select('*').order('name', { ascending: true })
+            rhiVpsClient.from('stock_units').select('*').order('name', { ascending: true })
         ]);
 
         if (productsRes.error) throw productsRes.error;
@@ -236,14 +236,14 @@ export function ProductList() {
   const saveProductWithScopeCompatibility = async (payload: ProductPayload, productId?: string) => {
     const result = await retryWithoutInvalidStockScope(payload, async (nextPayload) => {
       if (productId) {
-        return await supabase
+        return await rhiVpsClient
           .from('products')
           .update(nextPayload)
           .eq('id', productId)
           .select();
       }
 
-      return await supabase
+      return await rhiVpsClient
         .from('products')
         .insert([nextPayload])
         .select();
@@ -365,7 +365,7 @@ export function ProductList() {
                 };
 
                     const openingResult = await retryWithoutInvalidStockScope(openingTransaction, async (nextPayload) =>
-                    await supabase
+                    await rhiVpsClient
                         .from('stock_transactions')
                         .insert([nextPayload])
                 );
@@ -375,7 +375,7 @@ export function ProductList() {
 
                 if (openingError && isMissingStockTransactionScopeColumnError(openingError)) {
                     console.warn("[Stock] Kolom snapshot branch/technician belum ada di stock_transactions. Saldo awal tetap disimpan tanpa scope histori.");
-                    const retry = await supabase
+                    const retry = await rhiVpsClient
                         .from('stock_transactions')
                         .insert([omitStockTransactionScope(openingTransaction)]);
                     openingError = retry.error;
@@ -385,7 +385,7 @@ export function ProductList() {
                 }
 
                 if (openingError) {
-                    await supabase.from('products').delete().eq('id', insertedProduct.id);
+                    await rhiVpsClient.from('products').delete().eq('id', insertedProduct.id);
                     throw new Error(`Produk tersimpan tetapi transaksi saldo awal gagal dibuat: ${getErrorMessage(openingError)}`);
                 }
             }
@@ -425,7 +425,7 @@ export function ProductList() {
 
     try {
         // Cek apakah ada transaksi terkait
-        const { count, error: countError } = await supabase
+        const { count, error: countError } = await rhiVpsClient
             .from('stock_transactions')
             .select('id', { count: 'exact', head: true })
             .eq('product_id', id);
@@ -438,7 +438,7 @@ export function ProductList() {
             return;
         }
 
-        const { error } = await supabase
+        const { error } = await rhiVpsClient
             .from('products')
             .delete()
             .eq('id', id);
@@ -548,7 +548,7 @@ export function ProductList() {
     const trimmed = name.trim();
     if (!trimmed) return;
     try {
-        const { data, error } = await supabase
+        const { data, error } = await rhiVpsClient
             .from('stock_units')
             .insert([{ name: trimmed }])
             .select();

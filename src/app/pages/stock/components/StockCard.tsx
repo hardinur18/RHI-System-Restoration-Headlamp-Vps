@@ -3,7 +3,7 @@ import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/app/co
 import { Button } from "@/app/components/ui/button";
 import { Dialog, DialogDescription, DialogHeader, DialogTitle } from "@/app/components/ui/dialog";
 import { Loader2, RefreshCcw, Package } from "lucide-react";
-import { supabase } from "@/lib/supabaseClient";
+import { rhiVpsClient } from "@/lib/rhiVpsClient";
 import { toast } from "sonner";
 import { format } from "date-fns";
 import { id as idLocale } from "date-fns/locale";
@@ -78,7 +78,7 @@ export function StockCard({ open, onOpenChange, product }: StockCardProps) {
     if (!product) return;
     setLoading(true);
     try {
-      const { data, error } = await supabase
+      const { data, error } = await rhiVpsClient
         .from('stock_transactions')
         .select('*')
         .eq('product_id', product.id)

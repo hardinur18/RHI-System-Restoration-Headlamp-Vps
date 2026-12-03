@@ -1,6 +1,6 @@
-import { buildMakeServerUrl } from './functionsBaseUrl';
+import { buildRhiApiUrl } from './rhiApiBaseUrl';
 import { fetchWithTimeout, isRequestTimeoutError } from './fetchWithTimeout';
-import { getPublicEdgeHeaders, getSessionBackedEdgeHeaders } from './sessionClientHeaders';
+import { getPublicApiHeaders, getSessionApiHeaders } from './sessionApiHeaders';
 
 export type ApiClientAuthMode = 'session' | 'public' | 'none';
 export type ApiClientParseMode = 'json' | 'text' | 'empty' | 'response';
@@ -58,7 +58,7 @@ function shouldSendJson(body: unknown) {
 }
 
 function buildUrl(path: string, query?: ApiClientRequestOptions['query']) {
-  const url = new URL(buildMakeServerUrl(path));
+  const url = new URL(buildRhiApiUrl(path));
 
   if (query) {
     for (const [key, value] of Object.entries(query)) {
@@ -87,13 +87,13 @@ async function resolveHeaders(options: ApiClientRequestOptions, includeJsonConte
   }
 
   if (options.auth === 'public') {
-    return getPublicEdgeHeaders({
+    return getPublicApiHeaders({
       headers: options.headers,
       includeJsonContentType,
     });
   }
 
-  return getSessionBackedEdgeHeaders({
+  return getSessionApiHeaders({
     headers: options.headers,
     includeJsonContentType,
   });
@@ -134,7 +134,7 @@ function parsePayload<TResponse>(payload: unknown, parseAs: ApiClientParseMode, 
   return payload as TResponse;
 }
 
-export async function requestMakeServer<TResponse = unknown, TBody = unknown>(
+export async function requestRhiApi<TResponse = unknown, TBody = unknown>(
   options: ApiClientRequestOptions<TBody>,
 ): Promise<TResponse> {
   const method = options.method ?? (options.body === undefined ? 'GET' : 'POST');
@@ -196,7 +196,7 @@ export async function requestMakeServer<TResponse = unknown, TBody = unknown>(
 
 export const makeServerApi = {
   get<TResponse = unknown>(path: string, options: Omit<ApiClientRequestOptions, 'path' | 'method' | 'body'> = {}) {
-    return requestMakeServer<TResponse>({ ...options, path, method: 'GET' });
+    return requestRhiApi<TResponse>({ ...options, path, method: 'GET' });
   },
 
   post<TResponse = unknown, TBody = unknown>(
@@ -204,7 +204,7 @@ export const makeServerApi = {
     body?: TBody,
     options: Omit<ApiClientRequestOptions<TBody>, 'path' | 'method' | 'body'> = {},
   ) {
-    return requestMakeServer<TResponse, TBody>({ ...options, path, method: 'POST', body });
+    return requestRhiApi<TResponse, TBody>({ ...options, path, method: 'POST', body });
   },
 
   put<TResponse = unknown, TBody = unknown>(
@@ -212,7 +212,7 @@ export const makeServerApi = {
     body?: TBody,
     options: Omit<ApiClientRequestOptions<TBody>, 'path' | 'method' | 'body'> = {},
   ) {
-    return requestMakeServer<TResponse, TBody>({ ...options, path, method: 'PUT', body });
+    return requestRhiApi<TResponse, TBody>({ ...options, path, method: 'PUT', body });
   },
 
   patch<TResponse = unknown, TBody = unknown>(
@@ -220,10 +220,10 @@ export const makeServerApi = {
     body?: TBody,
     options: Omit<ApiClientRequestOptions<TBody>, 'path' | 'method' | 'body'> = {},
   ) {
-    return requestMakeServer<TResponse, TBody>({ ...options, path, method: 'PATCH', body });
+    return requestRhiApi<TResponse, TBody>({ ...options, path, method: 'PATCH', body });
   },
 
   delete<TResponse = unknown>(path: string, options: Omit<ApiClientRequestOptions, 'path' | 'method' | 'body'> = {}) {
-    return requestMakeServer<TResponse>({ ...options, path, method: 'DELETE' });
+    return requestRhiApi<TResponse>({ ...options, path, method: 'DELETE' });
   },
 };

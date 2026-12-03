@@ -14,8 +14,8 @@ import { id as localeId } from 'date-fns/locale';
 import { cn } from '../../components/ui/utils';
 import { Label } from '../../components/ui/label';
 import { usePermissions } from '@/app/hooks/usePermissions';
-import { getSessionBackedEdgeHeaders } from '@/app/services/internal/sessionClientHeaders';
-import { buildMakeServerUrl } from '@/app/services/internal/functionsBaseUrl';
+import { getSessionApiHeaders } from '@/app/services/internal/sessionApiHeaders';
+import { buildRhiApiUrl } from '@/app/services/internal/rhiApiBaseUrl';
 
 export interface TargetItem {
     id: string;
@@ -60,8 +60,8 @@ export function TargetManager({ month, onClose, onUpdate, className }: TargetMan
     const fetchTargets = async () => {
         setIsLoading(true);
         try {
-            const url = buildMakeServerUrl(`/targets/${monthKey}`);
-            const headers = await getSessionBackedEdgeHeaders();
+            const url = buildRhiApiUrl(`/targets/${monthKey}`);
+            const headers = await getSessionApiHeaders();
             const res = await fetch(url, { headers });
             if (res.ok) {
                 const data = await res.json();
@@ -138,8 +138,8 @@ export function TargetManager({ month, onClose, onUpdate, className }: TargetMan
     const handleSave = async () => {
         setIsSaving(true);
         try {
-            const url = buildMakeServerUrl(`/targets/${monthKey}`);
-            const headers = await getSessionBackedEdgeHeaders({ includeJsonContentType: true });
+            const url = buildRhiApiUrl(`/targets/${monthKey}`);
+            const headers = await getSessionApiHeaders({ includeJsonContentType: true });
             const res = await fetch(url, {
                 method: 'POST',
                 headers,

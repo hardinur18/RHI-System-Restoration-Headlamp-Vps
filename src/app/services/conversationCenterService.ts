@@ -1,8 +1,8 @@
-import { buildMakeServerUrl } from './internal/functionsBaseUrl';
-import { getSessionBackedEdgeHeaders } from './internal/sessionClientHeaders';
+import { buildRhiApiUrl } from './internal/rhiApiBaseUrl';
+import { getSessionApiHeaders } from './internal/sessionApiHeaders';
 import type { ServiceErrorPayload } from './internal/serviceTypes';
 
-export const conversationFunctionsBaseUrl = buildMakeServerUrl();
+export const conversationFunctionsBaseUrl = buildRhiApiUrl();
 
 export type ConversationPlatform = 'facebook_page' | 'instagram' | 'whatsapp';
 
@@ -120,7 +120,7 @@ export interface ConversationReadinessResponse {
 async function fetchConversationJson<T>(path: string, init?: RequestInit) {
   const response = await fetch(`${conversationFunctionsBaseUrl}/meta/messaging${path}`, {
     ...init,
-    headers: await getSessionBackedEdgeHeaders({
+    headers: await getSessionApiHeaders({
       includeJsonContentType: true,
       headers: init?.headers,
     }),

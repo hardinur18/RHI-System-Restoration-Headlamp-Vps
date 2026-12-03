@@ -1,13 +1,13 @@
 import React, { useState } from 'react';
 import appLogo from '@/assets/polesheadlamp-app-logo-round.png';
-import { supabase } from '../../../lib/supabaseClient';
-import { projectId, publicAnonKey, supabaseUrl } from '/utils/supabase/info';
+import { rhiVpsClient } from '../../../lib/rhiVpsClient';
+import { rhiVpsProjectId, rhiVpsPublicKey, rhiVpsApiUrl } from '/utils/rhiVps/info';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { Label } from '../../components/ui/label';
 import { Loader2, Lock, Mail, AlertCircle, Eye, EyeOff, LogIn, ShieldCheck } from 'lucide-react';
 import { toast } from 'sonner';
-import type { Session, User } from '@supabase/supabase-js';
+import type { Session, User } from '@/lib/rhiVpsClient';
 import {
   clearNonCriticalBrowserCaches,
   isBrowserStorageQuotaError,
@@ -18,15 +18,15 @@ const useLocalAuth = import.meta.env.VITE_AUTH_MODE === 'local';
 const LOGIN_TIMEOUT_MS = 12_000;
 const LOGIN_MAX_ATTEMPTS = 2;
 const LOGIN_RETRY_BASE_DELAY_MS = 700;
-const SUPABASE_SET_SESSION_TIMEOUT_MS = 2_500;
+const RHI_VPS_SET_SESSION_TIMEOUT_MS = 2_500;
 const AUTH_OFFLINE_MESSAGE =
   'Koneksi internet perangkat belum terhubung. Sambungkan internet dulu, lalu coba login lagi.';
 const AUTH_SERVER_UNAVAILABLE_MESSAGE =
-  'Server auth Supabase belum merespons. Ini bukan indikasi password salah; cek koneksi, lalu coba lagi beberapa detik.';
+  'Layanan login RHI VPS belum merespons. Ini bukan indikasi password salah; cek koneksi, lalu coba lagi beberapa detik.';
 const AUTH_STORAGE_FULL_MESSAGE =
   'Storage/cache browser penuh sehingga token login tidak bisa disimpan. Cache aplikasi sudah dibersihkan otomatis; coba login lagi.';
 
-const clearSupabaseAuthStorage = () => {
+const clearRhiAuthStorage = () => {
   for (const key of Object.keys(window.localStorage)) {
     if (key.startsWith('sb-') && key.endsWith('-auth-token')) {
       window.localStorage.removeItem(key);
@@ -73,7 +73,7 @@ const isRetryableLoginError = (err: unknown) => {
       err.name === 'AbortError' ||
       err.message.includes('Failed to fetch') ||
       err.message.includes('timeout') ||
-      err.message.includes('Koneksi Supabase timeout') ||
+      err.message.includes('Koneksi layanan data VPS timeout') ||
       err.message.includes('504') ||
       err.message.toLowerCase().includes('gateway') ||
       err.message.toLowerCase().includes('server error') ||
@@ -87,7 +87,7 @@ const isRetryableLoginError = (err: unknown) => {
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-type PasswordSignInResult = Awaited<ReturnType<typeof supabase.auth.signInWithPassword>>;
+type PasswordSignInResult = Awaited<ReturnType<typeof rhiVpsClient.auth.signInWithPassword>>;
 
 const safeSetLocalStorageItem = (key: string, value: string) => {
   try {
@@ -187,8 +187,8 @@ const persistDirectAuthSession = (payload: DirectAuthPayload, email: string): Se
     user: payload.user || buildFallbackUser(email, tokenPayload),
   } as Session;
 
-  if (projectId) {
-    const authStorageKey = `sb-${projectId}-auth-token`;
+  if (rhiVpsProjectId) {
+    const authStorageKey = `sb-${rhiVpsProjectId}-auth-token`;
     const serializedSession = JSON.stringify(session);
 
     try {
@@ -218,7 +218,7 @@ const persistDirectAuthSession = (payload: DirectAuthPayload, email: string): Se
   return session;
 };
 
-const setSupabaseSessionBestEffort = async (session: Session): Promise<PasswordSignInResult> => {
+const setRhiSessionBestEffort = async (session: Session): Promise<PasswordSignInResult> => {
   const fallbackResult = {
     data: {
       session,
@@ -229,23 +229,23 @@ const setSupabaseSessionBestEffort = async (session: Session): Promise<PasswordS
 
   try {
     const result = await Promise.race([
-      supabase.auth.setSession({
+      rhiVpsClient.auth.setSession({
         access_token: session.access_token,
         refresh_token: session.refresh_token,
       }),
       new Promise<PasswordSignInResult>((resolve) => {
-        window.setTimeout(() => resolve(fallbackResult), SUPABASE_SET_SESSION_TIMEOUT_MS);
+        window.setTimeout(() => resolve(fallbackResult), RHI_VPS_SET_SESSION_TIMEOUT_MS);
       }),
     ]);
 
     if (result.error && isRetryableLoginError(result.error)) {
-      console.warn('[Login] Supabase setSession returned retryable error after direct auth; using persisted session.', result.error);
+      console.warn('[Login] VPS session sync returned a retryable error after direct auth; using persisted session.', result.error);
       return fallbackResult;
     }
 
     return result;
   } catch (error) {
-    console.warn('[Login] Supabase setSession failed after direct auth; using persisted session.', error);
+    console.warn('[Login] VPS session sync failed after direct auth; using persisted session.', error);
     return fallbackResult;
   }
 };
@@ -255,11 +255,11 @@ const signInWithDirectAuth = async (
   password: string,
   signal: AbortSignal,
 ): Promise<PasswordSignInResult> => {
-  const response = await fetch(`${supabaseUrl}/auth/v1/token?grant_type=password`, {
+  const response = await fetch(`${rhiVpsApiUrl}/auth/v1/token?grant_type=password`, {
     method: 'POST',
     headers: {
-      apikey: publicAnonKey,
-      Authorization: `Bearer ${publicAnonKey}`,
+      apikey: rhiVpsPublicKey,
+      Authorization: `Bearer ${rhiVpsPublicKey}`,
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({ email, password }),
@@ -278,10 +278,10 @@ const signInWithDirectAuth = async (
     throw new Error('Auth server tidak mengembalikan session login.');
   }
 
-  clearSupabaseAuthStorage();
+  clearRhiAuthStorage();
   const session = persistDirectAuthSession(sessionPayload, email);
 
-  return setSupabaseSessionBestEffort(session);
+  return setRhiSessionBestEffort(session);
 };
 
 const signInWithRetry = async (email: string, password: string): Promise<PasswordSignInResult> => {

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { supabase } from '@/lib/supabaseClient';
+import { rhiVpsClient } from '@/lib/rhiVpsClient';
 import { 
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow 
 } from '../components/ui/table';
@@ -33,7 +33,7 @@ export const AuditLogPage = ({ onBack }: { onBack?: () => void }) => {
   const fetchLogs = async () => {
     setLoading(true);
     try {
-      let query = supabase
+      let query = rhiVpsClient
         .from('audit_logs')
         .select('*')
         .order('created_at', { ascending: false })

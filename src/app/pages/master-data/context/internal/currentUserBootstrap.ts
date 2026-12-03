@@ -1,4 +1,4 @@
-import type { Session } from '@supabase/supabase-js';
+import type { Session } from '@/lib/rhiVpsClient';
 import type { User } from '../../data';
 
 export const CURRENT_USER_PROFILE_TIMEOUT_MS = 4_000;

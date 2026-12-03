@@ -45,7 +45,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '../../components/ui/avatar'
 import { usePermissions } from '@/app/hooks/usePermissions';
 import { isCsRole, isRole, normalizeRole } from '@/app/data/roleHelpers';
 import { logActivity } from '@/app/services/auditService';
-import { getSessionAccessToken } from '@/app/services/internal/sessionClientHeaders';
+import { getSessionAccessToken } from '@/app/services/internal/sessionApiHeaders';
 import { User, Role } from '../master-data/data';
 import { toast } from 'sonner';
 import { UserForm } from './UserForm';

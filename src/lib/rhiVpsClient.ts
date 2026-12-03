@@ -1,11 +1,12 @@
 import { createClient } from '@supabase/supabase-js';
+export type { Session, User } from '@supabase/supabase-js';
 import {
-  isSupabaseConfigured,
-  publicAnonKey,
-  supabaseUrl,
-} from '/utils/supabase/info';
+  isRhiVpsConfigured,
+  rhiVpsApiUrl,
+  rhiVpsPublicKey,
+} from '/utils/rhiVps/info';
 
-const SUPABASE_REQUEST_TIMEOUT_MS = 45_000;
+const RHI_VPS_REQUEST_TIMEOUT_MS = 45_000;
 
 const fetchWithTimeout: typeof fetch = async (input, init) => {
   const controller = new AbortController();
@@ -25,7 +26,7 @@ const fetchWithTimeout: typeof fetch = async (input, init) => {
   const timeoutId = globalThis.setTimeout(() => {
     didTimeout = true;
     controller.abort();
-  }, SUPABASE_REQUEST_TIMEOUT_MS);
+  }, RHI_VPS_REQUEST_TIMEOUT_MS);
 
   try {
     return await fetch(input, {
@@ -34,7 +35,7 @@ const fetchWithTimeout: typeof fetch = async (input, init) => {
     });
   } catch (error) {
     if (didTimeout) {
-      throw new Error('Koneksi Supabase timeout. Coba ulang beberapa detik lagi.');
+      throw new Error('Koneksi layanan data VPS timeout. Coba ulang beberapa detik lagi.');
     }
 
     throw error;
@@ -44,11 +45,11 @@ const fetchWithTimeout: typeof fetch = async (input, init) => {
   }
 };
 
-// Inisialisasi Client
-// Client ini akan digunakan di seluruh aplikasi untuk interaksi DB, Auth, dan Storage
-export const supabase = createClient(
-  isSupabaseConfigured ? supabaseUrl : 'https://placeholder.supabase.co',
-  isSupabaseConfigured ? publicAnonKey : 'missing-supabase-anon-key',
+// Satu-satunya adapter browser untuk Auth, Data, Storage, dan Realtime RHI VPS.
+// Detail vendor/protokol tidak boleh bocor ke modul fitur.
+export const rhiVpsClient = createClient(
+  isRhiVpsConfigured ? rhiVpsApiUrl : 'https://invalid.rhi.local',
+  isRhiVpsConfigured ? rhiVpsPublicKey : 'missing-rhi-vps-public-key',
   {
     global: {
       fetch: fetchWithTimeout,

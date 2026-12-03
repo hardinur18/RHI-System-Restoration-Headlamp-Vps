@@ -88,7 +88,7 @@ export const safeWriteCachedRows = (table: string, rows: any[], suffix = 'full')
   }
 };
 
-export const isLikelySupabaseOutage = (status?: number, error?: unknown) => {
+export const isLikelyVpsServiceOutage = (status?: number, error?: unknown) => {
   if (typeof status === 'number') {
     return status === 502 || status === 503 || status === 504 || status === 522 || status === 524;
   }

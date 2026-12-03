@@ -1,6 +1,6 @@
-import { supabase } from '@/lib/supabaseClient';
-import { buildMakeServerUrl } from './internal/functionsBaseUrl';
-import { getSessionBackedEdgeHeaders } from './internal/sessionClientHeaders';
+import { rhiVpsClient } from '@/lib/rhiVpsClient';
+import { buildRhiApiUrl } from './internal/rhiApiBaseUrl';
+import { getSessionApiHeaders } from './internal/sessionApiHeaders';
 
 export interface AuditLog {
   id: string;
@@ -15,9 +15,9 @@ export interface AuditLog {
   metadata?: any;
 }
 
-// ── Send Telegram notification via Edge Function ──
-// Bot token is stored server-side as Supabase secret — never exposed to client
-const TELEGRAM_EDGE_FN = buildMakeServerUrl('/telegram/notify');
+// ── Send Telegram notification through the RHI VPS backend ──
+// Bot token is stored server-side and is never exposed to the browser.
+const TELEGRAM_EDGE_FN = buildRhiApiUrl('/telegram/notify');
 
 const sendTelegramNotification = async (payload: {
   action: string;
@@ -27,7 +27,7 @@ const sendTelegramNotification = async (payload: {
   user_role: string;
 }) => {
   try {
-    const headers = await getSessionBackedEdgeHeaders({ includeJsonContentType: true });
+    const headers = await getSessionApiHeaders({ includeJsonContentType: true });
     // Fire-and-forget: don't block the UI
     fetch(TELEGRAM_EDGE_FN, {
       method: 'POST',
@@ -62,7 +62,7 @@ export const logActivity = (
   };
 
   // 1. Save to audit_logs (fire-and-forget)
-  supabase.from('audit_logs').insert([payload]).then(({ error }) => {
+  rhiVpsClient.from('audit_logs').insert([payload]).then(({ error }) => {
     if (error) console.error("Failed to write audit log:", error.message);
   });
 
@@ -77,7 +77,7 @@ export const logActivity = (
 };
 
 export const fetchAuditLogs = async (limit = 50) => {
-    const { data, error } = await supabase
+    const { data, error } = await rhiVpsClient
         .from('audit_logs')
         .select('*')
         .order('created_at', { ascending: false })

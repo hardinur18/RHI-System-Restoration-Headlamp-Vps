@@ -40,9 +40,9 @@ import { Textarea } from '../../../components/ui/textarea';
 import { Role } from '../data';
 import { toast } from 'sonner';
 import { usePermissions } from '@/app/hooks/usePermissions';
-import { supabase } from '@/lib/supabaseClient';
-import { buildMakeServerUrl } from '@/app/services/internal/functionsBaseUrl';
-import { getSessionBackedEdgeHeaders } from '@/app/services/internal/sessionClientHeaders';
+import { rhiVpsClient } from '@/lib/rhiVpsClient';
+import { buildRhiApiUrl } from '@/app/services/internal/rhiApiBaseUrl';
+import { getSessionApiHeaders } from '@/app/services/internal/sessionApiHeaders';
 import { cn } from '../../../components/ui/utils';
 import { ControlPanel, ControlRow, SearchBox } from '../../../components/ui/control-panel';
 import { useMasterData } from '../context';
@@ -134,7 +134,7 @@ interface RecurringExpensesTabProps {
 }
 
 const todayDateInput = () => new Date().toISOString().slice(0, 10);
-const RECURRING_EXPENSE_PAYMENTS_URL = buildMakeServerUrl('/finance/recurring-expense-payments');
+const RECURRING_EXPENSE_PAYMENTS_URL = buildRhiApiUrl('/finance/recurring-expense-payments');
 
 const RECURRING_CATEGORY_OPTIONS: Array<{ label: string; value: RecurringExpense['category'] }> = [
   { value: 'operational', label: 'Operasional' },
@@ -518,7 +518,7 @@ export const RecurringExpensesTab: React.FC<RecurringExpensesTabProps> = () => {
     try {
       const fetchPayments = async () => {
         try {
-          const headers = await getSessionBackedEdgeHeaders();
+          const headers = await getSessionApiHeaders();
           const response = await fetch(`${RECURRING_EXPENSE_PAYMENTS_URL}?status=paid&limit=500`, {
             headers,
             cache: 'no-store',
@@ -530,7 +530,7 @@ export const RecurringExpensesTab: React.FC<RecurringExpensesTabProps> = () => {
           return payload.data || [];
         } catch (edgeError) {
           console.warn('Falling back to direct recurring expense payment history query:', edgeError);
-          const { data, error } = await supabase
+          const { data, error } = await rhiVpsClient
             .from('recurring_expense_payments')
             .select('*')
             .eq('status', 'paid')
@@ -544,13 +544,13 @@ export const RecurringExpensesTab: React.FC<RecurringExpensesTabProps> = () => {
       };
 
       const [expensesResult, paymentsResult, forwardedResult] = await Promise.allSettled([
-        supabase
+        rhiVpsClient
           .from('recurring_expenses')
           .select('*')
           .order('created_at', { ascending: false }),
         fetchPayments(),
         canViewOperationalExpense
-          ? supabase
+          ? rhiVpsClient
               .from('operational_expenses')
               .select('id, expense_date, branch_id, category, subcategory, vendor_name, description, amount, payment_source, source_type, source_ref, notes, created_at')
               .eq('source_type', 'recurring')
@@ -647,7 +647,7 @@ export const RecurringExpensesTab: React.FC<RecurringExpensesTabProps> = () => {
     try {
       // Get name before delete for log
       const itemToDelete = expenses.find(e => e.id === id);
-      const { error } = await supabase.from('recurring_expenses').delete().eq('id', id);
+      const { error } = await rhiVpsClient.from('recurring_expenses').delete().eq('id', id);
       if (error) throw error;
       
       setExpenses(prev => prev.filter(item => item.id !== id));
@@ -683,7 +683,7 @@ export const RecurringExpensesTab: React.FC<RecurringExpensesTabProps> = () => {
     });
 
     try {
-      const { data, error } = await supabase
+      const { data, error } = await rhiVpsClient
         .from('recurring_expenses')
         .update({ status: nextStatus })
         .eq('id', item.id)
@@ -822,7 +822,7 @@ export const RecurringExpensesTab: React.FC<RecurringExpensesTabProps> = () => {
              };
 
              if (item) {
-                 const { data, error } = await supabase
+                 const { data, error } = await rhiVpsClient
                      .from('recurring_expenses')
                      .update(payload)
                      .eq('id', item.id)
@@ -843,7 +843,7 @@ export const RecurringExpensesTab: React.FC<RecurringExpensesTabProps> = () => {
                     );
                  }
              } else {
-                 const { data, error } = await supabase
+                 const { data, error } = await rhiVpsClient
                      .from('recurring_expenses')
                      .insert([payload])
                      .select()

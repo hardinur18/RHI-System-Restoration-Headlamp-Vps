@@ -1,8 +1,8 @@
-import { supabase } from '@/lib/supabaseClient';
-import { projectId, publicAnonKey, supabaseUrl } from '/utils/supabase/info';
+import { rhiVpsClient } from '@/lib/rhiVpsClient';
+import { rhiVpsProjectId, rhiVpsPublicKey, rhiVpsApiUrl } from '/utils/rhiVps/info';
 import { isRetryableAuthError } from './authErrorUtils';
 
-type EdgeHeadersOptions = {
+type ApiHeadersOptions = {
   headers?: HeadersInit;
   includeJsonContentType?: boolean;
 };
@@ -13,7 +13,7 @@ const SESSION_READ_TIMEOUT_MS = 3_000;
 const SESSION_REFRESH_TIMEOUT_MS = 8_000;
 const CACHED_TOKEN_SKEW_MS = 30_000;
 const AUTH_SERVER_UNAVAILABLE_MESSAGE =
-  'Server auth Supabase belum merespons. Ini bukan indikasi password salah; coba lagi setelah koneksi server normal.';
+  'Layanan login RHI VPS belum merespons. Ini bukan indikasi password salah; coba lagi setelah koneksi server normal.';
 
 let lastKnownAccessToken: {
   token: string;
@@ -70,17 +70,17 @@ function decodeJwtPayload(token?: string | null) {
 }
 
 function isSessionTokenForCurrentProject(token?: string | null) {
-  const expectedIssuer = supabaseUrl ? `${supabaseUrl.replace(/\/+$/, '')}/auth/v1` : '';
+  const expectedIssuer = rhiVpsApiUrl ? `${rhiVpsApiUrl.replace(/\/+$/, '')}/auth/v1` : '';
   if (!expectedIssuer) return true;
 
   return decodeJwtPayload(token)?.iss === expectedIssuer;
 }
 
-function readStoredSupabaseSession() {
+function readStoredRhiSession() {
   if (typeof window === 'undefined') return null;
 
   const candidateKeys = [
-    projectId ? `sb-${projectId}-auth-token` : '',
+    rhiVpsProjectId ? `sb-${rhiVpsProjectId}-auth-token` : '',
     ...Object.keys(window.localStorage || {}).filter((key) => key.startsWith('sb-') && key.endsWith('-auth-token')),
   ].filter(Boolean);
 
@@ -120,7 +120,7 @@ async function refreshSessionAccessTokenNow() {
   const {
     data: { session: cachedSession },
   } = await withAuthTimeout(
-    supabase.auth.getSession(),
+    rhiVpsClient.auth.getSession(),
     SESSION_READ_TIMEOUT_MS,
     'Koneksi auth terlalu lama saat membaca session.',
   );
@@ -130,7 +130,7 @@ async function refreshSessionAccessTokenNow() {
     data: { session: refreshedSession },
     error: refreshError,
   } = await withAuthTimeout(
-    supabase.auth.refreshSession(),
+    rhiVpsClient.auth.refreshSession(),
     SESSION_REFRESH_TIMEOUT_MS,
     'Koneksi auth terlalu lama saat memperbarui session.',
   );
@@ -174,17 +174,17 @@ function mergeHeaders(...parts: Array<HeadersInit | undefined>) {
 }
 
 export async function getSessionAccessToken() {
-  const storedSession = readStoredSupabaseSession();
+  const storedSession = readStoredRhiSession();
   if (storedSession?.access_token) {
     return storedSession.access_token;
   }
 
-  let data: Awaited<ReturnType<typeof supabase.auth.getSession>>['data'];
-  let error: Awaited<ReturnType<typeof supabase.auth.getSession>>['error'];
+  let data: Awaited<ReturnType<typeof rhiVpsClient.auth.getSession>>['data'];
+  let error: Awaited<ReturnType<typeof rhiVpsClient.auth.getSession>>['error'];
 
   try {
     const response = await withAuthTimeout(
-      supabase.auth.getSession(),
+      rhiVpsClient.auth.getSession(),
       SESSION_READ_TIMEOUT_MS,
       'Koneksi auth terlalu lama saat membaca session.',
     );
@@ -251,21 +251,21 @@ export async function getSessionAccessToken() {
   return session.access_token;
 }
 
-export function getPublicEdgeHeaders(options: EdgeHeadersOptions = {}) {
+export function getPublicApiHeaders(options: ApiHeadersOptions = {}) {
   return mergeHeaders(
     options.includeJsonContentType ? { 'Content-Type': 'application/json' } : undefined,
-    { Authorization: `Bearer ${publicAnonKey}` },
+    { Authorization: `Bearer ${rhiVpsPublicKey}` },
     options.headers,
   );
 }
 
-export async function getSessionBackedEdgeHeaders(options: EdgeHeadersOptions = {}) {
+export async function getSessionApiHeaders(options: ApiHeadersOptions = {}) {
   const token = await getSessionAccessToken();
 
   return mergeHeaders(
     options.includeJsonContentType ? { 'Content-Type': 'application/json' } : undefined,
     {
-      Authorization: `Bearer ${publicAnonKey}`,
+      Authorization: `Bearer ${rhiVpsPublicKey}`,
       'x-client-token': token,
     },
     options.headers,

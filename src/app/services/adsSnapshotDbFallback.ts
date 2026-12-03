@@ -1,4 +1,4 @@
-import { supabase } from '@/lib/supabaseClient';
+import { rhiVpsClient } from '@/lib/rhiVpsClient';
 
 export type AdsSnapshotPlatformKey = 'meta' | 'google' | 'tiktok';
 
@@ -233,7 +233,7 @@ export function buildMetaAccountIdVariants(accountId?: string | null) {
   return normalizeIds([trimmed, withoutPrefix, `act_${withoutPrefix}`]);
 }
 
-export async function fetchAdsSnapshotDatasetFromSupabase<T extends AdsSnapshotFallbackRow>({
+export async function fetchAdsSnapshotDatasetFromVpsDatabase<T extends AdsSnapshotFallbackRow>({
   platformKey,
   from,
   to,
@@ -261,7 +261,7 @@ export async function fetchAdsSnapshotDatasetFromSupabase<T extends AdsSnapshotF
   });
 
   try {
-  let query = supabase
+  let query = rhiVpsClient
     .from('ads_live_daily_snapshots')
     .select('*')
     .eq('platform_key', platformKey)
@@ -291,7 +291,7 @@ export async function fetchAdsSnapshotDatasetFromSupabase<T extends AdsSnapshotF
   let fallbackSnapshotDate: string | null = null;
 
   if (includeLastKnown && rows.length === 0) {
-    let latestQuery = supabase
+    let latestQuery = rhiVpsClient
       .from('ads_live_daily_snapshots')
       .select('*')
       .eq('platform_key', platformKey)

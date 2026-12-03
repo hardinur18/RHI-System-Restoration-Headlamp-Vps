@@ -1,8 +1,8 @@
 # RHI System — Peta Arsitektur Lengkap
 
-> Dokumen ini hasil penelusuran menyeluruh codebase (~124k baris, 293 file TS/TSX).
+> Dokumen ini hasil penelusuran codebase dan telah disesuaikan dengan arsitektur RHI VPS per 3 Desember 2026.
 > Melengkapi `APP_OVERVIEW.md` dengan detail per-modul, inventory endpoint, integrasi eksternal, skema DB, dan catatan risiko.
-> Branding: **RHI System** (Restoration Headlamp Indonesia). Domain produksi: `polesheadlamp.id` / `polesheadlamp-id.pages.dev`.
+> Branding: **RHI System** (Restoration Headlamp Indonesia). Domain produksi: `rhi.polesheadlamp.id`.
 
 ---
 
@@ -11,21 +11,21 @@
 Web app operasional internal multi-role (marketing → lead → order → teknisi → finance → payroll → stock → admin).
 
 - **Frontend:** React 18 + Vite 6 + TypeScript + Tailwind 4 + Radix/shadcn + MUI + Recharts + Leaflet. PWA (vite-plugin-pwa).
-- **Backend:** Supabase — Postgres + Auth + Storage + Edge Functions (Deno + Hono).
-- **Proyek Supabase (default hardcoded):** `dhnxwrteolnjdrxlmgwi.supabase.co` (di `utils/supabase/info.tsx`). Tanpa `.env`, app lokal menembak **Supabase produksi**.
+- **Backend:** RHI VPS — Postgres + Auth + Storage + Realtime + backend Hono, seluruhnya self-hosted.
+- **Gateway produksi:** `api-rhi.polesheadlamp.id`. Tanpa environment RHI yang lengkap, frontend berhenti di layar konfigurasi dan tidak menembak sistem lama.
 - **Integrasi eksternal (semua server-side):** Meta Graph (FB/IG/WA), Kirimdev (WA), Google Ads, TikTok Ads, Xendit (pembayaran), Telegram (notifikasi), OpenStreetMap/Google Maps.
 
 ### Diagram tingkat tinggi
 ```
 Browser (React SPA)
-  ├── Supabase JS client ──► Postgres (RLS) + Auth + Storage + Realtime
-  └── fetch ──► Edge Function "make-server-f781cd00" (Hono)
+  ├── rhiVpsClient ──► gateway VPS ──► Postgres (RLS) + Auth + Storage + Realtime
+  └── fetch ──► backend RHI VPS "make-server-f781cd00" (Hono)
                    ├── /permissions /payroll /payments /telegram
                    ├── /meta/messaging  ──► Meta Graph + Kirimdev   (+ webhook in/out)
                    ├── /google          ──► Google Ads API (OAuth refresh)
                    └── /tiktok          ──► TikTok Business API (OAuth)
 Webhook masuk: meta-messaging-webhook, kirimdev-messaging-webhook (fungsi terpisah)
-CI/CD: GitHub Actions ──► Cloudflare Pages + Supabase (functions/migrations)
+CI/CD: release candidate terverifikasi ──► VPS RHI
 ```
 
 ---
@@ -39,7 +39,7 @@ CI/CD: GitHub Actions ──► Cloudflare Pages + Supabase (functions/migration
 - `AppLayout.tsx` memilih halaman lewat `switch(activeTab)` atas ~60 komponen `React.lazy`. Ada fallback `window.location.assign` 180ms (workaround navigasi SPA yang dulu flaky) dan logout "FORCE SUCCESS" via hard-redirect.
 
 ### Auth
-- Client: `src/lib/supabaseClient.ts` (`createClient`, tanpa opsi auth custom).
+- Client: `src/lib/rhiVpsClient.ts`; detail SDK vendor terisolasi di adapter ini.
 - Login `pages/auth/LoginPage.tsx`: `signInWithPassword`. ⚠️ Jika login sukses tapi belum ada baris `profiles`, **auto-upsert profil dengan `role: 'Owner'`, `branch_id: 'B1'`** — risiko privilege escalation.
 - Gate `AuthenticatedApp.tsx`: cek session, `onAuthStateChange`, idle-logout 24 jam (`localStorage.app_last_active`), bungkus `MasterDataProvider` → `PermissionsProvider` → `AppLayout`.
 
@@ -48,7 +48,7 @@ CI/CD: GitHub Actions ──► Cloudflare Pages + Supabase (functions/migration
 - Definisi: `src/app/data/permissions.ts` (~150 key), default per role + backfill (`permissionBackfill.ts`).
 - Provider `hooks/usePermissions.tsx`: gabung default role + global override (edge fn) + custom per-user; fitur **"view as role"** (Owner). Owner di-short-circuit jadi semua-izin di client.
 - Enforcement 2 lapis: `APP_LAYOUT_TAB_PERMISSIONS` (per tab) + Sidebar filter. Teknisi dibatasi ke `TEKNISI_ALLOWED_TABS`.
-- Header pola: `Authorization: Bearer <anonKey>` + `x-client-token: <JWT user>` (`services/internal/sessionClientHeaders.ts`).
+- Header pola: `Authorization: Bearer <publicKey>` + `x-client-token: <JWT user>` (`services/internal/sessionApiHeaders.ts`).
 
 ### State global — `MasterDataCtx.tsx` (~2050 baris)
 - Sumber data client-side utama (`useMasterData()`).
@@ -94,7 +94,7 @@ CI/CD: GitHub Actions ──► Cloudflare Pages + Supabase (functions/migration
 
 ## 4. Lapisan Service Frontend (`src/app/services/`)
 
-Semua lewat `buildMakeServerUrl()` (`internal/functionsBaseUrl.ts`) ke fungsi `make-server-f781cd00`. Header publik vs session di `internal/sessionClientHeaders.ts`.
+Semua lewat `buildRhiApiUrl()` (`internal/rhiApiBaseUrl.ts`) ke backend `make-server-f781cd00`. Header publik vs session di `internal/sessionApiHeaders.ts`.
 
 | Service | Fungsi | Endpoint / eksternal |
 |---|---|---|

@@ -1,4 +1,4 @@
-import { supabase } from '@/lib/supabaseClient';
+import { rhiVpsClient } from '@/lib/rhiVpsClient';
 import type {
   AdAccount,
   AdAccountAssignment,
@@ -29,9 +29,9 @@ import {
   fetchAdAccountApiMappings,
   type AdAccountApiMapping,
 } from '@/app/services/adApiIntegrationService';
-import { buildMakeServerUrl } from '@/app/services/internal/functionsBaseUrl';
+import { buildRhiApiUrl } from '@/app/services/internal/rhiApiBaseUrl';
 import { fetchWithTimeout } from '@/app/services/internal/fetchWithTimeout';
-import { getSessionBackedEdgeHeaders } from '@/app/services/internal/sessionClientHeaders';
+import { getSessionApiHeaders } from '@/app/services/internal/sessionApiHeaders';
 
 export type AdsProviderKey = 'meta' | 'google' | 'tiktok';
 export type AdsDailySyncMode = 'insert-missing' | 'update-existing';
@@ -485,7 +485,7 @@ async function fetchDailyAdsForRange(range: { from: string; to: string }): Promi
   while (true) {
     const from = page * pageSize;
     const to = from + pageSize - 1;
-    const { data, error } = await supabase
+    const { data, error } = await rhiVpsClient
       .from('daily_ads')
       .select('*')
       .gte('date', range.from)
@@ -644,7 +644,7 @@ export async function fetchRecentAdsDailySyncRuns(limit = 5): Promise<AdsDailySy
   const localRows = readLocalSyncHistory().slice(0, limit);
 
   try {
-    const { data, error } = await supabase
+    const { data, error } = await rhiVpsClient
       .from('daily_ads_sync_runs')
       .select('*')
       .order('created_at', { ascending: false })
@@ -668,8 +668,8 @@ export async function fetchRecentAdsDailySyncRuns(limit = 5): Promise<AdsDailySy
 export async function fetchAdsDailySyncUpdateHistory(): Promise<AdsDailySyncUpdateHistory> {
   try {
     const response = await fetchWithTimeout(
-      buildMakeServerUrl('/ads/sync-status'),
-      { headers: await getSessionBackedEdgeHeaders() },
+      buildRhiApiUrl('/ads/sync-status'),
+      { headers: await getSessionApiHeaders() },
       20_000,
       'Status sinkron iklan belum merespons.',
     );
@@ -697,9 +697,9 @@ export async function fetchAdsDailySyncUpdateHistory(): Promise<AdsDailySyncUpda
   try {
     // A completed no-op run still means the provider data was checked successfully.
     const [recent, lastUpdate] = await Promise.all([
-      supabase.from('daily_ads_sync_runs').select('*')
+      rhiVpsClient.from('daily_ads_sync_runs').select('*')
         .order('created_at', { ascending: false }).limit(5),
-      supabase.from('daily_ads_sync_runs').select('*')
+      rhiVpsClient.from('daily_ads_sync_runs').select('*')
         .eq('run_kind', 'commit').in('status', ['succeeded', 'partial'])
         .order('finished_at', { ascending: false, nullsFirst: false }).limit(1),
     ]);
@@ -730,7 +730,7 @@ export async function recordAdsDailySyncRun(input: RecordAdsDailySyncRunInput): 
   }
 
   try {
-    const { data, error } = await supabase
+    const { data, error } = await rhiVpsClient
       .from('daily_ads_sync_runs')
       .insert(mapSyncHistoryItemToDbRow(item))
       .select('*')
@@ -1545,10 +1545,10 @@ export async function syncAdsApiToDailyAds({
   forceProviders?: boolean;
 }): Promise<AdsDailySyncRunResult> {
   const response = await fetchWithTimeout(
-    buildMakeServerUrl('/ads/sync-run'),
+    buildRhiApiUrl('/ads/sync-run'),
     {
       method: 'POST',
-      headers: await getSessionBackedEdgeHeaders({ includeJsonContentType: true }),
+      headers: await getSessionApiHeaders({ includeJsonContentType: true }),
       body: JSON.stringify({
         from: range.from,
         to: range.to,

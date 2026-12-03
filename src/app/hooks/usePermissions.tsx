@@ -3,8 +3,8 @@ import { PermissionKey, DEFAULT_ROLE_PERMISSIONS } from '@/app/data/permissions'
 import { normalizeStoredRolePermissions, sanitizePermissionList } from '@/app/data/permissionBackfill';
 import { Role } from '@/app/pages/master-data/data';
 import { useMasterData } from '@/app/pages/master-data/context';
-import { getSessionBackedEdgeHeaders } from '../services/internal/sessionClientHeaders';
-import { buildMakeServerUrl } from '../services/internal/functionsBaseUrl';
+import { getSessionApiHeaders } from '../services/internal/sessionApiHeaders';
+import { buildRhiApiUrl } from '../services/internal/rhiApiBaseUrl';
 import { minutesToMs, useUsageControlSettings } from '../services/usageControlSettings';
 import { startPerfTimer } from '@/app/utils/perfTelemetry';
 import { toast } from 'sonner';
@@ -86,9 +86,9 @@ export const PermissionsProvider: React.FC<{ children: ReactNode }> = ({ childre
   const fetchRolePermissions = useCallback(async () => {
     try {
       const mergedPermissions = cloneDefaultRolePermissions();
-      const headers = await getSessionBackedEdgeHeaders();
+      const headers = await getSessionApiHeaders();
       
-      const response = await fetch(buildMakeServerUrl('/permissions/global'), {
+      const response = await fetch(buildRhiApiUrl('/permissions/global'), {
           headers,
           cache: 'no-store'
       });
@@ -134,8 +134,8 @@ export const PermissionsProvider: React.FC<{ children: ReactNode }> = ({ childre
   // 1b. Fetch Global Role Settings
   const fetchRoleSettings = useCallback(async () => {
     try {
-      const headers = await getSessionBackedEdgeHeaders();
-      const response = await fetch(buildMakeServerUrl('/permissions/settings'), {
+      const headers = await getSessionApiHeaders();
+      const response = await fetch(buildRhiApiUrl('/permissions/settings'), {
           headers,
           cache: 'no-store'
       });
@@ -184,8 +184,8 @@ export const PermissionsProvider: React.FC<{ children: ReactNode }> = ({ childre
       const fallbackRolePermissions = getRoleDefaultPermissions(currentRole);
       
       try {
-          const headers = await getSessionBackedEdgeHeaders();
-          const response = await fetch(buildMakeServerUrl('/permissions/me'), {
+          const headers = await getSessionApiHeaders();
+          const response = await fetch(buildRhiApiUrl('/permissions/me'), {
               headers,
               cache: 'no-store'
           });
@@ -393,9 +393,9 @@ export const PermissionsProvider: React.FC<{ children: ReactNode }> = ({ childre
           id: '11111111-1111-4111-a111-111111111111',
           type: 'global_roles'
       };
-      const headers = await getSessionBackedEdgeHeaders({ includeJsonContentType: true });
+      const headers = await getSessionApiHeaders({ includeJsonContentType: true });
 
-      const response = await fetch(buildMakeServerUrl('/permissions/global'), {
+      const response = await fetch(buildRhiApiUrl('/permissions/global'), {
           method: 'POST',
           headers,
           body: JSON.stringify(payload)
@@ -441,9 +441,9 @@ export const PermissionsProvider: React.FC<{ children: ReactNode }> = ({ childre
           ...newSettings,
           _meta: { lastUpdatedBy: currentUser.id, lastUpdatedAt: new Date().toISOString() }
       };
-      const headers = await getSessionBackedEdgeHeaders({ includeJsonContentType: true });
+      const headers = await getSessionApiHeaders({ includeJsonContentType: true });
       
-      const response = await fetch(buildMakeServerUrl('/permissions/settings'), {
+      const response = await fetch(buildRhiApiUrl('/permissions/settings'), {
           method: 'POST',
           headers,
           body: JSON.stringify(payload)
@@ -466,8 +466,8 @@ export const PermissionsProvider: React.FC<{ children: ReactNode }> = ({ childre
   // Helper: Fetch ANY User's custom permissions (for Admin UI)
   const fetchUserCustomPermissions = useCallback(async (userId: string): Promise<PermissionKey[] | null> => {
       try {
-          const headers = await getSessionBackedEdgeHeaders();
-          const response = await fetch(buildMakeServerUrl(`/permissions/user/${userId}`), {
+          const headers = await getSessionApiHeaders();
+          const response = await fetch(buildRhiApiUrl(`/permissions/user/${userId}`), {
               headers,
               cache: 'no-store'
           });
@@ -517,10 +517,10 @@ export const PermissionsProvider: React.FC<{ children: ReactNode }> = ({ childre
           throw new Error("Current user not authenticated");
       }
       try {
-          const headers = await getSessionBackedEdgeHeaders({ includeJsonContentType: true });
+          const headers = await getSessionApiHeaders({ includeJsonContentType: true });
           const sanitizedPermissions = permissions === null ? null : sanitizePermissionList(permissions);
           
-          const response = await fetch(buildMakeServerUrl(`/permissions/user/${userId}`), {
+          const response = await fetch(buildRhiApiUrl(`/permissions/user/${userId}`), {
               method: 'POST',
               headers,
               body: JSON.stringify({ perms: sanitizedPermissions })

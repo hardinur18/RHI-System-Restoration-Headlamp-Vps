@@ -20,6 +20,6 @@
     "src/app/services/masterDataService.ts",
     "src/app/services/orderPaymentService.ts",
     "src/app/services/tiktokAdsLiveService.ts",
-    "utils/supabase/info.tsx"
+    "utils/rhiVps/info.ts"
   ]
 }

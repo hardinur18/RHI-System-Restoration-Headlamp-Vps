@@ -1,7 +1,7 @@
 import React from 'react';
-import { supabase } from '@/lib/supabaseClient';
-import { buildMakeServerUrl } from './internal/functionsBaseUrl';
-import { getSessionBackedEdgeHeaders } from './internal/sessionClientHeaders';
+import { rhiVpsClient } from '@/lib/rhiVpsClient';
+import { buildRhiApiUrl } from './internal/rhiApiBaseUrl';
+import { getSessionApiHeaders } from './internal/sessionApiHeaders';
 
 const KV_TABLE = 'kv_store_f781cd00';
 const SETTINGS_KEY = 'app:usage-control-settings';
@@ -113,7 +113,7 @@ export async function fetchUsageControlSettings(options?: { force?: boolean }) {
   }
 
   try {
-    const { data, error } = await supabase
+    const { data, error } = await rhiVpsClient
       .from(KV_TABLE)
       .select('value')
       .eq('key', SETTINGS_KEY)
@@ -130,8 +130,8 @@ export async function fetchUsageControlSettings(options?: { force?: boolean }) {
     console.warn('[UsageControl] Direct settings read failed, falling back to server settings', error);
   }
 
-  const response = await fetch(buildMakeServerUrl('/permissions/settings'), {
-    headers: await getSessionBackedEdgeHeaders(),
+  const response = await fetch(buildRhiApiUrl('/permissions/settings'), {
+    headers: await getSessionApiHeaders(),
     cache: 'no-store',
   });
   const payload = await response.json().catch(() => ({}));
@@ -152,8 +152,8 @@ export async function saveUsageControlSettings(settings: UsageControlSettings) {
     updatedAt: settings.updatedAt || new Date().toISOString(),
   });
 
-  const currentResponse = await fetch(buildMakeServerUrl('/permissions/settings'), {
-    headers: await getSessionBackedEdgeHeaders(),
+  const currentResponse = await fetch(buildRhiApiUrl('/permissions/settings'), {
+    headers: await getSessionApiHeaders(),
     cache: 'no-store',
   });
   const currentPayload = await currentResponse.json().catch(() => ({}));
@@ -167,9 +167,9 @@ export async function saveUsageControlSettings(settings: UsageControlSettings) {
       ? currentPayload.data
       : {};
 
-  const saveResponse = await fetch(buildMakeServerUrl('/permissions/settings'), {
+  const saveResponse = await fetch(buildRhiApiUrl('/permissions/settings'), {
     method: 'POST',
-    headers: await getSessionBackedEdgeHeaders({ includeJsonContentType: true }),
+    headers: await getSessionApiHeaders({ includeJsonContentType: true }),
     body: JSON.stringify({
       ...currentSettings,
       [ROLE_SETTINGS_USAGE_CONTROL_KEY]: payload,

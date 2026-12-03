@@ -47,11 +47,11 @@ async function loadMaps(env) {
     entryPoints: ['src/utils/mapUtils.ts'], bundle: true, write: false,
     format: 'esm', platform: 'node', define: { 'import.meta.env': JSON.stringify(env) },
     plugins: [{ name: 'migration-test-aliases', setup(bundle) {
-      bundle.onResolve({ filter: /^@\/lib\/supabaseClient$/ }, () => ({ path: 'session', namespace: 'fixture' }));
+      bundle.onResolve({ filter: /^@\/lib\/rhiVpsClient$/ }, () => ({ path: 'session', namespace: 'fixture' }));
       bundle.onLoad({ filter: /.*/, namespace: 'fixture' }, () => ({ contents:
-        'export const supabase = {auth:{getSession:async()=>({data:{session:globalThis.__vpsTestSession}})}};' }));
+        'export const rhiVpsClient = {auth:{getSession:async()=>({data:{session:globalThis.__vpsTestSession}})}};' }));
       bundle.onResolve({ filter: /^@\// }, args => ({ path: path.join(root, 'src', args.path.slice(2) + '.ts') }));
-      bundle.onResolve({ filter: /^\/utils\// }, args => ({ path: path.join(root, args.path.slice(1) + '.tsx') }));
+      bundle.onResolve({ filter: /^\/utils\// }, args => ({ path: path.join(root, args.path.slice(1) + '.ts') }));
     } }],
   });
   return import('data:text/javascript;base64,' + Buffer.from(output.outputFiles[0].text).toString('base64'));
@@ -61,12 +61,11 @@ const originalFetch = globalThis.fetch;
 const originalSession = globalThis.__vpsTestSession;
 try {
   const scenarios = [
-    [{ VITE_SUPABASE_URL: 'https://api-rhi.polesheadlamp.id' }, 'https://api-rhi.polesheadlamp.id/functions/v1/make-server-f781cd00/expand-url'],
-    [{ VITE_FUNCTIONS_BASE_URL: ' https://custom.example.test/functions/// ' }, 'https://custom.example.test/functions/expand-url'],
-    [{ VITE_SUPABASE_PROJECT_ID: 'cloud-fixture' }, 'https://cloud-fixture.supabase.co/functions/v1/make-server-f781cd00/expand-url'],
+    [{ VITE_RHI_API_URL: 'https://api-rhi.polesheadlamp.id' }, 'https://api-rhi.polesheadlamp.id/functions/v1/make-server-f781cd00/expand-url'],
+    [{ VITE_RHI_FUNCTIONS_URL: ' https://custom.example.test/functions/// ' }, 'https://custom.example.test/functions/expand-url'],
   ];
   for (const [env, expected] of scenarios) {
-    const maps = await loadMaps({ ...env, VITE_SUPABASE_ANON_KEY: 'test-public-key' });
+    const maps = await loadMaps({ ...env, VITE_RHI_PUBLIC_KEY: 'test-public-key' });
     const requests = [];
     globalThis.__vpsTestSession = { access_token: 'test-session-token' };
     globalThis.fetch = async (url, init) => {
@@ -87,9 +86,43 @@ try {
   const unconfigured = await loadMaps({});
   globalThis.fetch = async () => { throw new Error('Unconfigured app must not fetch'); };
   assert.equal(await unconfigured.expandShortUrl('original'), 'original');
-  console.log('PASS map links use the configured VPS or cloud endpoint; auth and failure fallback preserved');
+  console.log('PASS map links use only the configured RHI VPS endpoint; auth and failure fallback preserved');
 } finally {
   globalThis.fetch = originalFetch;
   if (originalSession === undefined) delete globalThis.__vpsTestSession;
   else globalThis.__vpsTestSession = originalSession;
 }
+
+const applicationFiles = [];
+for (const directory of ['src', 'utils']) {
+  const queue = [path.join(root, directory)];
+  while (queue.length) {
+    const current = queue.pop();
+    for (const entry of fs.readdirSync(current, { withFileTypes: true })) {
+      const absolute = path.join(current, entry.name);
+      if (entry.isDirectory()) queue.push(absolute);
+      else if (/\.(?:ts|tsx)$/.test(entry.name)) applicationFiles.push(absolute);
+    }
+  }
+}
+
+const legacyImports = applicationFiles.filter((file) => {
+  const source = fs.readFileSync(file, 'utf8');
+  return source.includes('lib/supabaseClient') || source.includes('/utils/supabase/info');
+});
+assert.deepEqual(legacyImports, [], 'Frontend still imports the retired cloud-oriented adapters');
+
+const vendorImports = applicationFiles.filter((file) =>
+  fs.readFileSync(file, 'utf8').includes('@supabase/supabase-js'));
+assert.deepEqual(
+  vendorImports.map((file) => path.relative(root, file)),
+  ['src/lib/rhiVpsClient.ts'],
+  'Vendor SDK must stay isolated behind the RHI VPS client adapter',
+);
+
+const productionBuilder = fs.readFileSync(path.join(root, 'scripts/build-vps-preview.mjs'), 'utf8');
+for (const key of ['VITE_RHI_API_URL', 'VITE_RHI_PROJECT_ID', 'VITE_RHI_PUBLIC_KEY', 'VITE_RHI_FUNCTIONS_URL']) {
+  assert.ok(productionBuilder.includes(key), `Production builder is missing ${key}`);
+}
+assert.ok(!productionBuilder.includes('VITE_SUPABASE_URL'), 'Production builder still injects the retired frontend URL key');
+console.log('PASS frontend vendor boundary and VPS-native production environment contract');

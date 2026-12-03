@@ -1,10 +1,10 @@
-import { buildMakeServerUrl } from './internal/functionsBaseUrl';
+import { buildRhiApiUrl } from './internal/rhiApiBaseUrl';
 import { fetchWithTimeout } from './internal/fetchWithTimeout';
-import { getSessionBackedEdgeHeaders } from './internal/sessionClientHeaders';
+import { getSessionApiHeaders } from './internal/sessionApiHeaders';
 import type { ServiceErrorPayload } from './internal/serviceTypes';
 import {
   buildMetaAccountIdVariants,
-  fetchAdsSnapshotDatasetFromSupabase,
+  fetchAdsSnapshotDatasetFromVpsDatabase,
 } from './adsSnapshotDbFallback';
 
 const envMetaAccessToken = import.meta.env.VITE_META_ACCESS_TOKEN?.trim();
@@ -18,7 +18,7 @@ const META_LIVE_REGISTRY_CACHE_KEY = 'polesheadlamp_meta_live_registry_cache_v1'
 const LOCAL_META_DIRECT_FALLBACK_HOSTS = new Set(['localhost', '127.0.0.1', '::1']);
 const META_SNAPSHOT_SYNC_TIMEOUT_MS = 60_000;
 
-export const functionsBaseUrl = buildMakeServerUrl();
+export const rhiApiBaseUrl = buildRhiApiUrl();
 
 export interface MetaLiveBusinessSnapshot {
   id: string;
@@ -611,7 +611,7 @@ async function fetchMetaLiveBreakdownFromServer({
   businessId?: string;
   accountId?: string;
 }) {
-  const url = new URL(`${functionsBaseUrl}/meta/live-breakdown`);
+  const url = new URL(`${rhiApiBaseUrl}/meta/live-breakdown`);
 
   url.searchParams.set('from', from);
   url.searchParams.set('to', to);
@@ -625,7 +625,7 @@ async function fetchMetaLiveBreakdownFromServer({
   }
 
   const response = await fetchWithTimeout(url.toString(), {
-    headers: await getSessionBackedEdgeHeaders(),
+    headers: await getSessionApiHeaders(),
   });
 
   const payload = await response.json().catch(() => ({} as ServiceErrorPayload));
@@ -639,8 +639,8 @@ async function fetchMetaLiveBreakdownFromServer({
 
 export async function fetchAdsIntegrationConfigs() {
   try {
-    const response = await fetchWithTimeout(`${functionsBaseUrl}/meta/integration-configs`, {
-      headers: await getSessionBackedEdgeHeaders(),
+    const response = await fetchWithTimeout(`${rhiApiBaseUrl}/meta/integration-configs`, {
+      headers: await getSessionApiHeaders(),
     });
     const payload = await response.json().catch(() => ({} as ServiceErrorPayload));
 
@@ -678,9 +678,9 @@ export async function saveAdsIntegrationConfig(
   writeIntegrationConfigsToStorage(mergedLocalConfigs);
 
   try {
-    const response = await fetchWithTimeout(`${functionsBaseUrl}/meta/integration-configs/${adAccountId}`, {
+    const response = await fetchWithTimeout(`${rhiApiBaseUrl}/meta/integration-configs/${adAccountId}`, {
       method: 'POST',
-      headers: await getSessionBackedEdgeHeaders({ includeJsonContentType: true }),
+      headers: await getSessionApiHeaders({ includeJsonContentType: true }),
       body: JSON.stringify({
         enabled,
         businessManagerId: extra?.businessManagerId,
@@ -802,7 +802,7 @@ export async function fetchMetaSnapshotDataset({
   includeLastKnown?: boolean;
 }) {
   try {
-    return await fetchAdsSnapshotDatasetFromSupabase<MetaSnapshotRow>({
+    return await fetchAdsSnapshotDatasetFromVpsDatabase<MetaSnapshotRow>({
       platformKey: 'meta',
       from,
       to,
@@ -812,12 +812,12 @@ export async function fetchMetaSnapshotDataset({
     }) as MetaSnapshotDatasetResponse;
   } catch (databaseError) {
     console.warn(
-      '[Meta Ads] direct snapshot database read failed; falling back to Edge Function.',
+      '[Meta Ads] direct snapshot database read failed; falling back to backend VPS.',
       databaseError instanceof Error ? databaseError.message : databaseError,
     );
   }
 
-  const url = new URL(`${functionsBaseUrl}/meta/snapshots`);
+  const url = new URL(`${rhiApiBaseUrl}/meta/snapshots`);
 
   url.searchParams.set('from', from);
   url.searchParams.set('to', to);
@@ -835,7 +835,7 @@ export async function fetchMetaSnapshotDataset({
   }
 
   const response = await fetchWithTimeout(url.toString(), {
-    headers: await getSessionBackedEdgeHeaders(),
+    headers: await getSessionApiHeaders(),
   });
 
   const payload = await response.json().catch(() => ({} as ServiceErrorPayload));
@@ -895,10 +895,10 @@ export async function syncMetaSnapshotDataset({
   let response: Response;
   try {
     response = await fetchWithTimeout(
-      `${functionsBaseUrl}/meta/sync-snapshots`,
+      `${rhiApiBaseUrl}/meta/sync-snapshots`,
       {
         method: 'POST',
-        headers: await getSessionBackedEdgeHeaders({ includeJsonContentType: true }),
+        headers: await getSessionApiHeaders({ includeJsonContentType: true }),
         body: JSON.stringify({
           from,
           to,

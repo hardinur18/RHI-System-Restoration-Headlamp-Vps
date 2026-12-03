@@ -160,18 +160,18 @@ Artinya, mayoritas navigasi dalam aplikasi tidak memakai route URL terpisah. Tab
 
 ## Arsitektur data dan backend
 
-### 1. Supabase client
+### 1. Adapter RHI VPS
 
-Client dibuat di `src/lib/supabaseClient.ts` menggunakan:
+Satu-satunya adapter browser dibuat di `src/lib/rhiVpsClient.ts` menggunakan:
 
-- `projectId`
-- `publicAnonKey`
+- `rhiVpsProjectId`
+- `rhiVpsPublicKey`
 
-Keduanya diambil dari file autogen `utils/supabase/info.tsx`.
+Konfigurasinya dibaca dari `utils/rhiVps/info.ts`. Implementasi server memakai stack data/auth self-hosted di VPS, sementara modul fitur hanya mengenal adapter RHI.
 
 ### 2. Data yang dibaca langsung dari Postgres
 
-Dari `MasterDataCtx`, tabel utama yang dibaca langsung dari Supabase antara lain:
+Dari `MasterDataCtx`, tabel utama yang dibaca melalui gateway data RHI VPS antara lain:
 
 - `profiles`
 - `branches`

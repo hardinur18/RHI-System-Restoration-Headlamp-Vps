@@ -1,4 +1,4 @@
-import type { Session } from '@supabase/supabase-js';
+import type { Session } from '@/lib/rhiVpsClient';
 import { MasterDataProvider } from './pages/master-data/context';
 import { PermissionsProvider } from './hooks/usePermissions';
 import { AppLayout } from './components/layout/AppLayout';

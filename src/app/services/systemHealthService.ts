@@ -1,8 +1,8 @@
-import { publicAnonKey, supabaseUrl } from '/utils/supabase/info';
-import { buildMakeServerUrl } from './internal/functionsBaseUrl';
+import { rhiVpsPublicKey, rhiVpsApiUrl } from '/utils/rhiVps/info';
+import { buildRhiApiUrl } from './internal/rhiApiBaseUrl';
 import { fetchWithTimeout } from './internal/fetchWithTimeout';
 
-export type SystemHealthCheckKey = 'auth' | 'edge';
+export type SystemHealthCheckKey = 'auth' | 'backend';
 
 export type SystemHealthCheck = {
   key: SystemHealthCheckKey;
@@ -47,26 +47,26 @@ export async function probeSystemHealth() {
   const checks = await Promise.all([
     measure('auth', 'Auth', () =>
       fetchWithTimeout(
-        `${supabaseUrl}/auth/v1/settings`,
+        `${rhiVpsApiUrl}/auth/v1/settings`,
         {
           headers: {
-            apikey: publicAnonKey,
+            apikey: rhiVpsPublicKey,
           },
         },
         HEALTH_TIMEOUT_MS,
-        'Auth Supabase timeout',
+        'Layanan login VPS timeout',
       ),
     ),
-    measure('edge', 'Edge Function', () =>
+    measure('backend', 'Backend VPS', () =>
       fetchWithTimeout(
-        buildMakeServerUrl('/health'),
+        buildRhiApiUrl('/health'),
         {
           headers: {
-            Authorization: `Bearer ${publicAnonKey}`,
+            Authorization: `Bearer ${rhiVpsPublicKey}`,
           },
         },
         HEALTH_TIMEOUT_MS,
-        'Edge Function timeout',
+        'Backend VPS timeout',
       ),
     ),
   ]);

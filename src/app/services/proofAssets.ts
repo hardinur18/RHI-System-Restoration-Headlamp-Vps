@@ -1,16 +1,16 @@
-import { supabase } from '@/lib/supabaseClient';
+import { rhiVpsClient } from '@/lib/rhiVpsClient';
 import { startPerfTimer } from '@/app/utils/perfTelemetry';
-import { buildMakeServerUrl } from './internal/functionsBaseUrl';
-import { getSessionBackedEdgeHeaders } from './internal/sessionClientHeaders';
+import { buildRhiApiUrl } from './internal/rhiApiBaseUrl';
+import { getSessionApiHeaders } from './internal/sessionApiHeaders';
 
 export const PROOF_ASSETS_BUCKET = 'proof-assets';
 
 const PROOF_ASSET_MASTER_TYPE = 'proof_asset';
 const PROOF_ASSET_APP_DATA_TYPE = 'proof_assets';
-const PROOF_ASSET_MASTER_URL = buildMakeServerUrl(`/master/${PROOF_ASSET_MASTER_TYPE}`);
-const PROOF_ASSET_APP_DATA_URL = buildMakeServerUrl(`/app-data/${PROOF_ASSET_APP_DATA_TYPE}`);
-const PROOF_ASSET_UPLOAD_URL = buildMakeServerUrl('/upload-image');
-const PROOF_ASSET_LEGACY_UPLOAD_URL = buildMakeServerUrl('/meta/messaging/whatsapp/media-upload');
+const PROOF_ASSET_MASTER_URL = buildRhiApiUrl(`/master/${PROOF_ASSET_MASTER_TYPE}`);
+const PROOF_ASSET_APP_DATA_URL = buildRhiApiUrl(`/app-data/${PROOF_ASSET_APP_DATA_TYPE}`);
+const PROOF_ASSET_UPLOAD_URL = buildRhiApiUrl('/upload-image');
+const PROOF_ASSET_LEGACY_UPLOAD_URL = buildRhiApiUrl('/meta/messaging/whatsapp/media-upload');
 const PROOF_ASSET_LIST_LIMIT = 500;
 const PROOF_ASSET_FETCH_TIMEOUT_MS = 8_000;
 const PROOF_ASSET_LEGACY_FETCH_TIMEOUT_MS = 2_500;
@@ -192,7 +192,7 @@ export function getProofAssetPublicUrl(imagePath: string | null | undefined) {
     return `https://drive.google.com/thumbnail?id=${encodeURIComponent(driveFileId)}&sz=w1600`;
   }
   if (isHttpUrl(imagePath) || imagePath.startsWith('data:')) return imagePath;
-  return supabase.storage.from(PROOF_ASSETS_BUCKET).getPublicUrl(imagePath).data.publicUrl;
+  return rhiVpsClient.storage.from(PROOF_ASSETS_BUCKET).getPublicUrl(imagePath).data.publicUrl;
 }
 
 export function getProofAssetImagePathFromUrl(url: string | null | undefined) {
@@ -279,14 +279,14 @@ async function fetchProofAssetAppDataRecords() {
   url.searchParams.set('ascending', 'false');
 
   const response = await fetchWithTimeout(url, {
-    headers: await getSessionBackedEdgeHeaders(),
+    headers: await getSessionApiHeaders(),
   });
   const payload = await readJsonResponse<{ rows?: ProofAssetStorageRecord[] }>(response, 'Gagal memuat Galeri Bukti.');
   return Array.isArray(payload.rows) ? payload.rows : [];
 }
 
 async function fetchProofAssetDirectRecords() {
-  const { data, error } = await supabase
+  const { data, error } = await rhiVpsClient
     .from(PROOF_ASSET_APP_DATA_TYPE)
     .select('*')
     .order('created_at', { ascending: false })
@@ -297,7 +297,7 @@ async function fetchProofAssetDirectRecords() {
 }
 
 async function fetchProofAssetDirectRecordById(id: string) {
-  const { data, error } = await supabase
+  const { data, error } = await rhiVpsClient
     .from(PROOF_ASSET_APP_DATA_TYPE)
     .select('*')
     .eq('id', id)
@@ -309,7 +309,7 @@ async function fetchProofAssetDirectRecordById(id: string) {
 
 async function fetchProofAssetLegacyRecords(timeoutMs = PROOF_ASSET_LEGACY_FETCH_TIMEOUT_MS) {
   const response = await fetchWithTimeout(PROOF_ASSET_MASTER_URL, {
-    headers: await getSessionBackedEdgeHeaders(),
+    headers: await getSessionApiHeaders(),
   }, timeoutMs);
   return readJsonResponse<ProofAssetStorageRecord[]>(response, 'Gagal memuat Galeri Bukti.');
 }
@@ -352,7 +352,7 @@ async function createProofAssetRecord(record: ProofAssetStorageRecord) {
 
   const response = await fetchWithTimeout(PROOF_ASSET_APP_DATA_URL, {
     method: 'POST',
-    headers: await getSessionBackedEdgeHeaders({ includeJsonContentType: true }),
+    headers: await getSessionApiHeaders({ includeJsonContentType: true }),
     body: JSON.stringify(dbRecord),
   });
   const payload = await readJsonResponse<{ row?: ProofAssetStorageRecord }>(response, 'Gagal menyimpan aset.');
@@ -372,7 +372,7 @@ async function createProofAssetDirectRecord(record: ProofAssetStorageRecord) {
     createdBy: cleanText(record.createdBy || record.created_by || '') || null,
   });
 
-  const { data, error } = await supabase
+  const { data, error } = await rhiVpsClient
     .from(PROOF_ASSET_APP_DATA_TYPE)
     .insert(dbRecord)
     .select()
@@ -397,7 +397,7 @@ async function updateProofAssetRecord(id: string, record: ProofAssetStorageRecor
 
   const response = await fetchWithTimeout(`${PROOF_ASSET_APP_DATA_URL}/${encodeURIComponent(id)}`, {
     method: 'PUT',
-    headers: await getSessionBackedEdgeHeaders({ includeJsonContentType: true }),
+    headers: await getSessionApiHeaders({ includeJsonContentType: true }),
     body: JSON.stringify(dbRecord),
   });
   const payload = await readJsonResponse<{ row?: ProofAssetStorageRecord }>(response, 'Gagal menyimpan aset.');
@@ -417,7 +417,7 @@ async function updateProofAssetDirectRecord(id: string, record: ProofAssetStorag
     createdBy: cleanText(record.createdBy || record.created_by || '') || null,
   }, mapProofAssetFromRecord(record));
 
-  const { data, error } = await supabase
+  const { data, error } = await rhiVpsClient
     .from(PROOF_ASSET_APP_DATA_TYPE)
     .update(dbRecord)
     .eq('id', id)
@@ -431,14 +431,14 @@ async function updateProofAssetDirectRecord(id: string, record: ProofAssetStorag
 async function saveProofAssetRecord(record: ProofAssetStorageRecord) {
   const response = await fetchWithTimeout(PROOF_ASSET_MASTER_URL, {
     method: 'POST',
-    headers: await getSessionBackedEdgeHeaders({ includeJsonContentType: true }),
+    headers: await getSessionApiHeaders({ includeJsonContentType: true }),
     body: JSON.stringify(record),
   });
   return readJsonResponse<ProofAssetStorageRecord>(response, 'Gagal menyimpan aset.');
 }
 
 async function incrementProofAssetUsageRecord(id: string) {
-  const { data, error } = await supabase.rpc('increment_proof_asset_usage', {
+  const { data, error } = await rhiVpsClient.rpc('increment_proof_asset_usage', {
     p_asset_id: id,
   });
 
@@ -576,7 +576,7 @@ export async function deleteProofAsset(id: string) {
   try {
     const response = await fetchWithTimeout(`${PROOF_ASSET_APP_DATA_URL}/${encodeURIComponent(id)}`, {
       method: 'DELETE',
-      headers: await getSessionBackedEdgeHeaders(),
+      headers: await getSessionApiHeaders(),
     }).catch(() => null);
 
     if (response?.ok) {
@@ -584,7 +584,7 @@ export async function deleteProofAsset(id: string) {
       return;
     }
 
-    const { error } = await supabase
+    const { error } = await rhiVpsClient
       .from(PROOF_ASSET_APP_DATA_TYPE)
       .delete()
       .eq('id', id);
@@ -596,7 +596,7 @@ export async function deleteProofAsset(id: string) {
 
     const legacyResponse = await fetchWithTimeout(`${PROOF_ASSET_MASTER_URL}/${encodeURIComponent(id)}`, {
       method: 'DELETE',
-      headers: await getSessionBackedEdgeHeaders(),
+      headers: await getSessionApiHeaders(),
     });
     await readJsonResponse(legacyResponse, 'Gagal menghapus aset.');
     endTimer('fallback', { source: 'legacy' });
@@ -755,7 +755,7 @@ async function postProofAssetUpload(url: string, uploadFile: File) {
 
   const response = await fetch(url, {
     method: 'POST',
-    headers: await getSessionBackedEdgeHeaders(),
+    headers: await getSessionApiHeaders(),
     body: formData,
   });
   const responseText = await response.text().catch(() => '');
@@ -884,6 +884,6 @@ export async function deleteProofAssetImage(imagePath: string | null | undefined
   if (!imagePath) return;
   if (/^https?:\/\//i.test(imagePath) || imagePath.startsWith('data:')) return;
 
-  const { error } = await supabase.storage.from(PROOF_ASSETS_BUCKET).remove([imagePath]);
+  const { error } = await rhiVpsClient.storage.from(PROOF_ASSETS_BUCKET).remove([imagePath]);
   if (error) throw error;
 }

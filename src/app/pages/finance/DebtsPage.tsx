@@ -5,7 +5,7 @@ import {
 import { Button } from '@/app/components/ui/button';
 import { Badge } from '@/app/components/ui/badge';
 import { ArrowUpRight, ArrowDownLeft, Plus, ChevronDown, ChevronUp, CheckCircle, Wallet, User as UserIcon, Building2, Edit, Trash2, Search, Filter, Lock } from 'lucide-react';
-import { supabase } from '@/lib/supabaseClient';
+import { rhiVpsClient } from '@/lib/rhiVpsClient';
 import { format } from 'date-fns';
 import { id } from 'date-fns/locale';
 import { toast } from 'sonner';
@@ -367,7 +367,7 @@ export const DebtsPage = () => {
     try {
       setLoading(true);
       // 1. Fetch Auto Reports
-      const { data: reportData, error: reportError } = await supabase
+      const { data: reportData, error: reportError } = await rhiVpsClient
         .from('technician_daily_reports')
         .select('*')
         .order('service_date', { ascending: false });
@@ -377,7 +377,7 @@ export const DebtsPage = () => {
 
       // 2. Fetch Vendors (Safely)
       try {
-          const { data: vendorData, error: vendorError } = await supabase
+          const { data: vendorData, error: vendorError } = await rhiVpsClient
             .from('vendors')
             .select('*')
             .eq('status', 'active');
@@ -391,7 +391,7 @@ export const DebtsPage = () => {
 
       // 3. Fetch Manual Debts (using KV Store)
       try {
-          const { data: manualData, error: manualError } = await supabase
+          const { data: manualData, error: manualError } = await rhiVpsClient
             .from('kv_store_f781cd00')
             .select('*')
             .like('key', 'manual_debt:%');
@@ -410,7 +410,7 @@ export const DebtsPage = () => {
 
       // 4. Fetch Paid Savings Status (Freelance Tabungan)
       try {
-          const { data: paidSavingsData } = await supabase
+          const { data: paidSavingsData } = await rhiVpsClient
               .from('kv_store_f781cd00')
               .select('key')
               .like('key', 'saving_paid:%');
@@ -585,7 +585,7 @@ export const DebtsPage = () => {
               const reportId = item.original.id;
               if (type === 'receivable') {
                   const newDeposit = (item.original.deposit_amount || 0) + settleAmount;
-                  const { error } = await supabase.from('technician_daily_reports')
+                  const { error } = await rhiVpsClient.from('technician_daily_reports')
                     .update({ 
                         deposit_amount: newDeposit,
                         deposit_status: 'Verified',
@@ -595,7 +595,7 @@ export const DebtsPage = () => {
                   if (error) throw error;
               } else {
                   if (settleAmount >= item.amount) {
-                      const { error } = await supabase.from('technician_daily_reports').update({ payment_status: 'Paid' }).eq('id', reportId);
+                      const { error } = await rhiVpsClient.from('technician_daily_reports').update({ payment_status: 'Paid' }).eq('id', reportId);
                       if (error) throw error;
                   } else {
                       toast.warning("Pembayaran parsial laporan harian belum didukung.");
@@ -608,7 +608,7 @@ export const DebtsPage = () => {
               const reportId = item.original.id;
               
               // We mark this specific saving as paid in KV store
-              const { error } = await supabase.from('kv_store_f781cd00').insert({
+              const { error } = await rhiVpsClient.from('kv_store_f781cd00').insert({
                   key: `saving_paid:${reportId}`,
                   value: {
                       paid_at: new Date().toISOString(),
@@ -624,7 +624,7 @@ export const DebtsPage = () => {
               const debtId = item.original.id;
               const updatedItem = { ...item.original, status: 'paid' };
               
-              const { error } = await supabase.from('kv_store_f781cd00').upsert({
+              const { error } = await rhiVpsClient.from('kv_store_f781cd00').upsert({
                   key: `manual_debt:${debtId}`,
                   value: updatedItem
               });
@@ -677,7 +677,7 @@ export const DebtsPage = () => {
               is_internal: newDebt.identity_type === 'user'
           };
 
-          const { error } = await supabase.from('kv_store_f781cd00').upsert({
+          const { error } = await rhiVpsClient.from('kv_store_f781cd00').upsert({
               key: `manual_debt:${newId}`,
               value: payload
           });
@@ -752,7 +752,7 @@ export const DebtsPage = () => {
               is_internal: newDebt.identity_type === 'user'
           };
 
-          const { error } = await supabase.from('kv_store_f781cd00').upsert({
+          const { error } = await rhiVpsClient.from('kv_store_f781cd00').upsert({
               key: `manual_debt:${editingDebt.id}`,
               value: payload
           });
@@ -789,7 +789,7 @@ export const DebtsPage = () => {
       if (!deletingDebt) return;
       setIsProcessing(true);
       try {
-          const { error } = await supabase.from('kv_store_f781cd00').delete().eq('key', `manual_debt:${deletingDebt.id}`);
+          const { error } = await rhiVpsClient.from('kv_store_f781cd00').delete().eq('key', `manual_debt:${deletingDebt.id}`);
           if (error) throw error;
           
           toast.success("Data berhasil dihapus");

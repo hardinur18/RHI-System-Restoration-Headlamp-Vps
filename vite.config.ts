@@ -46,7 +46,7 @@ export default defineConfig({
           'assets/index-*.css',
           'assets/vendor-runtime-*.js',
           'assets/vendor-react-*.js',
-          'assets/vendor-supabase-*.js',
+          'assets/vendor-data-client-*.js',
           'assets/vendor-utils-*.js',
           'assets/vendor-ui-*.js',
           'assets/vendor-icons-*.js',
@@ -154,7 +154,7 @@ export default defineConfig({
             normalizedId.includes('/node_modules/react-router/') ||
             normalizedId.includes('/node_modules/scheduler/')
           ) return 'vendor-react'
-          if (normalizedId.includes('@supabase')) return 'vendor-supabase'
+          if (normalizedId.includes('@supabase')) return 'vendor-data-client'
           if (/\/node_modules\/@radix-ui\/react-(slot|compose-refs|label|primitive)\//.test(normalizedId)) return 'vendor-ui-core'
           if (normalizedId.includes('@radix-ui') || normalizedId.includes('cmdk') || normalizedId.includes('vaul')) return 'vendor-ui'
           if (normalizedId.includes('recharts') || normalizedId.includes('/d3-')) return 'vendor-charts'

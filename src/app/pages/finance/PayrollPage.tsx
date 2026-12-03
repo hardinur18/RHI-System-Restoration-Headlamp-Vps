@@ -55,8 +55,8 @@ import { useMasterData } from '@/app/pages/master-data/context';
 import { cn } from '@/app/components/ui/utils';
 import { usePermissions } from '@/app/hooks/usePermissions';
 import { logActivity } from '@/app/services/auditService';
-import { getSessionBackedEdgeHeaders } from '@/app/services/internal/sessionClientHeaders';
-import { buildMakeServerUrl } from '@/app/services/internal/functionsBaseUrl';
+import { getSessionApiHeaders } from '@/app/services/internal/sessionApiHeaders';
+import { buildRhiApiUrl } from '@/app/services/internal/rhiApiBaseUrl';
 import { isAnyRole, normalizeRole } from '@/app/data/roleHelpers';
 
 // --- Types ---
@@ -262,8 +262,8 @@ export const PayrollPage = () => {
   const fetchData = async () => {
     setLoading(true);
     try {
-      const headers = await getSessionBackedEdgeHeaders();
-      const response = await fetch(buildMakeServerUrl('/payroll/data'), {
+      const headers = await getSessionApiHeaders();
+      const response = await fetch(buildRhiApiUrl('/payroll/data'), {
           headers
       });
       
@@ -359,8 +359,8 @@ export const PayrollPage = () => {
     try {
       setLoading(true);
 
-      const headers = await getSessionBackedEdgeHeaders();
-      const response = await fetch(buildMakeServerUrl('/payroll/salary'), {
+      const headers = await getSessionApiHeaders();
+      const response = await fetch(buildRhiApiUrl('/payroll/salary'), {
         method: 'POST',
         headers: {
           ...headers,
@@ -412,8 +412,8 @@ export const PayrollPage = () => {
     }
 
     try {
-      const headers = await getSessionBackedEdgeHeaders();
-      const response = await fetch(buildMakeServerUrl('/payroll/kpis'), {
+      const headers = await getSessionApiHeaders();
+      const response = await fetch(buildRhiApiUrl('/payroll/kpis'), {
         method: 'POST',
         headers: {
           ...headers,
@@ -449,8 +449,8 @@ export const PayrollPage = () => {
 
     try {
         const kpiToDelete = kpis.find(k => k.id === id);
-        const headers = await getSessionBackedEdgeHeaders();
-        const response = await fetch(buildMakeServerUrl(`/payroll/kpis/${id}`), {
+        const headers = await getSessionApiHeaders();
+        const response = await fetch(buildRhiApiUrl(`/payroll/kpis/${id}`), {
             method: 'DELETE',
             headers,
         });
@@ -823,8 +823,8 @@ export const PayrollPage = () => {
                 notes: `Snapshot payroll ${periodString}`,
             };
 
-            const headers = await getSessionBackedEdgeHeaders();
-            const response = await fetch(buildMakeServerUrl('/payroll/runs'), {
+            const headers = await getSessionApiHeaders();
+            const response = await fetch(buildRhiApiUrl('/payroll/runs'), {
                 method: 'POST',
                 headers: {
                     ...headers,
@@ -874,8 +874,8 @@ export const PayrollPage = () => {
 
         try {
             setLoading(true);
-            const headers = await getSessionBackedEdgeHeaders();
-            const response = await fetch(buildMakeServerUrl(`/payroll/runs/${run.id}/post`), {
+            const headers = await getSessionApiHeaders();
+            const response = await fetch(buildRhiApiUrl(`/payroll/runs/${run.id}/post`), {
                 method: 'POST',
                 headers,
             });
@@ -1193,8 +1193,8 @@ export const PayrollPage = () => {
             setLoading(true);
             const userIds = Array.from(selectedUserIds);
 
-            const headers = await getSessionBackedEdgeHeaders();
-            const response = await fetch(buildMakeServerUrl('/payroll/salary/bulk'), {
+            const headers = await getSessionApiHeaders();
+            const response = await fetch(buildRhiApiUrl('/payroll/salary/bulk'), {
                 method: 'POST',
                 headers: {
                     ...headers,

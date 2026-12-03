@@ -57,8 +57,8 @@ import {
 import { toast } from 'sonner';
 import { getDistance } from '../../utils/mapUtils';
 import { isTechnicianRole } from '@/app/data/roleHelpers';
-import { getSessionBackedEdgeHeaders } from '@/app/services/internal/sessionClientHeaders';
-import { buildMakeServerUrl } from '@/app/services/internal/functionsBaseUrl';
+import { getSessionApiHeaders } from '@/app/services/internal/sessionApiHeaders';
+import { buildRhiApiUrl } from '@/app/services/internal/rhiApiBaseUrl';
 import { removeOrderMedia, uploadOrderMedia, type OrderMediaCategory } from '@/app/services/orderMediaService';
 
 const LazyMapCard = React.lazy(() =>
@@ -147,10 +147,10 @@ export function TeknisiMobile() {
         if (!targetTechId) return;
         
         const dateKey = format(selectedDate, 'yyyy-MM-dd');
-        const url = buildMakeServerUrl(`/shifts/${targetTechId}/${dateKey}`);
+        const url = buildRhiApiUrl(`/shifts/${targetTechId}/${dateKey}`);
         
         try {
-            const headers = await getSessionBackedEdgeHeaders();
+            const headers = await getSessionApiHeaders();
             const res = await fetch(url, { headers });
             if (res.ok) {
                 const data = await res.json();
@@ -189,9 +189,9 @@ export function TeknisiMobile() {
         setIsOrdersLoading(true);
         try {
             const dateKey = format(selectedDate, 'yyyy-MM-dd');
-            const url = buildMakeServerUrl(`/mobile/technician-orders/${targetTechId}?date=${dateKey}`);
+            const url = buildRhiApiUrl(`/mobile/technician-orders/${targetTechId}?date=${dateKey}`);
             
-            const headers = await getSessionBackedEdgeHeaders();
+            const headers = await getSessionApiHeaders();
             if (abortController.signal.aborted) return;
 
             const res = await fetch(url, { headers, signal: abortController.signal });
@@ -363,8 +363,8 @@ export function TeknisiMobile() {
           const targetUserId = isTechnicianRole(currentUser?.role) ? currentUser.id : selectedTechId;
           if (targetUserId) {
              const dateKey = format(selectedDate, 'yyyy-MM-dd');
-             const headers = await getSessionBackedEdgeHeaders({ includeJsonContentType: true });
-             await fetch(buildMakeServerUrl('/shifts'), {
+             const headers = await getSessionApiHeaders({ includeJsonContentType: true });
+             await fetch(buildRhiApiUrl('/shifts'), {
                  method: 'POST',
                  headers,
                  body: JSON.stringify({ userId: targetUserId, date: dateKey, data: newData })
@@ -392,8 +392,8 @@ export function TeknisiMobile() {
           const targetUserId = isTechnicianRole(currentUser?.role) ? currentUser.id : selectedTechId;
           if (targetUserId) {
              const dateKey = format(selectedDate, 'yyyy-MM-dd');
-             const headers = await getSessionBackedEdgeHeaders({ includeJsonContentType: true });
-             await fetch(buildMakeServerUrl('/shifts'), {
+             const headers = await getSessionApiHeaders({ includeJsonContentType: true });
+             await fetch(buildRhiApiUrl('/shifts'), {
                  method: 'POST',
                  headers,
                  body: JSON.stringify({ userId: targetUserId, date: dateKey, data: newData })
@@ -455,8 +455,8 @@ export function TeknisiMobile() {
           const targetUserId = isTechnicianRole(currentUser?.role) ? currentUser.id : selectedTechId;
           if (targetUserId) {
              const dateKey = format(selectedDate, 'yyyy-MM-dd');
-             const headers = await getSessionBackedEdgeHeaders({ includeJsonContentType: true });
-             await fetch(buildMakeServerUrl('/shifts'), {
+             const headers = await getSessionApiHeaders({ includeJsonContentType: true });
+             await fetch(buildRhiApiUrl('/shifts'), {
                  method: 'POST',
                  headers,
                  body: JSON.stringify({ userId: targetUserId, date: dateKey, data: newData })

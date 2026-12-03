@@ -5,7 +5,7 @@ import { isOwnerLikeRole } from '@/app/data/roleHelpers';
 import { getTodayDateKey } from '@/app/pages/master-data/dateKeys';
 import { MapPin, UserCog, User, Loader2, X, Maximize2, Minimize2 } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
-import { supabase } from '@/lib/supabaseClient';
+import { rhiVpsClient } from '@/lib/rhiVpsClient';
 import { toast } from 'sonner';
 import L from 'leaflet';
 import { Order } from './master-data/data';
@@ -100,7 +100,7 @@ export const MapPage = () => {
 
     try {
         // Query only map columns. Full order rows make the map slower and are not needed here.
-        let query = supabase
+        let query = rhiVpsClient
             .from('orders')
             .select(MAP_ORDER_COLUMNS)
             .neq('status', 'cancelled')

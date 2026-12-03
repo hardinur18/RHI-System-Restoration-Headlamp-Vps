@@ -35,7 +35,7 @@ const lintScope = [
   'src/app/services/tiktokAdsLiveService.ts',
   'src/lib/**/*.ts',
   'src/vite-env.d.ts',
-  'utils/supabase/info.tsx',
+  'utils/rhiVps/info.ts',
 ];
 
 export default [

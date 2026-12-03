@@ -6,7 +6,7 @@ import { Dialog, DialogDescription, DialogHeader, DialogTitle } from "@/app/comp
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectSeparator, SelectTrigger, SelectValue } from "@/app/components/ui/select";
 import { Plus, Search, RefreshCcw, Loader2, Trash2, ClipboardList, Edit } from "lucide-react";
 import { toast } from "sonner";
-import { supabase } from "@/lib/supabaseClient";
+import { rhiVpsClient } from "@/lib/rhiVpsClient";
 import { format, isValid } from "date-fns";
 import { id as idLocale } from "date-fns/locale";
 import { DateRange } from "react-day-picker";
@@ -205,16 +205,16 @@ export function StockTransactions() {
     setLoading(true);
     try {
       const [trxRes, prodRes, historyScopeProbe] = await Promise.all([
-        supabase
+        rhiVpsClient
             .from('stock_transactions')
             .select('*, products(name, unit, branch_id, technician_id)')
             .order('date', { ascending: false })
             .order('created_at', { ascending: false }),
-        supabase
+        rhiVpsClient
             .from('products')
             .select('id, name, unit, current_qty, average_cost, branch_id, technician_id')
             .order('name'),
-        supabase
+        rhiVpsClient
             .from('stock_transactions')
             .select('branch_id, technician_id')
             .limit(1),
@@ -260,12 +260,12 @@ export function StockTransactions() {
 
   const loadProductSnapshot = async (productId: string) => {
     const [productRes, trxResWithScope] = await Promise.all([
-      supabase
+      rhiVpsClient
         .from('products')
         .select('id, name, unit, current_qty, average_cost, branch_id, technician_id')
         .eq('id', productId)
         .single(),
-      supabase
+      rhiVpsClient
         .from('stock_transactions')
         .select('id, product_id, type, quantity, unit_price, total_value, notes, date, created_at, branch_id, technician_id')
         .eq('product_id', productId)
@@ -283,7 +283,7 @@ export function StockTransactions() {
       scopeColumnsAvailable = false;
       setHistoryScopeAvailable(false);
       console.warn("[Stock] Kolom snapshot branch/technician belum ada di stock_transactions. Aplikasi memakai fallback kompatibilitas.");
-      trxRes = await supabase
+      trxRes = await rhiVpsClient
         .from('stock_transactions')
         .select('id, product_id, type, quantity, unit_price, total_value, notes, date, created_at')
         .eq('product_id', productId)
@@ -437,7 +437,7 @@ export function StockTransactions() {
     payload: ProductScopePayload,
   ) => {
     const result = await retryWithoutInvalidStockScope(payload, async (nextPayload) =>
-      await supabase
+      await rhiVpsClient
         .from('products')
         .update(nextPayload)
         .eq('id', productId)
@@ -578,13 +578,13 @@ export function StockTransactions() {
 
     const runMutation = async (nextPayload: Partial<typeof payload>) => {
       if (options?.transactionId) {
-        return await supabase
+        return await rhiVpsClient
           .from('stock_transactions')
           .update(nextPayload)
           .eq('id', options.transactionId);
       }
 
-      return await supabase
+      return await rhiVpsClient
         .from('stock_transactions')
         .insert([nextPayload])
         .select('id')
@@ -794,7 +794,7 @@ export function StockTransactions() {
         if (insertedTransactionIds.length > 0 || rollbackProducts.size > 0) {
           try {
             if (insertedTransactionIds.length > 0) {
-              await supabase
+              await rhiVpsClient
                 .from('stock_transactions')
                 .delete()
                 .in('id', insertedTransactionIds);
@@ -1133,7 +1133,7 @@ export function StockTransactions() {
         updated_at: new Date().toISOString(),
       });
 
-      const { error: deleteError } = await supabase
+      const { error: deleteError } = await rhiVpsClient
         .from('stock_transactions')
         .delete()
         .eq('id', trx.id);

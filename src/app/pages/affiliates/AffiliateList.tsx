@@ -42,8 +42,8 @@ import {
 } from "../../components/ui/alert-dialog";
 import { useMasterData } from '@/app/pages/master-data/context';
 import { logActivity } from '@/app/services/auditService';
-import { buildMakeServerUrl } from '@/app/services/internal/functionsBaseUrl';
-import { getSessionBackedEdgeHeaders } from '@/app/services/internal/sessionClientHeaders';
+import { buildRhiApiUrl } from '@/app/services/internal/rhiApiBaseUrl';
+import { getSessionApiHeaders } from '@/app/services/internal/sessionApiHeaders';
 import {
   OperationalEmptyState,
   OperationalFilterPanel,
@@ -90,7 +90,7 @@ export const AffiliateList: React.FC = () => {
     social_media: ''
   });
 
-  const API_URL = buildMakeServerUrl();
+  const API_URL = buildRhiApiUrl();
   const AFFILIATE_APP_DATA_URL = `${API_URL}/app-data/affiliates`;
 
   // Fetch Affiliates
@@ -99,7 +99,7 @@ export const AffiliateList: React.FC = () => {
       setLoading(true);
 
       const response = await fetch(`${AFFILIATE_APP_DATA_URL}?from=0&to=4999`, {
-        headers: await getSessionBackedEdgeHeaders(),
+        headers: await getSessionApiHeaders(),
       });
       
       if (!response.ok) {
@@ -166,7 +166,7 @@ export const AffiliateList: React.FC = () => {
 
         const response = await fetch(AFFILIATE_APP_DATA_URL, {
             method: 'POST',
-            headers: await getSessionBackedEdgeHeaders({ includeJsonContentType: true }),
+            headers: await getSessionApiHeaders({ includeJsonContentType: true }),
             body: JSON.stringify(newAffiliate)
         });
 
@@ -209,7 +209,7 @@ export const AffiliateList: React.FC = () => {
 
         const response = await fetch(`${AFFILIATE_APP_DATA_URL}/${encodeURIComponent(currentAffiliate.id)}`, {
             method: 'PUT',
-            headers: await getSessionBackedEdgeHeaders({ includeJsonContentType: true }),
+            headers: await getSessionApiHeaders({ includeJsonContentType: true }),
             body: JSON.stringify(updatedData)
         });
 
@@ -245,7 +245,7 @@ export const AffiliateList: React.FC = () => {
     try {
         const response = await fetch(`${AFFILIATE_APP_DATA_URL}/${encodeURIComponent(currentAffiliate.id)}`, {
             method: 'DELETE',
-            headers: await getSessionBackedEdgeHeaders(),
+            headers: await getSessionApiHeaders(),
         });
 
         if (!response.ok) {

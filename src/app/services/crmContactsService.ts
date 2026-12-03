@@ -1,7 +1,7 @@
-import { supabase } from '@/lib/supabaseClient';
+import { rhiVpsClient } from '@/lib/rhiVpsClient';
 import type { Order } from '@/app/pages/master-data/data';
 
-const crmSupabase = supabase as any;
+const crmVpsData = rhiVpsClient as any;
 const CRM_SAVED_METADATA_KEY = 'crmSaved';
 const CRM_CONTACTS_FETCH_PAGE_SIZE = 1000;
 const CRM_CONTACTS_FETCH_CONCURRENCY = 3;
@@ -234,8 +234,8 @@ export async function fetchCrmContactsPage(params?: {
   const offset = Math.max(0, params?.offset || 0);
   const selectOptions = params?.includeCount ? { count: 'exact' as const } : undefined;
   let query = selectOptions
-    ? crmSupabase.from('crm_contacts').select('*', selectOptions)
-    : crmSupabase.from('crm_contacts').select('*');
+    ? crmVpsData.from('crm_contacts').select('*', selectOptions)
+    : crmVpsData.from('crm_contacts').select('*');
 
   if (params?.status && params.status !== 'all') query = query.eq('status', params.status);
   if (params?.contactType && params.contactType !== 'all') query = query.eq('contact_type', params.contactType);
@@ -290,7 +290,7 @@ export async function upsertCrmContactSnapshot(
   let existing: CrmContactRow | null = null;
 
   if (phoneNormalized) {
-    const { data, error } = await crmSupabase
+    const { data, error } = await crmVpsData
       .from('crm_contacts')
       .select('*')
       .eq('phone_normalized', phoneNormalized)
@@ -303,7 +303,7 @@ export async function upsertCrmContactSnapshot(
   }
 
   if (!existing && input.sourceModule && input.sourceRefId) {
-    const { data: link, error: linkError } = await crmSupabase
+    const { data: link, error: linkError } = await crmVpsData
       .from('crm_contact_links')
       .select('contact_id')
       .eq('module', input.sourceModule)
@@ -315,7 +315,7 @@ export async function upsertCrmContactSnapshot(
     }
 
     if (link?.contact_id) {
-      const { data, error } = await crmSupabase.from('crm_contacts').select('*').eq('id', link.contact_id).maybeSingle();
+      const { data, error } = await crmVpsData.from('crm_contacts').select('*').eq('id', link.contact_id).maybeSingle();
       if (error) {
         if (isMissingCrmContactsTableError(error)) return { contact: null, available: false };
         throw error;
@@ -343,8 +343,8 @@ export async function upsertCrmContactSnapshot(
   };
 
   const { data, error } = existing
-    ? await crmSupabase.from('crm_contacts').update(payload).eq('id', existing.id).select('*').single()
-    : await crmSupabase.from('crm_contacts').insert(payload).select('*').single();
+    ? await crmVpsData.from('crm_contacts').update(payload).eq('id', existing.id).select('*').single()
+    : await crmVpsData.from('crm_contacts').insert(payload).select('*').single();
 
   if (error) {
     if (isMissingCrmContactsTableError(error)) return { contact: null, available: false };
@@ -354,7 +354,7 @@ export async function upsertCrmContactSnapshot(
   const contact = mapCrmContact(data as CrmContactRow);
 
   if (input.sourceModule && input.sourceRefId) {
-    const { error: linkError } = await crmSupabase.from('crm_contact_links').upsert(
+    const { error: linkError } = await crmVpsData.from('crm_contact_links').upsert(
       {
         contact_id: contact.id,
         module: input.sourceModule,
@@ -384,7 +384,7 @@ export async function updateCrmContact(
     ...(input.metadata !== undefined ? { metadata: input.metadata || {} } : {}),
   };
 
-  const { data, error } = await crmSupabase.from('crm_contacts').update(payload).eq('id', id).select('*').single();
+  const { data, error } = await crmVpsData.from('crm_contacts').update(payload).eq('id', id).select('*').single();
 
   if (error) {
     if (isMissingCrmContactsTableError(error)) return { contact: null, available: false };

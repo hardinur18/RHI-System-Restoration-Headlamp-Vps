@@ -3,7 +3,7 @@ import { Button } from "@/app/components/ui/button";
 import { Input } from "@/app/components/ui/input";
 import { Plus, Trash2, List, Scale, Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import { supabase } from "@/lib/supabaseClient";
+import { rhiVpsClient } from "@/lib/rhiVpsClient";
 import { useMasterData } from "@/app/pages/master-data/context";
 import { logActivity } from "@/app/services/auditService";
 import { MasterDataTableTitle } from "@/app/components/ui/master-data-table-title";
@@ -26,7 +26,7 @@ export function StockSettings() {
   const fetchSettings = async () => {
     setLoading(true);
     try {
-      const { data, error } = await supabase
+      const { data, error } = await rhiVpsClient
         .from('stock_units')
         .select('*')
         .order('name', { ascending: true });
@@ -45,7 +45,7 @@ export function StockSettings() {
     if (!newUnit.trim()) return;
     
     try {
-        const { data, error } = await supabase
+        const { data, error } = await rhiVpsClient
             .from('stock_units')
             .insert([{ name: newUnit.trim() }])
             .select();
@@ -75,7 +75,7 @@ export function StockSettings() {
 
   const removeUnit = async (id: string) => {
     try {
-        const { error } = await supabase
+        const { error } = await rhiVpsClient
             .from('stock_units')
             .delete()
             .eq('id', id);

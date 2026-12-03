@@ -30,6 +30,6 @@
     "src/app/services/usageControlSettings.ts",
     "src/app/services/internal/**/*.ts",
     "src/lib/**/*.ts",
-    "utils/supabase/info.tsx"
+    "utils/rhiVps/info.ts"
   ]
 }

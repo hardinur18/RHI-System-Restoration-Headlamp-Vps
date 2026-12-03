@@ -1,10 +1,10 @@
 import type { OrderDateRequest } from './internal/masterDataRangeUtils';
 import React, { createContext, useContext, useState, ReactNode, useEffect } from 'react';
-import { supabase } from '@/lib/supabaseClient';
-import { Session } from '@supabase/supabase-js';
-import { getSessionBackedEdgeHeaders } from '../../../services/internal/sessionClientHeaders';
+import { rhiVpsClient } from '@/lib/rhiVpsClient';
+import type { Session } from '@/lib/rhiVpsClient';
+import { getSessionApiHeaders } from '../../../services/internal/sessionApiHeaders';
 import { ADS_DAILY_SYNC_HISTORY_UPDATED_EVENT } from '../../../services/adsDailySyncService';
-import { buildMakeServerUrl } from '../../../services/internal/functionsBaseUrl';
+import { buildRhiApiUrl } from '../../../services/internal/rhiApiBaseUrl';
 import { fetchWithTimeout, isRequestTimeoutError } from '../../../services/internal/fetchWithTimeout';
 import { recordPerfMetric, startPerfTimer } from '@/app/utils/perfTelemetry';
 import { isAdminManagementRole, isCsRole, isFinanceRole, isTechnicianRole } from '@/app/data/roleHelpers';
@@ -128,7 +128,7 @@ import {
   DIRECT_APP_DATA_FETCH_TIMEOUT_MS,
   OPERATIONAL_BOOTSTRAP_CONCURRENCY,
   buildRangeCacheSuffix,
-  isLikelySupabaseOutage,
+  isLikelyVpsServiceOutage,
   readCachedAppDataPageRows,
   runSettledWithConcurrency,
   safeReadCachedRows,
@@ -472,13 +472,13 @@ export const MasterDataProvider: React.FC<{
     String(error?.message || '').includes('lead_spam_daily_inputs') ||
     String(error?.message || '').toLowerCase().includes('schema cache');
 
-  const leadSpamMasterUrl = buildMakeServerUrl('/master/lead_spam_daily_input');
+  const leadSpamMasterUrl = buildRhiApiUrl('/master/lead_spam_daily_input');
 
   const fetchLeadSpamDailyInputsFallback = async () => {
     const response = await fetchWithTimeout(
       leadSpamMasterUrl,
       {
-        headers: await getSessionBackedEdgeHeaders(),
+        headers: await getSessionApiHeaders(),
       },
       APP_DATA_FETCH_TIMEOUT_MS,
       'Fallback input spam terlalu lama merespons.',
@@ -503,7 +503,7 @@ export const MasterDataProvider: React.FC<{
       leadSpamMasterUrl,
       {
         method: 'POST',
-        headers: await getSessionBackedEdgeHeaders({ includeJsonContentType: true }),
+        headers: await getSessionApiHeaders({ includeJsonContentType: true }),
         body: JSON.stringify(payload),
       },
       APP_DATA_FETCH_TIMEOUT_MS,
@@ -523,7 +523,7 @@ export const MasterDataProvider: React.FC<{
       `${leadSpamMasterUrl}/${encodeURIComponent(id)}`,
       {
         method: 'DELETE',
-        headers: await getSessionBackedEdgeHeaders(),
+        headers: await getSessionApiHeaders(),
       },
       APP_DATA_FETCH_TIMEOUT_MS,
       'Hapus fallback input spam terlalu lama merespons.',
@@ -536,7 +536,7 @@ export const MasterDataProvider: React.FC<{
   };
 
   const appDataUrl = (table: string, id?: string) =>
-    buildMakeServerUrl(`/app-data/${encodeURIComponent(table)}${id ? `/${encodeURIComponent(id)}` : ''}`);
+    buildRhiApiUrl(`/app-data/${encodeURIComponent(table)}${id ? `/${encodeURIComponent(id)}` : ''}`);
 
   type AppDataPageOptions = {
     orderBy?: string;
@@ -561,7 +561,7 @@ export const MasterDataProvider: React.FC<{
   };
 
   const createDirectAppDataRow = async (table: string, payload: any) => {
-    const { data, error } = await supabase
+    const { data, error } = await rhiVpsClient
       .from(table)
       .insert(payload)
       .select()
@@ -572,7 +572,7 @@ export const MasterDataProvider: React.FC<{
   };
 
   const updateDirectAppDataRow = async (table: string, id: string, payload: any) => {
-    const { data, error } = await supabase
+    const { data, error } = await rhiVpsClient
       .from(table)
       .update(payload)
       .eq('id', id)
@@ -584,7 +584,7 @@ export const MasterDataProvider: React.FC<{
   };
 
   const deleteDirectAppDataRow = async (table: string, id: string) => {
-    const { error } = await supabase
+    const { error } = await rhiVpsClient
       .from(table)
       .delete()
       .eq('id', id);
@@ -599,7 +599,7 @@ export const MasterDataProvider: React.FC<{
       to,
       orderBy: options.orderBy,
     });
-    let query = supabase
+    let query = rhiVpsClient
       .from(table)
       .select('*');
 
@@ -705,7 +705,7 @@ export const MasterDataProvider: React.FC<{
       const response = await fetchWithTimeout(
         url.toString(),
         {
-          headers: await getSessionBackedEdgeHeaders(),
+          headers: await getSessionApiHeaders(),
         },
         APP_DATA_FETCH_TIMEOUT_MS,
         `Load ${table} terlalu lama. Server data sedang lambat.`,
@@ -714,7 +714,7 @@ export const MasterDataProvider: React.FC<{
       if (response.status === 403) {
         const rows = await fetchDirectAppDataPage(table, from, to, options);
         if (import.meta.env.DEV) {
-          console.info('[MasterData] app-data forbidden, using direct Supabase fallback', {
+          console.info('[MasterData] app-data forbidden, using direct VPS data fallback', {
             table,
             rows: rows.length,
           });
@@ -725,7 +725,7 @@ export const MasterDataProvider: React.FC<{
 
       if (!response.ok) {
         const cachedRows = readCachedAppDataPageRows(table, from, to, options);
-        if (isLikelySupabaseOutage(response.status) && cachedRows?.length) {
+        if (isLikelyVpsServiceOutage(response.status) && cachedRows?.length) {
           if (import.meta.env.DEV) {
             console.warn('[MasterData] app-data outage, using cached page', {
               table,
@@ -737,7 +737,7 @@ export const MasterDataProvider: React.FC<{
           return { rows: cachedRows, forbidden: false };
         }
 
-        if (isLikelySupabaseOutage(response.status)) {
+        if (isLikelyVpsServiceOutage(response.status)) {
           const error = await readAppDataError(response, `Gagal memuat ${table}`);
           endTimer('error', { status: response.status, error: error.message });
           throw error;
@@ -746,7 +746,7 @@ export const MasterDataProvider: React.FC<{
         try {
           const rows = await fetchDirectAppDataPage(table, from, to, options);
           if (import.meta.env.DEV) {
-            console.info('[MasterData] app-data failed, using direct Supabase fallback', {
+            console.info('[MasterData] app-data failed, using direct VPS data fallback', {
               table,
               status: response.status,
               rows: rows.length,
@@ -769,7 +769,7 @@ export const MasterDataProvider: React.FC<{
           const directRows = await fetchDirectAppDataPage(table, from, to, options);
           if (directRows.length > 0) {
             if (import.meta.env.DEV) {
-              console.info('[MasterData] app-data returned empty, using direct Supabase fallback', {
+              console.info('[MasterData] app-data returned empty, using direct VPS data fallback', {
                 table,
                 rows: directRows.length,
               });
@@ -779,7 +779,7 @@ export const MasterDataProvider: React.FC<{
           }
         } catch (error) {
           if (import.meta.env.DEV) {
-            console.warn('[MasterData] direct Supabase empty-page fallback failed', { table, error });
+            console.warn('[MasterData] direct VPS data empty-page fallback failed', { table, error });
           }
         }
       }
@@ -792,7 +792,7 @@ export const MasterDataProvider: React.FC<{
     } catch (error) {
       const fallbackReason = isRequestTimeoutError(error) ? 'request_timeout' : 'request_failed';
       const cachedRows = readCachedAppDataPageRows(table, from, to, options);
-      if (isLikelySupabaseOutage(undefined, error) && cachedRows?.length) {
+      if (isLikelyVpsServiceOutage(undefined, error) && cachedRows?.length) {
         if (import.meta.env.DEV) {
           console.warn('[MasterData] app-data request failed, using cached page', {
             table,
@@ -804,7 +804,7 @@ export const MasterDataProvider: React.FC<{
         return { rows: cachedRows, forbidden: false };
       }
 
-      if (isLikelySupabaseOutage(undefined, error)) {
+      if (isLikelyVpsServiceOutage(undefined, error)) {
         endTimer('error', {
           error: error instanceof Error ? error.message : String(error),
         });
@@ -814,7 +814,7 @@ export const MasterDataProvider: React.FC<{
       try {
         const rows = await fetchDirectAppDataPage(table, from, to, options);
         if (import.meta.env.DEV) {
-          console.info('[MasterData] app-data request failed, using direct Supabase fallback', {
+          console.info('[MasterData] app-data request failed, using direct VPS data fallback', {
             table,
             reason: fallbackReason,
             rows: rows.length,
@@ -824,7 +824,7 @@ export const MasterDataProvider: React.FC<{
         return { rows, forbidden: false };
       } catch (fallbackError) {
         if (import.meta.env.DEV) {
-          console.warn('[MasterData] direct Supabase request fallback failed', {
+          console.warn('[MasterData] direct VPS data request fallback failed', {
             table,
             reason: fallbackReason,
             error: fallbackError,
@@ -869,7 +869,7 @@ export const MasterDataProvider: React.FC<{
       const response = await fetchWithTimeout(
         url.toString(),
         {
-          headers: await getSessionBackedEdgeHeaders(),
+          headers: await getSessionApiHeaders(),
         },
         APP_DATA_FETCH_TIMEOUT_MS,
         `Load ${table} terlalu lama. Server data sedang lambat.`,
@@ -905,7 +905,7 @@ export const MasterDataProvider: React.FC<{
         appDataUrl(table),
         {
           method: 'POST',
-          headers: await getSessionBackedEdgeHeaders({ includeJsonContentType: true }),
+          headers: await getSessionApiHeaders({ includeJsonContentType: true }),
           body: JSON.stringify(payload),
         },
         APP_DATA_FETCH_TIMEOUT_MS,
@@ -958,7 +958,7 @@ export const MasterDataProvider: React.FC<{
         appDataUrl(table, id),
         {
           method: 'PUT',
-          headers: await getSessionBackedEdgeHeaders({ includeJsonContentType: true }),
+          headers: await getSessionApiHeaders({ includeJsonContentType: true }),
           body: JSON.stringify(payload),
         },
         APP_DATA_FETCH_TIMEOUT_MS,
@@ -1011,7 +1011,7 @@ export const MasterDataProvider: React.FC<{
         appDataUrl(table, id),
         {
           method: 'DELETE',
-          headers: await getSessionBackedEdgeHeaders(),
+          headers: await getSessionApiHeaders(),
         },
         APP_DATA_FETCH_TIMEOUT_MS,
         `Hapus ${table} terlalu lama. Coba ulang beberapa detik lagi.`,
@@ -1076,7 +1076,7 @@ export const MasterDataProvider: React.FC<{
 
   const fetchTodayLeadsDirectly = async (todayKey: string, mapper?: (data: any[]) => any[]) => {
     const { fromIso, toIso } = toBusinessDayUtcRange(todayKey);
-    const { data, error } = await supabase
+    const { data, error } = await rhiVpsClient
       .from('leads')
       .select('*')
       .gte('created_at', fromIso)
@@ -2030,7 +2030,7 @@ export const MasterDataProvider: React.FC<{
         
         if (!isMounted) return;
 
-        const profileQuery = supabase
+        const profileQuery = rhiVpsClient
           .from('profiles')
           .select('*')
           .eq('id', session.user.id)
@@ -2151,7 +2151,7 @@ export const MasterDataProvider: React.FC<{
 
   // ACTIONS IMPLEMENTATION
   
-  // -- USERS (Handled differently due to Auth/Edge Functions)
+  // -- USERS (handled through the VPS auth/backend boundary)
   const addUser = (user: User) => setUsers(prev => [user, ...prev]);
   const updateUser = (user: User) => setUsers(prev => prev.map(item => item.id === user.id ? user : item)); // Local update
   const refetchUsersFromProfiles = async () => {
@@ -2185,7 +2185,7 @@ export const MasterDataProvider: React.FC<{
         safeWriteCachedRows('profiles', directRows);
       }
     } catch (error) {
-      directFetchFailedWithOutage = isLikelySupabaseOutage(undefined, error);
+      directFetchFailedWithOutage = isLikelyVpsServiceOutage(undefined, error);
       if (import.meta.env.DEV) {
         console.warn('[MasterData] direct profiles fetch failed', error);
       }
@@ -2193,7 +2193,7 @@ export const MasterDataProvider: React.FC<{
 
     if (directFetchFailedWithOutage && cachedProfiles?.length) {
       if (import.meta.env.DEV) {
-        console.warn('[MasterData] skipping app-data profile verification during Supabase outage; using cached users');
+        console.warn('[MasterData] skipping app-data profile verification during VPS data service outage; using cached users');
       }
       return;
     }
@@ -2304,8 +2304,8 @@ export const MasterDataProvider: React.FC<{
   
   const createSystemUser = async (data: any) => {
     try {
-        const headers = await getSessionBackedEdgeHeaders({ includeJsonContentType: true });
-        const response = await fetch(buildMakeServerUrl('/users'), {
+        const headers = await getSessionApiHeaders({ includeJsonContentType: true });
+        const response = await fetch(buildRhiApiUrl('/users'), {
             method: 'POST',
             headers,
             body: JSON.stringify(data)
@@ -2326,9 +2326,9 @@ export const MasterDataProvider: React.FC<{
   const updateSystemUser = async (id: string, data: any) => {
     try {
       const startedAt = performance.now();
-      const headers = await getSessionBackedEdgeHeaders({ includeJsonContentType: true });
+      const headers = await getSessionApiHeaders({ includeJsonContentType: true });
       const headersReadyAt = performance.now();
-      const response = await fetch(buildMakeServerUrl(`/users/${id}`), {
+      const response = await fetch(buildRhiApiUrl(`/users/${id}`), {
         method: 'PUT',
         headers,
         body: JSON.stringify(data),
@@ -2370,8 +2370,8 @@ export const MasterDataProvider: React.FC<{
 
   const deleteSystemUser = async (id: string) => {
     try {
-        const headers = await getSessionBackedEdgeHeaders();
-        const response = await fetch(buildMakeServerUrl(`/users/${id}`), {
+        const headers = await getSessionApiHeaders();
+        const response = await fetch(buildRhiApiUrl(`/users/${id}`), {
             method: 'DELETE',
             headers
         });
@@ -2393,11 +2393,11 @@ export const MasterDataProvider: React.FC<{
     try {
       // Ensure we have a valid ID
       if (!id) throw new Error("User ID is required");
-      const headers = await getSessionBackedEdgeHeaders({ includeJsonContentType: true });
+      const headers = await getSessionApiHeaders({ includeJsonContentType: true });
       
       // STRATEGY: Send User Token in custom header 'x-client-token'
       // And send Public Anon Key in 'Authorization' to pass Gateway checks
-      const response = await fetch(buildMakeServerUrl(`/users/${id}/password`), {
+      const response = await fetch(buildRhiApiUrl(`/users/${id}/password`), {
           method: 'PUT',
           headers,
           body: JSON.stringify({ password })
@@ -2682,7 +2682,7 @@ export const MasterDataProvider: React.FC<{
 
       /* 
       // Table insert disabled
-      const { data, error } = await supabase.from('notifications').insert(payload).select().single();
+      const { data, error } = await rhiVpsClient.from('notifications').insert(payload).select().single();
       if (error) {
           console.warn("Notification insert failed (Table might be missing):", error.message);
       } 
@@ -2717,9 +2717,9 @@ export const MasterDataProvider: React.FC<{
   // -- TECHNICIAN SCHEDULES
   const addSchedule = async (schedule: TechnicianSchedule) => {
     try {
-        const response = await fetch(buildMakeServerUrl('/technician-schedules'), {
+        const response = await fetch(buildRhiApiUrl('/technician-schedules'), {
           method: 'POST',
-          headers: await getSessionBackedEdgeHeaders({ includeJsonContentType: true }),
+          headers: await getSessionApiHeaders({ includeJsonContentType: true }),
           body: JSON.stringify(schedule),
         });
         const result = await response.json().catch(() => ({}));
@@ -2742,10 +2742,10 @@ export const MasterDataProvider: React.FC<{
   const deleteSchedule = async (userId: string, date: string) => {
     try {
         const response = await fetch(
-          buildMakeServerUrl(`/technician-schedules/${encodeURIComponent(userId)}/${encodeURIComponent(date)}`),
+          buildRhiApiUrl(`/technician-schedules/${encodeURIComponent(userId)}/${encodeURIComponent(date)}`),
           {
             method: 'DELETE',
-            headers: await getSessionBackedEdgeHeaders(),
+            headers: await getSessionApiHeaders(),
           },
         );
         const result = await response.json().catch(() => ({}));
@@ -2762,7 +2762,7 @@ export const MasterDataProvider: React.FC<{
     }
   };
 
-  // -- LEADS (Direct Supabase Table)
+  // -- LEADS (Direct VPS data Table)
   const assertNoBlockingLeadDuplicate = (item: Lead, ignoreId?: string | null) => {
     const duplicateResult = findLeadDuplicates(item, leads, { ignoreId: ignoreId || item.id });
     if (!duplicateResult.blockingMatch) return;
@@ -3004,7 +3004,7 @@ export const MasterDataProvider: React.FC<{
         .map((lead) => lead.id),
     );
 
-  // -- ORDERS (Direct Supabase Table)
+  // -- ORDERS (Direct VPS data Table)
   const normalizeScheduleValue = (value?: string | null) => value?.trim() || '';
 
   const orderMatchesBookingSchedule = (order: Order, booking: ProspectBooking) => (
@@ -3317,17 +3317,17 @@ export const MasterDataProvider: React.FC<{
   };
   const deleteOrder = (id: string) => deleteItem('orders', id, setOrders, { silent: true, throwOnError: true });
 
-  // -- WA TEMPLATES (Direct Supabase Table)
+  // -- WA TEMPLATES (Direct VPS data Table)
   const addWATemplate = (item: WATemplate) => addItem('wa_templates', item, setWaTemplates, mapWATemplateToDB, mapWATemplateFromDB);
   const updateWATemplate = (item: WATemplate) => updateItem('wa_templates', item, setWaTemplates, mapWATemplateToDB, mapWATemplateFromDB);
   const deleteWATemplate = (id: string) => deleteItem('wa_templates', id, setWaTemplates);
 
-  // -- DAILY ADS (Direct Supabase Table)
+  // -- DAILY ADS (Direct VPS data Table)
   const addDailyAd = (item: DailyAd) => addItem('daily_ads', item, setDailyAds, mapDailyAdToDB, mapDailyAdFromDB);
   const updateDailyAd = (item: DailyAd) => updateItem('daily_ads', item, setDailyAds, mapDailyAdToDB, mapDailyAdFromDB);
   const deleteDailyAd = (id: string) => deleteItem('daily_ads', id, setDailyAds);
 
-  // -- LEAD SPAM DAILY INPUTS (Supabase table with server fallback while migration is pending)
+  // -- LEAD SPAM DAILY INPUTS (VPS table with backend fallback)
   const addLeadSpamDailyInput = async (item: LeadSpamDailyInput, options?: MutationOptions) => {
     if (leadSpamDailyInputsUseFallbackRef.current) {
       try {
@@ -3796,7 +3796,7 @@ export const MasterDataProvider: React.FC<{
     };
 
     // Channel for high-frequency updates (Orders, Leads, Profiles)
-    let channel = supabase.channel(`realtime_master_data_${realtimeRetryKey}`);
+    let channel = rhiVpsClient.channel(`realtime_master_data_${realtimeRetryKey}`);
 
     if (!reducedRealtimeForTechnician) {
       channel = channel.on(
@@ -4011,7 +4011,7 @@ export const MasterDataProvider: React.FC<{
       if (recoveryResubscribeTimer !== undefined) {
         window.clearTimeout(recoveryResubscribeTimer);
       }
-      supabase.removeChannel(channel);
+      rhiVpsClient.removeChannel(channel);
     };
   }, [
     currentRole,

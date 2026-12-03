@@ -67,8 +67,8 @@ import {
   type WhatsAppCsPerformance,
   type WhatsAppPerformanceSummary,
 } from '@/app/services/whatsappModuleService';
-import { buildMakeServerUrl } from '@/app/services/internal/functionsBaseUrl';
-import { getSessionBackedEdgeHeaders } from '@/app/services/internal/sessionClientHeaders';
+import { buildRhiApiUrl } from '@/app/services/internal/rhiApiBaseUrl';
+import { getSessionApiHeaders } from '@/app/services/internal/sessionApiHeaders';
 import { FilterRow } from '@/app/components/ui/control-layout';
 
 const ALL_VALUE = 'all';
@@ -197,8 +197,8 @@ function setLocalTargets(month: string, targets: CsOkrTarget[]) {
 
 async function loadCsOkrTargets(month: string): Promise<TargetLoadResult> {
   try {
-    const response = await fetch(buildMakeServerUrl(`/cs-okr-targets/${month}`), {
-      headers: await getSessionBackedEdgeHeaders(),
+    const response = await fetch(buildRhiApiUrl(`/cs-okr-targets/${month}`), {
+      headers: await getSessionApiHeaders(),
     });
 
     if (response.ok) {
@@ -226,9 +226,9 @@ async function saveCsOkrTargets(month: string, targets: CsOkrTarget[]): Promise<
     .filter((target) => target.csId);
 
   try {
-    const response = await fetch(buildMakeServerUrl(`/cs-okr-targets/${month}`), {
+    const response = await fetch(buildRhiApiUrl(`/cs-okr-targets/${month}`), {
       method: 'POST',
-      headers: await getSessionBackedEdgeHeaders({ includeJsonContentType: true }),
+      headers: await getSessionApiHeaders({ includeJsonContentType: true }),
       body: JSON.stringify({ targets: normalized }),
     });
 

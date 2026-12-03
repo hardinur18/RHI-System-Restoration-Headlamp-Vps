@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { useMasterData } from '@/app/pages/master-data/context';
-import { supabase } from '@/lib/supabaseClient';
+import { rhiVpsClient } from '@/lib/rhiVpsClient';
 import { Sidebar } from '../Sidebar';
 import { Button } from '../ui/button';
 import { cn } from '../ui/utils';
@@ -342,7 +342,7 @@ export function AppLayout() {
       sessionStorage.clear();
 
       if (import.meta.env.VITE_AUTH_MODE !== 'local') {
-        const { error } = await supabase.auth.signOut();
+        const { error } = await rhiVpsClient.auth.signOut();
         if (error) {
           console.warn('Logout warning:', error.message);
         }

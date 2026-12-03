@@ -1,6 +1,6 @@
-import { publicAnonKey } from '/utils/supabase/info';
-import { supabase } from '@/lib/supabaseClient';
-import { buildMakeServerUrl, makeServerFunctionsBaseUrl } from '@/app/services/internal/functionsBaseUrl';
+import { rhiVpsPublicKey } from '/utils/rhiVps/info';
+import { rhiVpsClient } from '@/lib/rhiVpsClient';
+import { buildRhiApiUrl, rhiApiBaseUrl } from '@/app/services/internal/rhiApiBaseUrl';
 import { extractMapCoordinates, isValidMapCoordinate, type MapCoordinate } from './mapCoordinates';
 
 export { isValidMapCoordinate };
@@ -25,15 +25,15 @@ function deg2rad(deg: number) {
 
 export const expandShortUrl = async (url: string) => {
     // Gunakan server-side proxy untuk menghindari CORS dan mendapatkan lokasi redirect
-    if (!makeServerFunctionsBaseUrl || !publicAnonKey) return url;
+    if (!rhiApiBaseUrl || !rhiVpsPublicKey) return url;
 
     try {
-        const { data } = await supabase.auth.getSession();
+        const { data } = await rhiVpsClient.auth.getSession();
         const accessToken = data.session?.access_token;
 
         if (!accessToken) return url;
 
-        const response = await fetch(buildMakeServerUrl('/expand-url'), {
+        const response = await fetch(buildRhiApiUrl('/expand-url'), {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',

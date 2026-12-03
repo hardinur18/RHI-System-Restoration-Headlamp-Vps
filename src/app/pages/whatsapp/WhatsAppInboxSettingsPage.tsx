@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 
-import { supabaseUrl } from '/utils/supabase/info';
+import { rhiVpsApiUrl } from '/utils/rhiVps/info';
 import { Badge } from '@/app/components/ui/badge';
 import { Button } from '@/app/components/ui/button';
 import { Card } from '@/app/components/ui/card';
@@ -104,7 +104,7 @@ export function WhatsAppInboxSettingsPage() {
 
   const webhookUrl = React.useMemo(() => {
     if (!kirimdev?.webhookPath) return '';
-    return `${supabaseUrl}${kirimdev.webhookPath}`;
+    return `${rhiVpsApiUrl}${kirimdev.webhookPath}`;
   }, [kirimdev?.webhookPath]);
 
   const handleCopy = React.useCallback(async (value: string) => {
@@ -388,7 +388,7 @@ export function WhatsAppInboxSettingsPage() {
                       API key Kirimdev (<span className="font-mono text-xs">KIRIMDEV_API_KEY</span>)
                       dan webhook secret (
                       <span className="font-mono text-xs">KIRIMDEV_WEBHOOK_SECRET</span>) hanya
-                      diset di environment server (Supabase Edge Function). Halaman ini hanya
+                      diset di environment backend RHI VPS. Halaman ini hanya
                       menampilkan status aktif/belum, bukan nilainya. Webhook akan menolak event
                       (fail closed) bila secret belum diset.
                     </p>

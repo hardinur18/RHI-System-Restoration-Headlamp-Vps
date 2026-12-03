@@ -211,7 +211,7 @@ export function UsageControlPage() {
 
       setSettings(localPayload);
       toast.warning('Pengaturan disimpan lokal', {
-        description: 'Supabase masih membatasi server, jadi setting berlaku di browser ini dulu. Simpan ulang setelah billing normal agar berlaku untuk semua user.',
+        description: 'Backend VPS belum dapat menyimpan pengaturan. Perubahan sementara hanya berlaku di browser ini; simpan ulang setelah koneksi server normal.',
       });
     } finally {
       setSaving(false);
@@ -315,11 +315,11 @@ export function UsageControlPage() {
             <h1 className="text-xl font-semibold text-slate-950 dark:text-slate-50">Kontrol Pemakaian</h1>
           </div>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            Atur jeda refresh otomatis agar pemakaian Supabase lebih terkendali.
+            Atur jeda refresh otomatis agar beban layanan RHI VPS tetap terkendali.
           </p>
         </div>
         <Badge variant="outline" className="w-fit border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-900/40 dark:bg-blue-950/30 dark:text-blue-200">
-          Edge function friendly
+          Ramah backend VPS
         </Badge>
       </div>
 

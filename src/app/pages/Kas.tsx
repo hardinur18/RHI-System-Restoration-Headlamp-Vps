@@ -24,9 +24,9 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import type { DateRange } from 'react-day-picker';
-import { supabase } from '@/lib/supabaseClient';
-import { buildMakeServerUrl } from '@/app/services/internal/functionsBaseUrl';
-import { getSessionBackedEdgeHeaders } from '@/app/services/internal/sessionClientHeaders';
+import { rhiVpsClient } from '@/lib/rhiVpsClient';
+import { buildRhiApiUrl } from '@/app/services/internal/rhiApiBaseUrl';
+import { getSessionApiHeaders } from '@/app/services/internal/sessionApiHeaders';
 import { DEFAULT_OPERATIONAL_EXPENSE_ONLY_ACCOUNTS } from '@/app/data/operationalExpenseAccounts';
 import {
   OPERATIONAL_EXPENSE_FORWARD_DRAFT_KEY,
@@ -225,7 +225,7 @@ const parseDateKey = (value: string) => {
 };
 
 const today = () => toDateKey(new Date());
-const OPERATIONAL_EXPENSES_URL = buildMakeServerUrl('/finance/operational-expenses');
+const OPERATIONAL_EXPENSES_URL = buildRhiApiUrl('/finance/operational-expenses');
 const OPTIONAL_SELECT_NONE = '__none__';
 const EMPTY_SUMMARY: Summary = {
   totalAmount: 0,
@@ -545,14 +545,14 @@ const mapFinanceCategoriesToOperationalOptions = (
 
 const fetchFinanceExpenseCategoryOptions = async () => {
   const [categoryResult, accountResult] = await Promise.all([
-    supabase
+    rhiVpsClient
       .from('finance_categories')
       .select('id, name, type, active, sort_order')
       .in('type', ['expense', 'cogs'])
       .eq('active', true)
       .order('sort_order', { ascending: true })
       .order('name', { ascending: true }),
-    supabase
+    rhiVpsClient
       .from('finance_accounts')
       .select('id, category_id, name, code, description, active')
       .eq('active', true)
@@ -588,7 +588,7 @@ const buildFormFromForwardDraft = (draft: OperationalExpenseForwardDraft): FormS
 async function fetchJson<T>(url: string, options: RequestInit = {}): Promise<T> {
   const response = await fetch(url, {
     ...options,
-    headers: await getSessionBackedEdgeHeaders({
+    headers: await getSessionApiHeaders({
       includeJsonContentType: Boolean(options.body),
       headers: options.headers,
     }),

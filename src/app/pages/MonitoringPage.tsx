@@ -72,8 +72,8 @@ import { Label } from "../components/ui/label";
 import { toast } from 'sonner';
 import { Progress } from '../components/ui/progress';
 import { usePermissions } from '@/app/hooks/usePermissions';
-import { getSessionBackedEdgeHeaders } from '@/app/services/internal/sessionClientHeaders';
-import { buildMakeServerUrl } from '@/app/services/internal/functionsBaseUrl';
+import { getSessionApiHeaders } from '@/app/services/internal/sessionApiHeaders';
+import { buildRhiApiUrl } from '@/app/services/internal/rhiApiBaseUrl';
 import { minutesToMs, useUsageControlSettings } from '@/app/services/usageControlSettings';
 import { isTechnicianRole } from '@/app/data/roleHelpers';
 
@@ -124,8 +124,8 @@ export function MonitoringPage() {
   useEffect(() => {
       const fetchTargets = async () => {
           try {
-              const url = buildMakeServerUrl(`/targets/${currentMonthKey}`);
-              const headers = await getSessionBackedEdgeHeaders();
+              const url = buildRhiApiUrl(`/targets/${currentMonthKey}`);
+              const headers = await getSessionApiHeaders();
               const res = await fetch(url, { headers });
               if (res.ok) {
                   const data: TargetItem[] = await res.json();
@@ -237,11 +237,11 @@ export function MonitoringPage() {
       setIsLoading(prev => prev && true); // Only show loading spinner on first load, not polling
       const dateKey = format(selectedDate, 'yyyy-MM-dd');
       const shiftResults: Record<string, any> = {};
-      const headers = await getSessionBackedEdgeHeaders({ includeJsonContentType: true });
+      const headers = await getSessionApiHeaders({ includeJsonContentType: true });
 
       await Promise.all(technicians.map(async (tech) => {
         try {
-          const url = buildMakeServerUrl(`/shifts/${tech.id}/${dateKey}`);
+          const url = buildRhiApiUrl(`/shifts/${tech.id}/${dateKey}`);
           const response = await fetch(url, { headers });
           if (response.ok) {
             const data = await response.json();
@@ -281,10 +281,10 @@ export function MonitoringPage() {
   const handleResetShift = async (techId: string, techName: string) => {
       // Confirmation handled by AlertDialog
       const dateKey = format(selectedDate, 'yyyy-MM-dd');
-      const url = buildMakeServerUrl(`/shifts/${techId}/${dateKey}`);
+      const url = buildRhiApiUrl(`/shifts/${techId}/${dateKey}`);
       
       try {
-          const headers = await getSessionBackedEdgeHeaders();
+          const headers = await getSessionApiHeaders();
           const response = await fetch(url, {
               method: 'DELETE',
               headers,
@@ -1011,8 +1011,8 @@ function ShiftEditDialog({ tech, shift, date, onSave }: { tech: any, shift: any,
                 endTime: endIso
             };
 
-            const url = buildMakeServerUrl('/shifts');
-            const headers = await getSessionBackedEdgeHeaders({ includeJsonContentType: true });
+            const url = buildRhiApiUrl('/shifts');
+            const headers = await getSessionApiHeaders({ includeJsonContentType: true });
             await fetch(url, {
                  method: 'POST',
                  headers,

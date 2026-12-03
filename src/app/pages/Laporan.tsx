@@ -92,10 +92,10 @@ import {
 import { useMasterData } from '@/app/pages/master-data/context';
 import { usePermissions } from '@/app/hooks/usePermissions';
 import { logActivity } from '@/app/services/auditService';
-import { supabase } from '@/lib/supabaseClient';
+import { rhiVpsClient } from '@/lib/rhiVpsClient';
 import { cn } from "@/app/components/ui/utils";
-import { buildMakeServerUrl } from '@/app/services/internal/functionsBaseUrl';
-import { getSessionBackedEdgeHeaders } from '@/app/services/internal/sessionClientHeaders';
+import { buildRhiApiUrl } from '@/app/services/internal/rhiApiBaseUrl';
+import { getSessionApiHeaders } from '@/app/services/internal/sessionApiHeaders';
 import {
   OPERATIONAL_EXPENSE_FORWARD_DRAFT_KEY,
   type OperationalExpenseForwardDraft,
@@ -105,7 +105,7 @@ import { FilterRow } from '@/app/components/ui/control-layout';
 
 // --- Types (Classic Interface) ---
 
-const OPERATIONAL_EXPENSES_URL = buildMakeServerUrl('/finance/operational-expenses');
+const OPERATIONAL_EXPENSES_URL = buildRhiApiUrl('/finance/operational-expenses');
 
 interface DailyReport {
   id?: string;
@@ -328,7 +328,7 @@ const fetchForwardedOperationalExpenseRefs = async () => {
     status: 'active',
   });
   const response = await fetch(`${OPERATIONAL_EXPENSES_URL}?${params.toString()}`, {
-    headers: await getSessionBackedEdgeHeaders(),
+    headers: await getSessionApiHeaders(),
   });
   const payload = await response.json().catch(() => ({}));
 
@@ -1299,7 +1299,7 @@ export function Laporan({ mode: _mode = 'daily' }: LaporanProps) {
 
       try {
           const reportIds = Array.isArray(reportId) ? reportId : [reportId];
-          const { error } = await supabase
+          const { error } = await rhiVpsClient
               .from('technician_daily_reports')
               .update({ payment_status: status })
               .in('id', reportIds);
@@ -1341,7 +1341,7 @@ export function Laporan({ mode: _mode = 'daily' }: LaporanProps) {
 
       try {
           const reportIds = Array.isArray(reportId) ? reportId : [reportId];
-          const { error } = await supabase
+          const { error } = await rhiVpsClient
               .from('technician_daily_reports')
               .update({ deposit_status: status })
               .in('id', reportIds);
@@ -1422,7 +1422,7 @@ export function Laporan({ mode: _mode = 'daily' }: LaporanProps) {
     setLoading(true);
 
     try {
-      let query = supabase
+      let query = rhiVpsClient
         .from('technician_daily_reports')
         .select('*')
         .order('created_at', { ascending: false });
@@ -2075,7 +2075,7 @@ export function Laporan({ mode: _mode = 'daily' }: LaporanProps) {
     setIsFetchingOrder(true);
     
     try {
-        const { data: dbOrders, error } = await supabase
+        const { data: dbOrders, error } = await rhiVpsClient
             .from('orders')
             .select('*')
             .eq('technician_id', formData.technicianId)
@@ -2158,10 +2158,10 @@ export function Laporan({ mode: _mode = 'daily' }: LaporanProps) {
         let error;
         if (formData.id) {
             // Remove properties that might not be in the schema or are read-only
-            const { error: e } = await supabase.from('technician_daily_reports').update(payload).eq('id', formData.id);
+            const { error: e } = await rhiVpsClient.from('technician_daily_reports').update(payload).eq('id', formData.id);
             error = e;
         } else {
-            const { error: e } = await supabase.from('technician_daily_reports').insert(payload);
+            const { error: e } = await rhiVpsClient.from('technician_daily_reports').insert(payload);
             error = e;
         }
         
@@ -2197,7 +2197,7 @@ export function Laporan({ mode: _mode = 'daily' }: LaporanProps) {
     
     setIsSaving(true);
     try {
-        const { error } = await supabase.from('technician_daily_reports').delete().eq('id', targetReport.id);
+        const { error } = await rhiVpsClient.from('technician_daily_reports').delete().eq('id', targetReport.id);
         if (error) throw error;
         
         toast.success("Laporan berhasil dihapus");

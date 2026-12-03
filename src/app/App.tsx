@@ -4,7 +4,7 @@ import { RouterProvider } from 'react-router';
 import appLogo from '@/assets/polesheadlamp-app-logo-round.png';
 import { router } from './routes';
 import { PwaStatus } from './components/pwa/PwaStatus';
-import { isSupabaseConfigured, supabaseConfigErrorMessage } from '/utils/supabase/info';
+import { isRhiVpsConfigured, rhiVpsConfigErrorMessage } from '/utils/rhiVps/info';
 
 const useLocalAuth = import.meta.env.VITE_AUTH_MODE === 'local';
 const readOnlyPreview = import.meta.env.VITE_RHI_READ_ONLY === 'true';
@@ -32,7 +32,7 @@ function ThemeClassBridge() {
 }
 
 export default function App() {
-  const content = isSupabaseConfigured || useLocalAuth ? <RouterProvider router={router} /> : <SupabaseConfigMissing />;
+  const content = isRhiVpsConfigured || useLocalAuth ? <RouterProvider router={router} /> : <RhiVpsConfigMissing />;
   return (
     <ThemeProvider
       attribute="class"
@@ -57,20 +57,20 @@ export default function App() {
   );
 }
 
-function SupabaseConfigMissing() {
+function RhiVpsConfigMissing() {
   return (
     <main className="loginShell">
       <section className="loginCard">
         <span className="loginMark brandLogo">
           <img src={appLogo} alt="Poles Headlamp.ID" />
         </span>
-        <p className="loginEyebrow">Konfigurasi V2 Belum Lengkap</p>
-        <h1>Supabase env belum terbaca</h1>
-        <p className="loginHint">{supabaseConfigErrorMessage}</p>
+        <p className="loginEyebrow">Konfigurasi RHI VPS Belum Lengkap</p>
+        <h1>Layanan RHI VPS belum terhubung</h1>
+        <p className="loginHint">{rhiVpsConfigErrorMessage}</p>
         <div className="codeBlock">
-          VITE_SUPABASE_URL=...
+          VITE_RHI_API_URL=...
           <br />
-          VITE_SUPABASE_ANON_KEY=...
+          VITE_RHI_PUBLIC_KEY=...
         </div>
       </section>
     </main>

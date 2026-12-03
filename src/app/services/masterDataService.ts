@@ -1,8 +1,8 @@
 import { toast } from 'sonner';
-import { buildMakeServerUrl } from './internal/functionsBaseUrl';
-import { getSessionBackedEdgeHeaders } from './internal/sessionClientHeaders';
+import { buildRhiApiUrl } from './internal/rhiApiBaseUrl';
+import { getSessionApiHeaders } from './internal/sessionApiHeaders';
 
-const BASE_URL = buildMakeServerUrl();
+const BASE_URL = buildRhiApiUrl();
 
 // Map tab IDs to database prefixes
 const TYPE_MAP: Record<string, string> = {
@@ -29,7 +29,7 @@ export const masterDataService = {
 
     try {
       const response = await fetch(`${BASE_URL}/master/${type}`, {
-        headers: await getSessionBackedEdgeHeaders(),
+        headers: await getSessionApiHeaders(),
       });
       
       if (!response.ok) throw new Error('Failed to fetch data');
@@ -48,7 +48,7 @@ export const masterDataService = {
     try {
       const response = await fetch(`${BASE_URL}/master/${type}`, {
         method: 'POST',
-        headers: await getSessionBackedEdgeHeaders({ includeJsonContentType: true }),
+        headers: await getSessionApiHeaders({ includeJsonContentType: true }),
         body: JSON.stringify(data)
       });
 
@@ -68,7 +68,7 @@ export const masterDataService = {
     try {
       const response = await fetch(`${BASE_URL}/master/${type}/${id}`, {
         method: 'DELETE',
-        headers: await getSessionBackedEdgeHeaders(),
+        headers: await getSessionApiHeaders(),
       });
 
       if (!response.ok) throw new Error('Failed to delete data');

@@ -24,9 +24,9 @@ const directory = path.join(root, '.migration-local', production ? 'production-c
 if (fs.existsSync(directory)) throw new Error('Candidate already exists; do not overwrite an audited release.');
 const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('VITE_') && key !== 'RHI_LOCAL_UAT'));
 Object.assign(env, {
-  VITE_SUPABASE_URL: 'https://api-rhi.polesheadlamp.id', VITE_SUPABASE_PROJECT_ID: 'rhi-vps',
-  VITE_SUPABASE_ANON_KEY: anon, VITE_FUNCTIONS_BASE_URL: 'https://api-rhi.polesheadlamp.id/functions/v1/make-server-f781cd00',
-  VITE_AUTH_MODE: 'supabase', VITE_RHI_READ_ONLY: production ? 'false' : 'true', VITE_RHI_UAT: 'false',
+  VITE_RHI_API_URL: 'https://api-rhi.polesheadlamp.id', VITE_RHI_PROJECT_ID: 'rhi-vps',
+  VITE_RHI_PUBLIC_KEY: anon, VITE_RHI_FUNCTIONS_URL: 'https://api-rhi.polesheadlamp.id/functions/v1/make-server-f781cd00',
+  VITE_AUTH_MODE: 'vps', VITE_RHI_READ_ONLY: production ? 'false' : 'true', VITE_RHI_UAT: 'false',
   VITE_RHI_SNAPSHOT_LABEL: production ? '' : '6 November 2026, 19:33 WIB', VITE_META_DIRECT_FALLBACK: 'false', VITE_META_ACCESS_TOKEN: '',
 });
 // Disable dotenv loading: this artifact must never inherit Cloud or UAT settings.

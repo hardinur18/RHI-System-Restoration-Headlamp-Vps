@@ -57,7 +57,7 @@ import { cn } from '@/app/components/ui/utils';
 import { usePermissions } from '@/app/hooks/usePermissions';
 import { useMasterData } from '@/app/pages/master-data/context';
 import type { Lead } from '@/app/pages/master-data/data';
-import { supabase } from '@/lib/supabaseClient';
+import { rhiVpsClient } from '@/lib/rhiVpsClient';
 import {
   fetchWhatsAppConversationsPage,
   fetchWhatsAppMessages,
@@ -831,7 +831,7 @@ function writeConversationPageCache(cacheKey: string, page: WhatsAppConversation
 async function fetchFastConversationPageFallback(
   params: ConversationPageParams,
 ): Promise<WhatsAppConversationsPageResponse | null> {
-  let query: any = supabase
+  let query: any = rhiVpsClient
     .from('whatsapp_conversations')
     .select(
       [
@@ -1952,7 +1952,7 @@ export function WhatsAppChatsPage() {
   }, [loadMessages]);
 
   React.useEffect(() => {
-    const channel = supabase
+    const channel = rhiVpsClient
       .channel('whatsapp-inbox-realtime')
       .on(
         'postgres_changes',
@@ -1990,7 +1990,7 @@ export function WhatsAppChatsPage() {
         window.clearTimeout(realtimeRefreshTimerRef.current);
         realtimeRefreshTimerRef.current = null;
       }
-      void supabase.removeChannel(channel);
+      void rhiVpsClient.removeChannel(channel);
     };
   }, [applyRealtimeMessage, scheduleRealtimeRefresh, upsertRealtimeConversation]);
 

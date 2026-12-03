@@ -74,11 +74,11 @@ async function main() {
   });
   if (!auth.ok) throw new Error('Auth UAT tidak siap.');
   const env = { ...process.env,
-      RHI_LOCAL_UAT: 'true', VITE_AUTH_MODE: 'supabase', VITE_RHI_READ_ONLY: 'false', VITE_RHI_UAT: 'true',
+      RHI_LOCAL_UAT: 'true', VITE_AUTH_MODE: 'vps', VITE_RHI_READ_ONLY: 'false', VITE_RHI_UAT: 'true',
       // Keep Auth's actual issuer. Rewriting it to the Vite origin causes the
       // application's strict cross-project session check to reject valid logins.
-      VITE_SUPABASE_URL: backend, VITE_SUPABASE_PROJECT_ID: 'rhi-isolated-uat', VITE_SUPABASE_ANON_KEY: anon,
-      VITE_FUNCTIONS_BASE_URL: frontend + '/functions/v1/make-server-f781cd00',
+      VITE_RHI_API_URL: backend, VITE_RHI_PROJECT_ID: 'rhi-isolated-uat', VITE_RHI_PUBLIC_KEY: anon,
+      VITE_RHI_FUNCTIONS_URL: frontend + '/functions/v1/make-server-f781cd00',
       VITE_META_DIRECT_FALLBACK: 'false', VITE_META_ACCESS_TOKEN: '',
   };
   const vitePath = path.join(root, 'node_modules/vite/bin/vite.js');

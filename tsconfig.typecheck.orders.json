@@ -15,6 +15,6 @@
     "src/app/pages/master-data/data.ts",
     "src/app/services/**/*.ts",
     "src/lib/**/*.ts",
-    "utils/supabase/info.tsx"
+    "utils/rhiVps/info.ts"
   ]
 }

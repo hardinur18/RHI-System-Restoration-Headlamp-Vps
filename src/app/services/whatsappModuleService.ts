@@ -1,16 +1,16 @@
-import { buildMakeServerUrl } from './internal/functionsBaseUrl';
-import { getSessionBackedEdgeHeaders } from './internal/sessionClientHeaders';
+import { buildRhiApiUrl } from './internal/rhiApiBaseUrl';
+import { getSessionApiHeaders } from './internal/sessionApiHeaders';
 import type { ServiceErrorPayload } from './internal/serviceTypes';
 
 /**
  * Service boundary for the dedicated WhatsApp module.
  *
- * The frontend ONLY talks to our own backend (the make-server edge function under
+ * The frontend ONLY talks to our own RHI VPS backend (under
  * `/meta/messaging`). Kirimdev is a provider behind that backend — its API key and
  * webhook secret never reach the browser. These endpoints read the server's stored
  * WhatsApp data (populated by the Meta + Kirimdev webhooks).
  */
-export const whatsappFunctionsBaseUrl = buildMakeServerUrl();
+export const whatsappFunctionsBaseUrl = buildRhiApiUrl();
 
 export type WhatsAppProvider = 'meta' | 'kirimdev';
 export type WhatsAppDataSource = 'webhook' | 'api';
@@ -356,7 +356,7 @@ function resolveWhatsAppServiceError(response: Response, payload: ServiceErrorPa
 async function fetchWhatsAppJson<T>(path: string, init?: RequestInit) {
   const response = await fetch(`${whatsappFunctionsBaseUrl}/meta/messaging${path}`, {
     ...init,
-    headers: await getSessionBackedEdgeHeaders({
+    headers: await getSessionApiHeaders({
       includeJsonContentType: true,
       headers: init?.headers,
     }),
@@ -373,7 +373,7 @@ async function fetchWhatsAppJson<T>(path: string, init?: RequestInit) {
 async function fetchWhatsAppForm<T>(path: string, formData: FormData) {
   const response = await fetch(`${whatsappFunctionsBaseUrl}/meta/messaging${path}`, {
     method: 'POST',
-    headers: await getSessionBackedEdgeHeaders(),
+    headers: await getSessionApiHeaders(),
     body: formData,
   });
 

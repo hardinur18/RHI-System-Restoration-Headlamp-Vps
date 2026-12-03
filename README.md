@@ -45,17 +45,17 @@ npm run dev
 
 3. Buka URL lokal dari Vite di browser.
 
-## Konfigurasi Supabase
+## Konfigurasi RHI VPS
 
-- Frontend membaca `VITE_SUPABASE_URL`, `VITE_SUPABASE_PROJECT_ID`, dan `VITE_SUPABASE_ANON_KEY` dari `.env.local`.
-- Fallback default tetap tersedia di `utils/supabase/info.tsx` supaya logic aplikasi tidak berubah.
-- Edge Functions lokal membaca `supabase/functions/.env` sesuai pola resmi Supabase CLI.
-- `SUPABASE_SERVICE_ROLE_KEY` dan `SUPABASE_DB_URL` hanya untuk server/local functions, jangan dipakai di browser.
-- `Access Token` Supabase tidak dibutuhkan untuk runtime app; itu dipakai saat `supabase link`, deploy, atau secrets management via CLI.
+- Frontend membaca `VITE_RHI_API_URL`, `VITE_RHI_PROJECT_ID`, dan `VITE_RHI_PUBLIC_KEY` dari environment build.
+- Seluruh Auth, Data, Storage, dan Realtime browser melewati adapter `src/lib/rhiVpsClient.ts` menuju gateway RHI VPS.
+- Backend aplikasi memakai `VITE_RHI_FUNCTIONS_URL`; default-nya diturunkan dari `VITE_RHI_API_URL`.
+- Kunci service-role dan koneksi database hanya boleh berada di server VPS, tidak pernah di browser.
+- Nama environment lama `VITE_SUPABASE_*` hanya dibaca sebagai kompatibilitas sementara dan tidak digunakan oleh build VPS baru.
 
 ## Integrasi Meta yang stabil
 
-- Jalur default aplikasi sekarang adalah `frontend -> Edge Function -> Meta Graph API`.
+- Jalur default aplikasi sekarang adalah `frontend -> backend RHI VPS -> Meta Graph API`.
 - `VITE_META_ACCESS_TOKEN` di frontend dianggap `dev-only fallback`, bukan sumber token utama untuk operasional harian.
 - Untuk penggunaan jangka panjang, simpan `META_ACCESS_TOKEN` di `supabase/functions/.env.local` saat lokal dan di server/secret manager saat deploy.
 - Isi juga `META_APP_ID` dan `META_APP_SECRET` di backend agar server bisa mengirim `appsecret_proof` ke Graph API.
@@ -197,15 +197,15 @@ npm run dev
 - Shared data dimuat lewat `src/app/pages/master-data/context/MasterDataCtx.tsx`
 - Permission logic ada di `src/app/hooks/usePermissions.tsx`
 - Shell layout dan navigasi internal ada di `src/app/components/layout/AppLayout.tsx`
-- Source Edge Functions ada di `supabase/functions/server`
+- Source backend VPS ada di `supabase/functions/server` dan dijalankan oleh runtime self-hosted di VPS
 - Entrypoint deploy production ada di `supabase/functions/make-server-f781cd00/index.ts`
-- Konfigurasi Supabase client ada di `src/lib/supabaseClient.ts`
+- Adapter data/auth browser ada di `src/lib/rhiVpsClient.ts`
 
 ## Catatan penting
 
 - Navigasi internal utama masih memakai state `activeTab` di `AppLayout`, jadi belum semua halaman punya URL terpisah.
-- `utils/supabase/info.tsx` menyimpan fallback default untuk `projectId` dan `publicAnonKey`, tetapi runtime sekarang bisa dioverride lewat env Vite.
-- `package.json` saat ini hanya menyediakan script `dev` dan `build`; belum ada test runner otomatis.
+- `utils/rhiVps/info.ts` membaca endpoint dan public key RHI VPS dari environment build; tidak ada endpoint produksi hardcoded sebagai fallback.
+- Contract test batas VPS tersedia lewat `npm run test:vps-boundaries`.
 - Folder `node_modules` tidak ada di repo, jadi dependency perlu di-install dulu sebelum develop/build.
 
 ## Dokumentasi lanjutan

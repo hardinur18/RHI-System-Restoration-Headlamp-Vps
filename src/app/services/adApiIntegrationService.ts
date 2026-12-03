@@ -1,4 +1,4 @@
-import { supabase } from '@/lib/supabaseClient';
+import { rhiVpsClient } from '@/lib/rhiVpsClient';
 
 const API_ACCOUNTS_CACHE_KEY = 'polesheadlamp_ad_api_accounts_cache_v1';
 const API_MAPPINGS_CACHE_KEY = 'polesheadlamp_ad_account_api_mappings_cache_v1';
@@ -137,7 +137,7 @@ export function getCachedAdAccountApiMappings() {
 
 export async function fetchAdApiAccounts() {
   try {
-    const { data, error } = await supabase
+    const { data, error } = await rhiVpsClient
       .from('ad_api_accounts')
       .select('*')
       .order('platform_key', { ascending: true })
@@ -165,7 +165,7 @@ export async function upsertAdApiAccounts(accounts: AdApiAccountInput[]) {
   writeCache(API_ACCOUNTS_CACHE_KEY, mergeApiAccounts(getCachedAdApiAccounts(), localRows));
 
   try {
-    const { data, error } = await supabase
+    const { data, error } = await rhiVpsClient
       .from('ad_api_accounts')
       .upsert(normalized.map(mapApiAccountToDb), {
         onConflict: 'platform_key,external_account_id',
@@ -203,7 +203,7 @@ export async function saveAdApiAccount(account: AdApiAccountInput) {
   writeCache(API_ACCOUNTS_CACHE_KEY, mergeApiAccounts(getCachedAdApiAccounts(), [localAccount]));
 
   try {
-    const { data, error } = await supabase
+    const { data, error } = await rhiVpsClient
       .from('ad_api_accounts')
       .upsert(mapApiAccountToDb(localAccount), {
         onConflict: 'platform_key,external_account_id',
@@ -234,7 +234,7 @@ export async function deleteAdApiAccount(account: AdApiAccount) {
   writeCache(API_MAPPINGS_CACHE_KEY, nextMappings);
 
   try {
-    const { error: mappingError } = await supabase
+    const { error: mappingError } = await rhiVpsClient
       .from('ad_account_api_mappings')
       .update({ status: 'inactive', updated_at: now })
       .eq('platform_key', account.platformKey)
@@ -243,7 +243,7 @@ export async function deleteAdApiAccount(account: AdApiAccount) {
 
     if (mappingError) throw new Error(mappingError.message);
 
-    let query = supabase.from('ad_api_accounts').delete();
+    let query = rhiVpsClient.from('ad_api_accounts').delete();
     if (isUuid(account.id)) {
       query = query.eq('id', account.id);
     } else {
@@ -261,7 +261,7 @@ export async function deleteAdApiAccount(account: AdApiAccount) {
 
 export async function fetchAdAccountApiMappings() {
   try {
-    const { data, error } = await supabase
+    const { data, error } = await rhiVpsClient
       .from('ad_account_api_mappings')
       .select('*')
       .eq('status', 'active')
@@ -304,13 +304,13 @@ export async function saveAdAccountApiMapping(input: {
   writeCache(API_MAPPINGS_CACHE_KEY, [localMapping, ...localMappings]);
 
   try {
-    await supabase
+    await rhiVpsClient
       .from('ad_account_api_mappings')
       .update({ status: 'inactive', updated_at: now })
       .or(`internal_ad_account_id.eq.${input.internalAdAccountId},and(platform_key.eq.${input.apiAccount.platformKey},external_account_id.eq.${input.apiAccount.externalAccountId})`)
       .eq('status', 'active');
 
-    const { data, error } = await supabase
+    const { data, error } = await rhiVpsClient
       .from('ad_account_api_mappings')
       .insert({
         internal_ad_account_id: input.internalAdAccountId,
@@ -341,7 +341,7 @@ export async function removeAdAccountApiMapping(mapping: AdAccountApiMapping) {
   writeCache(API_MAPPINGS_CACHE_KEY, rows);
 
   try {
-    const { error } = await supabase
+    const { error } = await rhiVpsClient
       .from('ad_account_api_mappings')
       .update({ status: 'inactive', updated_at: now })
       .eq('id', mapping.id);

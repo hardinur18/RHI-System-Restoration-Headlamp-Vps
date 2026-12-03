@@ -23,11 +23,11 @@ import {
 import { MasterDataFieldLabel, MasterDataFormActions } from '../../components/ui/master-data-ui';
 import { User, Role, MOCK_ROLES, Branch } from '../master-data/data';
 import { Avatar, AvatarFallback, AvatarImage } from '../../components/ui/avatar';
-import { supabase } from '../../../lib/supabaseClient';
+import { rhiVpsClient } from '../../../lib/rhiVpsClient';
 import { toast } from 'sonner';
 
-import { buildMakeServerUrl } from '@/app/services/internal/functionsBaseUrl';
-import { getSessionBackedEdgeHeaders } from '@/app/services/internal/sessionClientHeaders';
+import { buildRhiApiUrl } from '@/app/services/internal/rhiApiBaseUrl';
+import { getSessionApiHeaders } from '@/app/services/internal/sessionApiHeaders';
 
 const getUserSchema = (isEdit: boolean) => z.object({
   name: z.string().min(1, "Nama wajib diisi"),
@@ -162,7 +162,7 @@ export const UserForm: React.FC<UserFormProps> = ({ id, initialData, item, branc
                   const oldPath = decodeURIComponent(pathParts[1]); // Handle spaces/special chars
                   console.log("Menghapus foto lama:", oldPath);
                   
-                  const { error: delError } = await supabase.storage.from('avatars').remove([oldPath]);
+                  const { error: delError } = await rhiVpsClient.storage.from('avatars').remove([oldPath]);
                   
                   if (delError) {
                       console.error("Gagal hapus foto lama (Check Storage Policies):", delError);
@@ -178,7 +178,7 @@ export const UserForm: React.FC<UserFormProps> = ({ id, initialData, item, branc
       const fileName = `${Math.random().toString(36).substring(2)}_${Date.now()}.${fileExt}`;
       const filePath = `${fileName}`;
 
-      const { error: uploadError } = await supabase.storage
+      const { error: uploadError } = await rhiVpsClient.storage
         .from('avatars')
         .upload(filePath, file);
 
@@ -186,7 +186,7 @@ export const UserForm: React.FC<UserFormProps> = ({ id, initialData, item, branc
         throw uploadError;
       }
 
-      const { data } = supabase.storage.from('avatars').getPublicUrl(filePath);
+      const { data } = rhiVpsClient.storage.from('avatars').getPublicUrl(filePath);
       
       setAvatarPreview(data.publicUrl);
       form.setValue('avatarUrl', data.publicUrl);
@@ -225,9 +225,9 @@ export const UserForm: React.FC<UserFormProps> = ({ id, initialData, item, branc
     
     // 3. Server-side MX Record Check (Real verification)
     try {
-        const res = await fetch(buildMakeServerUrl('/verify-email'), {
+        const res = await fetch(buildRhiApiUrl('/verify-email'), {
             method: 'POST',
-            headers: await getSessionBackedEdgeHeaders({ includeJsonContentType: true }),
+            headers: await getSessionApiHeaders({ includeJsonContentType: true }),
             body: JSON.stringify({ email })
         });
         

@@ -2,9 +2,9 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Navigate, useLocation } from 'react-router';
 import { AppLoadingScreen } from './components/AppLoadingScreen';
 import { LoginPage } from './pages/auth/LoginPage';
-import { supabase } from '../lib/supabaseClient';
-import { projectId, supabaseUrl } from '/utils/supabase/info';
-import { Session } from '@supabase/supabase-js';
+import { rhiVpsClient } from '../lib/rhiVpsClient';
+import { rhiVpsProjectId, rhiVpsApiUrl } from '/utils/rhiVps/info';
+import type { Session } from '@/lib/rhiVpsClient';
 import { getAppRouteByPath, getCanonicalAppPath } from '@/app/routing/appRouteRegistry';
 import {
   getAuthErrorMessage,
@@ -19,7 +19,7 @@ const LOGIN_REDIRECT_STORAGE_KEY = 'app_post_login_redirect';
 const LOCAL_AUTH_SESSION_KEY = 'rhi-v2-local-session';
 const useLocalAuth = import.meta.env.VITE_AUTH_MODE === 'local';
 
-const expectedSupabaseIssuer = supabaseUrl ? `${supabaseUrl.replace(/\/+$/, '')}/auth/v1` : '';
+const expectedRhiVpsIssuer = rhiVpsApiUrl ? `${rhiVpsApiUrl.replace(/\/+$/, '')}/auth/v1` : '';
 
 const decodeJwtPayload = (token?: string | null) => {
   if (!token) return null;
@@ -39,8 +39,8 @@ const decodeJwtPayload = (token?: string | null) => {
 };
 
 const isSessionForCurrentProject = (session?: Session | null) => {
-  if (!session?.access_token || !expectedSupabaseIssuer) return Boolean(session?.access_token);
-  return decodeJwtPayload(session.access_token)?.iss === expectedSupabaseIssuer;
+  if (!session?.access_token || !expectedRhiVpsIssuer) return Boolean(session?.access_token);
+  return decodeJwtPayload(session.access_token)?.iss === expectedRhiVpsIssuer;
 };
 
 const parseStoredSession = (raw: string) => {
@@ -48,7 +48,7 @@ const parseStoredSession = (raw: string) => {
   return (parsed?.currentSession || parsed?.session || (Array.isArray(parsed) ? parsed[0] : parsed)) as Session | null;
 };
 
-const hasCachedSupabaseSession = () => {
+const hasCachedRhiSession = () => {
   if (typeof window === 'undefined') return false;
   return Object.keys(window.localStorage).some((key) => {
     if (!key.startsWith('sb-') || !key.endsWith('-auth-token')) return false;
@@ -60,11 +60,11 @@ const hasCachedSupabaseSession = () => {
   });
 };
 
-const readCachedSupabaseSession = (): Session | null => {
+const readCachedRhiSession = (): Session | null => {
   if (typeof window === 'undefined') return null;
 
   const candidateKeys = [
-    projectId ? `sb-${projectId}-auth-token` : '',
+    rhiVpsProjectId ? `sb-${rhiVpsProjectId}-auth-token` : '',
     ...Object.keys(window.localStorage).filter((key) => key.startsWith('sb-') && key.endsWith('-auth-token')),
   ].filter(Boolean);
 
@@ -84,7 +84,7 @@ const readCachedSupabaseSession = (): Session | null => {
 
       return session;
     } catch (error) {
-      console.warn('Failed to read cached Supabase session.', error);
+      console.warn('Failed to read cached RHI VPS session.', error);
     }
   }
 
@@ -182,7 +182,7 @@ export const AuthenticatedApp = () => {
         return;
       }
 
-      const cachedSession = readCachedSupabaseSession();
+      const cachedSession = readCachedRhiSession();
       if (cachedSession?.access_token) {
         lastStableSessionRef.current = cachedSession;
         setSession(cachedSession);
@@ -196,7 +196,7 @@ export const AuthenticatedApp = () => {
     };
 
     const settleCachedAuthState = () => {
-      settleAuthState(readCachedSupabaseSession());
+      settleAuthState(readCachedRhiSession());
     };
 
     const handleAuthError = (error: unknown, retry?: () => void, attempt = 0) => {
@@ -204,7 +204,7 @@ export const AuthenticatedApp = () => {
 
       const message = getAuthErrorMessage(error);
 
-      if (isRecoverableAuthBootError(error) && hasCachedSupabaseSession()) {
+      if (isRecoverableAuthBootError(error) && hasCachedRhiSession()) {
         console.warn('Network connection issue during auth check. Opening cached session while auth recovers.', message);
         settleCachedAuthState();
         if (retry && attempt < MAX_AUTH_RETRIES) {
@@ -243,10 +243,10 @@ export const AuthenticatedApp = () => {
         return;
       }
 
-      let refreshResult: Awaited<ReturnType<typeof supabase.auth.refreshSession>>;
+      let refreshResult: Awaited<ReturnType<typeof rhiVpsClient.auth.refreshSession>>;
       try {
         refreshResult = await withAuthTimeout(
-          supabase.auth.refreshSession(),
+          rhiVpsClient.auth.refreshSession(),
           AUTH_REQUEST_TIMEOUT_MS,
           'Auth session refresh timed out',
         );
@@ -290,15 +290,15 @@ export const AuthenticatedApp = () => {
     // 1. Listen for auth changes
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
+    } = rhiVpsClient.auth.onAuthStateChange((_event, session) => {
       window.clearTimeout(bootTimeout);
-      if (!session && (usedBootCachedSession || lastStableSessionRef.current) && hasCachedSupabaseSession()) {
+      if (!session && (usedBootCachedSession || lastStableSessionRef.current) && hasCachedRhiSession()) {
         return;
       }
       settleAuthState(session);
     });
 
-    const cachedSessionAtBoot = readCachedSupabaseSession();
+    const cachedSessionAtBoot = readCachedRhiSession();
     if (cachedSessionAtBoot) {
       usedBootCachedSession = true;
       settleAuthState(cachedSessionAtBoot);
@@ -307,7 +307,7 @@ export const AuthenticatedApp = () => {
     // 2. Check active session
     const checkActiveSession = (attempt = 0) => {
       withAuthTimeout(
-        supabase.auth.getSession(),
+        rhiVpsClient.auth.getSession(),
         AUTH_REQUEST_TIMEOUT_MS,
         'Auth session check timed out',
       )
@@ -317,7 +317,7 @@ export const AuthenticatedApp = () => {
         if (error) {
           if (isRecoverableAuthBootError(error)) {
             console.warn('Network error during session check. Not clearing auth session:', error.message);
-            if (hasCachedSupabaseSession()) {
+            if (hasCachedRhiSession()) {
               settleCachedAuthState();
               if (attempt < MAX_AUTH_RETRIES) {
                 window.setTimeout(() => checkActiveSession(attempt + 1), AUTH_RETRY_DELAY_MS);
@@ -370,7 +370,7 @@ export const AuthenticatedApp = () => {
       if (lastActive && (now - Number(lastActive) > TIMEOUT_MS)) {
         console.log("Session expired due to inactivity (24h)");
         localStorage.removeItem(ACTIVITY_KEY);
-        supabase.auth.signOut();
+        rhiVpsClient.auth.signOut();
         setSession(null);
       }
     };

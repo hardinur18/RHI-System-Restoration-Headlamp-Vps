@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/app/components/ui/table";
 import { Loader2, Download, Printer, TrendingUp, DollarSign, Boxes } from "lucide-react";
 import { Button } from "@/app/components/ui/button";
-import { supabase } from "@/lib/supabaseClient";
+import { rhiVpsClient } from "@/lib/rhiVpsClient";
 import * as XLSX from 'xlsx';
 import { toast } from "sonner";
 import { usePermissions } from "@/app/hooks/usePermissions";
@@ -59,11 +59,11 @@ export function StockValuationReport() {
     setLoading(true);
     try {
       const [productsRes, transactionsRes] = await Promise.all([
-        supabase
+        rhiVpsClient
           .from('products')
           .select('id, name, category, current_qty, average_cost, unit')
           .order('name'),
-        supabase
+        rhiVpsClient
           .from('stock_transactions')
           .select('id, product_id, type, quantity, unit_price, total_value, date, created_at'),
       ]);

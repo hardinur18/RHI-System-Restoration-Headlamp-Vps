@@ -1,9 +1,9 @@
 import type { LeadStatus } from '@/app/pages/master-data/data';
-import { buildMakeServerUrl } from '@/app/services/internal/functionsBaseUrl';
+import { buildRhiApiUrl } from '@/app/services/internal/rhiApiBaseUrl';
 import {
-  getPublicEdgeHeaders,
-  getSessionBackedEdgeHeaders,
-} from '@/app/services/internal/sessionClientHeaders';
+  getPublicApiHeaders,
+  getSessionApiHeaders,
+} from '@/app/services/internal/sessionApiHeaders';
 
 export type EmbedLeadRoutingMode = 'single_cs' | 'broadcast' | 'random' | 'round_robin';
 export type EmbedLeadStatus = 'draft' | 'active' | 'paused' | 'archived';
@@ -351,8 +351,8 @@ const mapRouteToDB = (formId: string, route: EmbedLeadFormCsRoute) => cleanObjec
 });
 
 const fetchMasterItems = async <T,>(type: string): Promise<T[]> => {
-  const response = await fetch(buildMakeServerUrl(`/master/${type}`), {
-    headers: await getSessionBackedEdgeHeaders(),
+  const response = await fetch(buildRhiApiUrl(`/master/${type}`), {
+    headers: await getSessionApiHeaders(),
   });
 
   if (!response.ok) {
@@ -364,9 +364,9 @@ const fetchMasterItems = async <T,>(type: string): Promise<T[]> => {
 };
 
 const saveMasterItem = async <T extends { id: string }>(type: string, item: T): Promise<T> => {
-  const response = await fetch(buildMakeServerUrl(`/master/${type}`), {
+  const response = await fetch(buildRhiApiUrl(`/master/${type}`), {
     method: 'POST',
-    headers: await getSessionBackedEdgeHeaders({ includeJsonContentType: true }),
+    headers: await getSessionApiHeaders({ includeJsonContentType: true }),
     body: JSON.stringify(item),
   });
 
@@ -379,9 +379,9 @@ const saveMasterItem = async <T extends { id: string }>(type: string, item: T): 
 };
 
 const deleteMasterItem = async (type: string, id: string) => {
-  const response = await fetch(buildMakeServerUrl(`/master/${type}/${encodeURIComponent(id)}`), {
+  const response = await fetch(buildRhiApiUrl(`/master/${type}/${encodeURIComponent(id)}`), {
     method: 'DELETE',
-    headers: await getSessionBackedEdgeHeaders(),
+    headers: await getSessionApiHeaders(),
   });
 
   if (!response.ok) {
@@ -417,10 +417,10 @@ const fetchEmbedApiJson = async <T,>(
 ) => {
   const includeJsonContentType = typeof options.body !== 'undefined';
   const headers = options.publicRequest
-    ? getPublicEdgeHeaders({ includeJsonContentType })
-    : await getSessionBackedEdgeHeaders({ includeJsonContentType });
+    ? getPublicApiHeaders({ includeJsonContentType })
+    : await getSessionApiHeaders({ includeJsonContentType });
 
-  const response = await fetch(buildMakeServerUrl(path), {
+  const response = await fetch(buildRhiApiUrl(path), {
     method: options.method || 'GET',
     headers,
     body: typeof options.body === 'undefined' ? undefined : JSON.stringify(options.body),

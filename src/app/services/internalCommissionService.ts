@@ -1,5 +1,5 @@
-import { buildMakeServerUrl } from './internal/functionsBaseUrl';
-import { getSessionBackedEdgeHeaders } from './internal/sessionClientHeaders';
+import { buildRhiApiUrl } from './internal/rhiApiBaseUrl';
+import { getSessionApiHeaders } from './internal/sessionApiHeaders';
 import type { CommissionSettings, CommissionTier } from '@/app/pages/finance/internal-commission/internalCommissionModel';
 
 export type CommissionRunStatus = 'draft' | 'review' | 'locked' | 'paid';
@@ -142,9 +142,9 @@ type CommissionDataResponse = {
 };
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(buildMakeServerUrl(`/internal-commissions${path}`), {
+  const response = await fetch(buildRhiApiUrl(`/internal-commissions${path}`), {
     ...init,
-    headers: await getSessionBackedEdgeHeaders({
+    headers: await getSessionApiHeaders({
       includeJsonContentType: Boolean(init?.body),
       headers: init?.headers,
     }),

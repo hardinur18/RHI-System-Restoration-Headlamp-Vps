@@ -62,7 +62,7 @@ import { startOfDay, endOfDay } from 'date-fns';
 import { OrderStatusReasonFields } from './orders/OrderStatusReasonFields';
 import { toast } from 'sonner';
 import { isReasonRequiredStatus } from './orders/cancelReasonOptions';
-import { supabase } from '../../lib/supabaseClient';
+import { rhiVpsClient } from '../../lib/rhiVpsClient';
 import { copyToClipboard } from '@/lib/clipboard';
 import {
   OperationalEmptyState,
@@ -380,16 +380,16 @@ export function Pesanan() {
     const fetchMissingOrderLookupNames = async () => {
       const [serviceResult, vehicleResult, userResult, branchResult] = await Promise.all([
         serviceIds.length > 0
-          ? supabase.from('services').select('id,name').in('id', serviceIds)
+          ? rhiVpsClient.from('services').select('id,name').in('id', serviceIds)
           : Promise.resolve({ data: [], error: null }),
         vehicleIds.length > 0
-          ? supabase.from('vehicle_types').select('id,name').in('id', vehicleIds)
+          ? rhiVpsClient.from('vehicle_types').select('id,name').in('id', vehicleIds)
           : Promise.resolve({ data: [], error: null }),
         userIds.length > 0
-          ? supabase.from('profiles').select('id,name,phone,branch_id').in('id', userIds)
+          ? rhiVpsClient.from('profiles').select('id,name,phone,branch_id').in('id', userIds)
           : Promise.resolve({ data: [], error: null }),
         branchIds.length > 0
-          ? supabase.from('branches').select('id,name,code,city,status').in('id', branchIds)
+          ? rhiVpsClient.from('branches').select('id,name,code,city,status').in('id', branchIds)
           : Promise.resolve({ data: [], error: null }),
       ]);
 

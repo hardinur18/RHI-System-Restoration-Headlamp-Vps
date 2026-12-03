@@ -8,8 +8,8 @@ import { Textarea } from '../../components/ui/textarea';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '../../components/ui/card';
 import { Loader2, CheckCircle2, MapPin, Phone, User, MessageSquare } from 'lucide-react';
 import { toast } from 'sonner';
-import { buildMakeServerUrl } from '@/app/services/internal/functionsBaseUrl';
-import { getPublicEdgeHeaders } from '@/app/services/internal/sessionClientHeaders';
+import { buildRhiApiUrl } from '@/app/services/internal/rhiApiBaseUrl';
+import { getPublicApiHeaders } from '@/app/services/internal/sessionApiHeaders';
 
 export const PublicBookingPage: React.FC = () => {
   const [searchParams] = useSearchParams();
@@ -26,7 +26,7 @@ export const PublicBookingPage: React.FC = () => {
     notes: ''
   });
 
-  const API_URL = buildMakeServerUrl();
+  const API_URL = buildRhiApiUrl();
 
   useEffect(() => {
     const checkAffiliate = async () => {
@@ -34,7 +34,7 @@ export const PublicBookingPage: React.FC = () => {
       
       try {
         const response = await fetch(`${API_URL}/public/affiliates/${encodeURIComponent(affiliateId)}`, {
-          headers: getPublicEdgeHeaders(),
+          headers: getPublicApiHeaders(),
         });
 
         if (!response.ok) {
@@ -59,7 +59,7 @@ export const PublicBookingPage: React.FC = () => {
     try {
         const response = await fetch(`${API_URL}/public/affiliate-bookings`, {
             method: 'POST',
-            headers: getPublicEdgeHeaders({ includeJsonContentType: true }),
+            headers: getPublicApiHeaders({ includeJsonContentType: true }),
             body: JSON.stringify({
               affiliateId,
               name: formData.name,

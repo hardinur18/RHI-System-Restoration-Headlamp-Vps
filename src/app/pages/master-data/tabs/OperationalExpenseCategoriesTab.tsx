@@ -9,7 +9,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { supabase } from '@/lib/supabaseClient';
+import { rhiVpsClient } from '@/lib/rhiVpsClient';
 import { usePermissions } from '@/app/hooks/usePermissions';
 import { DEFAULT_OPERATIONAL_EXPENSE_ACCOUNTS } from '@/app/data/operationalExpenseAccounts';
 import { Button } from '../../../components/ui/button';
@@ -225,8 +225,8 @@ export function OperationalExpenseCategoriesTab({ setPageNotices }: OperationalE
     setLoading(true);
     try {
       const [categoryResult, accountResult] = await Promise.all([
-        supabase.from('finance_categories').select('*').order('sort_order', { ascending: true }).order('name', { ascending: true }),
-        supabase.from('finance_accounts').select('*').order('category_id', { ascending: true }).order('code', { ascending: true }).order('name', { ascending: true }),
+        rhiVpsClient.from('finance_categories').select('*').order('sort_order', { ascending: true }).order('name', { ascending: true }),
+        rhiVpsClient.from('finance_accounts').select('*').order('category_id', { ascending: true }).order('code', { ascending: true }).order('name', { ascending: true }),
       ]);
 
       if (categoryResult.error) throw categoryResult.error;
@@ -289,7 +289,7 @@ export function OperationalExpenseCategoriesTab({ setPageNotices }: OperationalE
       };
     });
 
-    const { error } = await supabase
+    const { error } = await rhiVpsClient
       .from('operational_expense_categories')
       .upsert(rows, { onConflict: 'finance_account_id' });
     if (error) throw error;
@@ -355,8 +355,8 @@ export function OperationalExpenseCategoriesTab({ setPageNotices }: OperationalE
       };
 
       const result = categoryForm.id
-        ? await supabase.from('finance_categories').update(payload).eq('id', categoryForm.id).select().single()
-        : await supabase.from('finance_categories').insert(payload).select().single();
+        ? await rhiVpsClient.from('finance_categories').update(payload).eq('id', categoryForm.id).select().single()
+        : await rhiVpsClient.from('finance_categories').insert(payload).select().single();
       if (result.error) throw result.error;
 
       const nextCategories = categoryForm.id
@@ -397,8 +397,8 @@ export function OperationalExpenseCategoriesTab({ setPageNotices }: OperationalE
       };
 
       const result = accountForm.id
-        ? await supabase.from('finance_accounts').update(payload).eq('id', accountForm.id).select().single()
-        : await supabase.from('finance_accounts').insert(payload).select().single();
+        ? await rhiVpsClient.from('finance_accounts').update(payload).eq('id', accountForm.id).select().single()
+        : await rhiVpsClient.from('finance_accounts').insert(payload).select().single();
       if (result.error) throw result.error;
 
       const nextAccounts = accountForm.id
@@ -421,13 +421,13 @@ export function OperationalExpenseCategoriesTab({ setPageNotices }: OperationalE
     setSaving(true);
     try {
       if (deleteTarget.kind === 'category') {
-        await supabase.from('operational_expense_categories').delete().eq('finance_category_id', deleteTarget.item.id);
-        const { error } = await supabase.from('finance_categories').delete().eq('id', deleteTarget.item.id);
+        await rhiVpsClient.from('operational_expense_categories').delete().eq('finance_category_id', deleteTarget.item.id);
+        const { error } = await rhiVpsClient.from('finance_categories').delete().eq('id', deleteTarget.item.id);
         if (error) throw error;
         toast.success('Kategori utama dihapus.');
       } else {
-        await supabase.from('operational_expense_categories').delete().eq('finance_account_id', deleteTarget.item.id);
-        const { error } = await supabase.from('finance_accounts').delete().eq('id', deleteTarget.item.id);
+        await rhiVpsClient.from('operational_expense_categories').delete().eq('finance_account_id', deleteTarget.item.id);
+        const { error } = await rhiVpsClient.from('finance_accounts').delete().eq('id', deleteTarget.item.id);
         if (error) throw error;
         toast.success('Sub kategori dihapus.');
       }

@@ -1,4 +1,4 @@
-import { supabase } from '@/lib/supabaseClient';
+import { rhiVpsClient } from '@/lib/rhiVpsClient';
 
 export const PLATFORM_LOGOS_BUCKET = 'platform-logos';
 
@@ -30,7 +30,7 @@ export function buildPlatformLogoPath(platformId: string, file: File) {
 export function getPlatformLogoPublicUrl(path: string | null | undefined) {
   if (!path) return '';
   if (/^https?:\/\//i.test(path) || path.startsWith('data:') || path.startsWith('blob:')) return path;
-  return supabase.storage.from(PLATFORM_LOGOS_BUCKET).getPublicUrl(path).data.publicUrl;
+  return rhiVpsClient.storage.from(PLATFORM_LOGOS_BUCKET).getPublicUrl(path).data.publicUrl;
 }
 
 type UploadPlatformLogoOptions = {
@@ -47,7 +47,7 @@ export async function uploadPlatformLogo(
   if (validationMessage) throw new Error(validationMessage);
 
   const nextPath = buildPlatformLogoPath(platformId, file);
-  const { error } = await supabase.storage
+  const { error } = await rhiVpsClient.storage
     .from(PLATFORM_LOGOS_BUCKET)
     .upload(nextPath, file, {
       cacheControl: '31536000',
@@ -60,7 +60,7 @@ export async function uploadPlatformLogo(
   }
 
   if (options.removePrevious !== false && previousPath && previousPath !== nextPath && !/^https?:\/\//i.test(previousPath)) {
-    await supabase.storage.from(PLATFORM_LOGOS_BUCKET).remove([previousPath]).catch(() => undefined);
+    await rhiVpsClient.storage.from(PLATFORM_LOGOS_BUCKET).remove([previousPath]).catch(() => undefined);
   }
 
   return nextPath;
@@ -68,5 +68,5 @@ export async function uploadPlatformLogo(
 
 export async function deletePlatformLogo(path: string | null | undefined) {
   if (!path || /^https?:\/\//i.test(path) || path.startsWith('data:')) return;
-  await supabase.storage.from(PLATFORM_LOGOS_BUCKET).remove([path]);
+  await rhiVpsClient.storage.from(PLATFORM_LOGOS_BUCKET).remove([path]);
 }

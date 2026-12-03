@@ -24,8 +24,8 @@ import { cn } from "@/app/components/ui/utils";
 import { format, parseISO, startOfMonth, endOfMonth, eachDayOfInterval, addMonths, subMonths } from 'date-fns';
 import { id } from 'date-fns/locale';
 import { isCompletedOrderLike } from './openclaw-foundation';
-import { getSessionBackedEdgeHeaders } from '@/app/services/internal/sessionClientHeaders';
-import { buildMakeServerUrl } from '@/app/services/internal/functionsBaseUrl';
+import { getSessionApiHeaders } from '@/app/services/internal/sessionApiHeaders';
+import { buildRhiApiUrl } from '@/app/services/internal/rhiApiBaseUrl';
 import { isAdvertiserRole, isCsRole, isTechnicianRole } from '@/app/data/roleHelpers';
 import { resolveAdAccountAttribution } from './adAccountAttribution';
 import {
@@ -86,8 +86,8 @@ export function MarketingMonitoringPage() {
     const fetchTargets = async () => {
         try {
             const monthKey = format(selectedMonth, 'yyyy-MM');
-            const url = buildMakeServerUrl(`/targets/${monthKey}`);
-            const headers = await getSessionBackedEdgeHeaders();
+            const url = buildRhiApiUrl(`/targets/${monthKey}`);
+            const headers = await getSessionApiHeaders();
             if (!isActive) return;
 
             const res = await fetch(url, { headers, signal: controller.signal });

@@ -1,10 +1,10 @@
-import { buildMakeServerUrl } from './internal/functionsBaseUrl';
+import { buildRhiApiUrl } from './internal/rhiApiBaseUrl';
 import { fetchWithTimeout } from './internal/fetchWithTimeout';
-import { getSessionBackedEdgeHeaders } from './internal/sessionClientHeaders';
+import { getSessionApiHeaders } from './internal/sessionApiHeaders';
 import type { ServiceErrorPayload } from './internal/serviceTypes';
-import { fetchAdsSnapshotDatasetFromSupabase } from './adsSnapshotDbFallback';
+import { fetchAdsSnapshotDatasetFromVpsDatabase } from './adsSnapshotDbFallback';
 
-export const googleAdsFunctionsBaseUrl = buildMakeServerUrl();
+export const googleAdsFunctionsBaseUrl = buildRhiApiUrl();
 
 const GOOGLE_LIVE_BREAKDOWN_CACHE_INDEX_KEY =
   'polesheadlamp_google_live_breakdown_cache_index_v1';
@@ -398,7 +398,7 @@ async function fetchGoogleAdsLiveBreakdownFromServer({
   }
 
   const response = await fetchWithTimeout(url.toString(), {
-    headers: await getSessionBackedEdgeHeaders(),
+    headers: await getSessionApiHeaders(),
   });
 
   const payload = await response.json().catch(() => ({} as ServiceErrorPayload));
@@ -421,7 +421,7 @@ async function fetchGoogleAdsLiveBreakdownFromServer({
 
 export async function fetchGoogleAdsTokenHealth() {
   const response = await fetchWithTimeout(`${googleAdsFunctionsBaseUrl}/google/token-health`, {
-    headers: await getSessionBackedEdgeHeaders(),
+    headers: await getSessionApiHeaders(),
   });
 
   const payload = await response.json().catch(() => ({} as ServiceErrorPayload));
@@ -439,7 +439,7 @@ export async function fetchGoogleAdsAuthorizeUrl(redirectUri?: string) {
   }
 
   const response = await fetchWithTimeout(url.toString(), {
-    headers: await getSessionBackedEdgeHeaders(),
+    headers: await getSessionApiHeaders(),
   });
 
   const payload = await response.json().catch(() => ({} as ServiceErrorPayload));
@@ -459,7 +459,7 @@ export async function exchangeGoogleAdsAuthorizationCode({
 }) {
   const response = await fetchWithTimeout(`${googleAdsFunctionsBaseUrl}/google/exchange-code`, {
     method: 'POST',
-    headers: await getSessionBackedEdgeHeaders({ includeJsonContentType: true }),
+    headers: await getSessionApiHeaders({ includeJsonContentType: true }),
     body: JSON.stringify({
       code,
       redirectUri,
@@ -477,7 +477,7 @@ export async function exchangeGoogleAdsAuthorizationCode({
 export async function fetchGoogleAdsIntegrationConfigs() {
   try {
     const response = await fetchWithTimeout(`${googleAdsFunctionsBaseUrl}/google/integration-configs`, {
-      headers: await getSessionBackedEdgeHeaders(),
+      headers: await getSessionApiHeaders(),
     });
 
     const payload = await response.json().catch(() => ({} as ServiceErrorPayload));
@@ -521,7 +521,7 @@ export async function saveGoogleAdsIntegrationConfig(
       `${googleAdsFunctionsBaseUrl}/google/integration-configs/${adAccountId}`,
       {
         method: 'POST',
-        headers: await getSessionBackedEdgeHeaders({ includeJsonContentType: true }),
+        headers: await getSessionApiHeaders({ includeJsonContentType: true }),
         body: JSON.stringify({
           enabled,
           managerCustomerId: extra?.managerCustomerId,
@@ -626,7 +626,7 @@ export async function fetchGoogleAdsSnapshotDataset({
   includeLastKnown?: boolean;
 }) {
   try {
-    return await fetchAdsSnapshotDatasetFromSupabase<GoogleAdsSnapshotRow>({
+    return await fetchAdsSnapshotDatasetFromVpsDatabase<GoogleAdsSnapshotRow>({
       platformKey: 'google',
       from,
       to,
@@ -636,7 +636,7 @@ export async function fetchGoogleAdsSnapshotDataset({
     }) as GoogleAdsSnapshotDatasetResponse;
   } catch (databaseError) {
     console.warn(
-      '[Google Ads] direct snapshot database read failed; falling back to Edge Function.',
+      '[Google Ads] direct snapshot database read failed; falling back to backend VPS.',
       databaseError instanceof Error ? databaseError.message : databaseError,
     );
   }
@@ -658,7 +658,7 @@ export async function fetchGoogleAdsSnapshotDataset({
   }
 
   const response = await fetchWithTimeout(url.toString(), {
-    headers: await getSessionBackedEdgeHeaders(),
+    headers: await getSessionApiHeaders(),
   });
 
   const payload = await response.json().catch(() => ({} as ServiceErrorPayload));
@@ -743,7 +743,7 @@ export async function syncGoogleAdsSnapshotDataset({
       `${googleAdsFunctionsBaseUrl}/google/sync-snapshots`,
       {
         method: 'POST',
-        headers: await getSessionBackedEdgeHeaders({ includeJsonContentType: true }),
+        headers: await getSessionApiHeaders({ includeJsonContentType: true }),
         body: JSON.stringify({
           from,
           to,

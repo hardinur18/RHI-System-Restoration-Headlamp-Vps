@@ -1,6 +1,6 @@
 import type { Order, ProspectBooking, User } from "@/app/pages/master-data/data";
 import { normalizeOrderTime } from "@/app/services/orderTime";
-import { supabase } from "@/lib/supabaseClient";
+import { rhiVpsClient } from "@/lib/rhiVpsClient";
 
 const INACTIVE_ORDER_SCHEDULE_STATUSES = new Set<Order["status"]>([
   "cancelled",
@@ -112,7 +112,7 @@ async function getNonBlockingBookingLeadIds(
     return new Set<string>();
   }
 
-  const { data, error } = await supabase
+  const { data, error } = await rhiVpsClient
     .from("leads")
     .select("id, status")
     .in("id", leadIds);
@@ -547,7 +547,7 @@ export function formatTechnicianUnavailableMessage(
 
 /**
  * Fresh DB validation to prevent double-booking caused by stale React context.
- * Queries Supabase directly for technician schedules, existing orders, and prospect bookings.
+ * Queries the RHI VPS data gateway for technician schedules, existing orders, and prospect bookings.
  * Returns an error message string if conflict found, or null if slot is available.
  */
 export async function validateOrderScheduleFromDB(
@@ -574,18 +574,18 @@ export async function validateOrderScheduleFromDB(
       { data: orderRows, error: orderError },
       { data: bookingRows, error: bookingError },
     ] = await Promise.all([
-      supabase
+      rhiVpsClient
         .from("technician_schedules")
         .select("type, reason")
         .eq("user_id", order.technicianId)
         .eq("date", order.serviceDate)
         .limit(1),
-      supabase
+      rhiVpsClient
         .from("orders")
         .select("id, service_time, status, customer_name")
         .eq("technician_id", order.technicianId)
         .eq("service_date", order.serviceDate),
-      supabase
+      rhiVpsClient
         .from("prospect_bookings")
         .select("id, schedule_time, status, order_id, customer_name, lead_id")
         .eq("technician_id", order.technicianId)
@@ -672,18 +672,18 @@ export async function validateProspectBookingScheduleFromDB(
       { data: orderRows, error: orderError },
       { data: bookingRows, error: bookingError },
     ] = await Promise.all([
-      supabase
+      rhiVpsClient
         .from("technician_schedules")
         .select("type, reason")
         .eq("user_id", booking.technicianId)
         .eq("date", booking.scheduleDate)
         .limit(1),
-      supabase
+      rhiVpsClient
         .from("orders")
         .select("id, service_time, status, customer_name")
         .eq("technician_id", booking.technicianId)
         .eq("service_date", booking.scheduleDate),
-      supabase
+      rhiVpsClient
         .from("prospect_bookings")
         .select("id, schedule_time, status, order_id, customer_name, lead_id")
         .eq("technician_id", booking.technicianId)

@@ -16,7 +16,7 @@ import { useTheme } from 'next-themes';
 import { toast } from 'sonner';
 
 import profileBg from '@/assets/1c0f2be78a20a7de41a366de35a8cc1a2a972f7c.png';
-import { supabase } from '../../lib/supabaseClient';
+import { rhiVpsClient } from '../../lib/rhiVpsClient';
 import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
@@ -53,7 +53,7 @@ export const ProfilePage = () => {
     try {
       localStorage.clear();
       sessionStorage.clear();
-      await supabase.auth.signOut();
+      await rhiVpsClient.auth.signOut();
     } catch (error) {
       console.error('Logout error:', error);
     } finally {
