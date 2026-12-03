@@ -287,10 +287,11 @@ export const UserForm: React.FC<UserFormProps> = ({ id, initialData, item, branc
 
   return (
     <Form {...form}>
-      <form id={id} onSubmit={form.handleSubmit(handleFormSubmit)} className="space-y-4 py-4" autoComplete="off">
+      <form id={id} onSubmit={form.handleSubmit(handleFormSubmit)} className="userEditorForm" autoComplete="off">
+        <div className="userEditorFormBody space-y-4">
         
         {/* Avatar Upload Section */}
-        <div className="flex flex-col items-center justify-center mb-6 gap-3">
+        <div className="userEditorAvatarPanel">
             <div className="relative group cursor-pointer" onClick={() => document.getElementById('avatar-upload')?.click()}>
                 <Avatar className="w-24 h-24 border-4 border-slate-100 dark:border-slate-800 shadow-sm">
                     <AvatarImage src={avatarPreview || ''} className="object-cover" />
@@ -307,7 +308,11 @@ export const UserForm: React.FC<UserFormProps> = ({ id, initialData, item, branc
                   </div>
                 )}
             </div>
-            <div className="flex flex-col items-center">
+            <div className="userEditorAvatarControls">
+                <div>
+                  <p className="userEditorAvatarTitle">Foto profil</p>
+                  <p className="userEditorAvatarHelp">Gunakan foto JPG atau PNG maksimal 2MB.</p>
+                </div>
                 <Button 
                     type="button" 
                     variant="outline" 
@@ -319,7 +324,6 @@ export const UserForm: React.FC<UserFormProps> = ({ id, initialData, item, branc
                     <Upload className="w-3 h-3" />
                     {avatarPreview ? 'Ganti Foto' : 'Upload Foto'}
                 </Button>
-                <p className="text-[10px] text-slate-400 mt-1">Maks. 2MB (JPG, PNG)</p>
             </div>
             <Input 
                 id="avatar-upload" 
@@ -529,7 +533,7 @@ export const UserForm: React.FC<UserFormProps> = ({ id, initialData, item, branc
           />
         </div>
 
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <FormField
             control={form.control}
             name="branchId"
@@ -680,9 +684,11 @@ export const UserForm: React.FC<UserFormProps> = ({ id, initialData, item, branc
            />
           )}
         
+        </div>
+
         {onCancel && (
           <MasterDataFormActions
-            className="mt-8"
+            className="userEditorFormActions"
             isSubmitting={isSubmitting}
             onCancel={onCancel}
             submitDisabled={emailStatus === 'invalid' || emailStatus === 'taken'}

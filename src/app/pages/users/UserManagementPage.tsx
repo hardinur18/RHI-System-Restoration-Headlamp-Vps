@@ -112,6 +112,13 @@ const UserManagementContent = () => {
     setIsUserFormDirty(false);
   };
 
+  const openUserForm = (item: User | null) => {
+    setDetailUser(null);
+    setIsUserFormDirty(false);
+    setEditingItem(item);
+    setIsAddOpen(true);
+  };
+
   const userFormCloseGuard = useMasterDataFormCloseGuard({
     hasUnsavedChanges: isAddOpen && isUserFormDirty,
     onClose: closeUserForm,
@@ -287,6 +294,7 @@ const UserManagementContent = () => {
   };
 
   const openUserDetail = (item: User) => {
+    if (isAddOpen) return;
     setDetailUser(item);
   };
 
@@ -625,21 +633,22 @@ Password : `;
           )}
 
           {canEditThisUser && (
-            <DropdownMenuItem onClick={() => { setIsUserFormDirty(false); setEditingItem(item); setIsAddOpen(true); }} className="cursor-pointer text-slate-600 dark:text-slate-300 focus:bg-slate-50 dark:focus:bg-slate-800 rounded-lg px-2 py-2 mb-0.5">
+            <DropdownMenuItem onClick={(event) => { event.stopPropagation(); openUserForm(item); }} className="cursor-pointer text-slate-600 dark:text-slate-300 focus:bg-slate-50 dark:focus:bg-slate-800 rounded-lg px-2 py-2 mb-0.5">
               <Edit className="w-4 h-4 mr-2.5 text-blue-500" />
               <span className="font-medium">Edit Profil</span>
             </DropdownMenuItem>
           )}
 
           {canResetThisUserPassword && (
-            <DropdownMenuItem onClick={() => { setUserToReset(item); setIsResetOpen(true); }} className="cursor-pointer text-slate-600 dark:text-slate-300 focus:bg-slate-50 dark:focus:bg-slate-800 rounded-lg px-2 py-2 mb-0.5">
+            <DropdownMenuItem onClick={(event) => { event.stopPropagation(); setUserToReset(item); setIsResetOpen(true); }} className="cursor-pointer text-slate-600 dark:text-slate-300 focus:bg-slate-50 dark:focus:bg-slate-800 rounded-lg px-2 py-2 mb-0.5">
               <Lock className="w-4 h-4 mr-2.5 text-slate-500" />
               <span className="font-medium">Reset Password</span>
             </DropdownMenuItem>
           )}
 
           {canManageThisUserAccess && (
-            <DropdownMenuItem onClick={() => {
+            <DropdownMenuItem onClick={(event) => {
+              event.stopPropagation();
               setPermUser({ id: item.id, name: item.name, role: item.role });
               setIsPermOpen(true);
             }} className="cursor-pointer text-slate-600 dark:text-slate-300 focus:bg-slate-50 dark:focus:bg-slate-800 rounded-lg px-2 py-2 mb-0.5">
@@ -651,7 +660,7 @@ Password : `;
           {canDeleteThisUser && (
             <>
               <DropdownMenuSeparator className="bg-slate-100 dark:bg-slate-800" />
-              <DropdownMenuItem className="text-red-600 focus:text-red-700 focus:bg-red-50 dark:focus:bg-red-900/20 cursor-pointer rounded-lg px-2 py-2" onClick={() => setDeleteId(item.id)}>
+              <DropdownMenuItem className="text-red-600 focus:text-red-700 focus:bg-red-50 dark:focus:bg-red-900/20 cursor-pointer rounded-lg px-2 py-2" onClick={(event) => { event.stopPropagation(); setDeleteId(item.id); }}>
                 <Trash2 className="w-4 h-4 mr-2.5" />
                 <span className="font-medium">Hapus User</span>
               </DropdownMenuItem>
@@ -686,11 +695,7 @@ Password : `;
             <div className="topbarActions">
               <Button
                 className="masterDataActionButton"
-                onClick={() => {
-                  setIsUserFormDirty(false);
-                  setEditingItem(null);
-                  setIsAddOpen(true);
-                }}
+                onClick={() => openUserForm(null)}
               >
                 <Plus /> Tambah Pengguna
               </Button>
@@ -1039,8 +1044,8 @@ Password : `;
         </div>
 
         {/* Dialogs */}
-        <Dialog open={Boolean(detailUser)} onOpenChange={(open) => !open && setDetailUser(null)}>
-          {detailUser && (() => {
+        <Dialog open={Boolean(detailUser) && !isAddOpen} onOpenChange={(open) => !open && setDetailUser(null)}>
+          {detailUser && !isAddOpen && (() => {
             const visual = getRoleVisual(detailUser.role);
             const RoleIcon = visual.icon;
             const isCsUser = isCsRole(detailUser.role);
@@ -1115,7 +1120,7 @@ Password : `;
 
             return (
               <MasterDataFormDialogContent size="wide" preventOutsideClose={false} className="userAccessDetailDialog">
-                <DialogHeader>
+                <DialogHeader className="userAccessDetailHeader">
                   <DialogTitle className="flex items-center gap-2 text-slate-900 dark:text-slate-100">
                     <Users className="h-5 w-5 text-blue-600" />
                     Detail Pengguna
@@ -1125,7 +1130,8 @@ Password : `;
                   </DialogDescription>
                 </DialogHeader>
 
-                <div className="userAccessDetailHero">
+                <div className="userAccessDetailBody">
+                  <div className="userAccessDetailHero">
                   <Avatar className="userAccessDetailAvatar">
                     <AvatarImage src={detailUser.avatar || detailUser.avatar_url || ''} />
                     <AvatarFallback className={cn("text-sm font-bold", visual.bg, visual.color)}>
@@ -1157,26 +1163,27 @@ Password : `;
                       )}
                     </div>
                   </div>
-                </div>
+                  </div>
 
-                <div className="userAccessDetailGrid">
-                  {detailSections.map((section) => {
-                    const SectionIcon = section.icon;
+                  <div className="userAccessDetailGrid">
+                    {detailSections.map((section) => {
+                      const SectionIcon = section.icon;
 
-                    return (
-                      <div key={section.title} className="userAccessDetailCard">
-                        <div className="userAccessDetailCardTitle">
-                          <SectionIcon className="h-4 w-4" />
-                          {section.title}
+                      return (
+                        <div key={section.title} className="userAccessDetailCard">
+                          <div className="userAccessDetailCardTitle">
+                            <SectionIcon className="h-4 w-4" />
+                            {section.title}
+                          </div>
+                          <div className="masterDataDetailRows">
+                            {section.rows.map((row) => (
+                              <UserDetailRow key={row.label} label={row.label} value={row.value} icon={row.icon} />
+                            ))}
+                          </div>
                         </div>
-                        <div className="masterDataDetailRows">
-                          {section.rows.map((row) => (
-                            <UserDetailRow key={row.label} label={row.label} value={row.value} icon={row.icon} />
-                          ))}
-                        </div>
-                      </div>
-                    );
-                  })}
+                      );
+                    })}
+                  </div>
                 </div>
 
                 <div className="userAccessDetailActions">
@@ -1186,12 +1193,7 @@ Password : `;
                   {canEditUsers && (
 	                    <Button
 	                      type="button"
-	                      onClick={() => {
-	                        setIsUserFormDirty(false);
-	                        setEditingItem(detailUser);
-	                        setDetailUser(null);
-	                        setIsAddOpen(true);
-                      }}
+	                      onClick={() => openUserForm(detailUser)}
                     >
                       <Edit className="h-4 w-4" />
                       Edit Pengguna
@@ -1210,8 +1212,8 @@ Password : `;
           }
           userFormCloseGuard.requestClose();
         }}>
-           <MasterDataFormDialogContent size="wide" preventOutsideClose={false} className="sm:max-w-[860px]">
-              <DialogHeader>
+           <MasterDataFormDialogContent size="wide" preventOutsideClose={false} className="userEditorDialog">
+              <DialogHeader className="userEditorDialogHeader">
                  <DialogTitle className="flex items-center gap-2 text-slate-900 dark:text-slate-100">
                    <UserCog className="h-5 w-5 text-blue-600" />
                    {editingItem ? 'Edit Data Pengguna' : 'Tambah Pengguna Baru'}
