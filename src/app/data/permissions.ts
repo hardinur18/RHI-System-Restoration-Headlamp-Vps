@@ -94,6 +94,9 @@ export const PERMISSIONS = definePermissions([
   { key: 'operational_expenses.create', label: 'Tambah Biaya Operasional', group: 'Keuangan - Biaya Operasional' },
   { key: 'operational_expenses.edit', label: 'Edit Biaya Operasional', group: 'Keuangan - Biaya Operasional' },
   { key: 'operational_expenses.delete', label: 'Void Biaya Operasional', group: 'Keuangan - Biaya Operasional' },
+  { key: 'operational_expenses.review', label: 'Review Biaya Operasional', group: 'Keuangan - Biaya Operasional', description: 'Ajukan, setujui, atau tolak transaksi sebelum periode ditutup' },
+  { key: 'operational_expenses.export', label: 'Export Biaya Operasional', group: 'Keuangan - Biaya Operasional' },
+  { key: 'operational_expenses.lock_period', label: 'Kunci Periode Biaya', group: 'Keuangan - Biaya Operasional', description: 'Khusus Owner untuk menutup atau membuka kembali periode keuangan' },
   { key: 'debts.view', label: 'Akses Hutang & Piutang', group: 'Keuangan', description: 'Monitoring kewajiban dan settlement hutang piutang' },
   { key: 'finance_report.view', label: 'Akses Operasional Teknisi', group: 'Keuangan', description: 'Laporan operasional teknisi dari sisi keuangan' },
   { key: 'finance.manage', label: 'Kelola Transaksi Keuangan', group: 'Keuangan' },
@@ -187,7 +190,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<Role, PermissionKey[]> = {
     'order.view', 'order.view_details', 'order.payment.view', 'order.payment.edit_status', 'order.payment.edit_type', 'order.status.edit', 'order.status.mark_done', 'map.view_route', 'customer.contact.view', 'staff.contact.view',
     'daily_report.view',
     'payroll.view', 'payroll.manage',
-    'finance.view', 'operational_expenses.view', 'operational_expenses.create', 'operational_expenses.edit', 'operational_expenses.delete', 'debts.view', 'finance_report.view', 'finance.manage',
+    'finance.view', 'operational_expenses.view', 'operational_expenses.create', 'operational_expenses.edit', 'operational_expenses.delete', 'operational_expenses.review', 'operational_expenses.export', 'debts.view', 'finance_report.view', 'finance.manage',
     'stock.valuation.view', 'stock.valuation.export',
     'recurring_expenses.view', 'recurring_expenses.create', 'recurring_expenses.edit', 'recurring_expenses.delete', 'recurring_expenses.pay',
     'monitoring.marketing.view', 'cs_okr.view', 'cs_okr.manage', 'targets.manage'

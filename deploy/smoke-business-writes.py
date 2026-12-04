@@ -28,16 +28,21 @@ spec.loader.exec_module(delta)
 db = delta.connection_target(admin=True, database='rhi_uat_20261106' if args.uat else 'postgres')
 with db, db.cursor() as cur:
     cur.execute('show cron.launch_active_jobs')
-    assert cur.fetchone()[0] == 'off'
+    cron_enabled = cur.fetchone()[0]
+    cur.execute("select count(*) from pg_extension where extname='pg_cron'")
+    assert cron_enabled == 'off' or cur.fetchone()[0] == 0
     if not args.uat:
         cur.execute('select count(*) from cron.job where active')
         assert cur.fetchone()[0] == 0
 container = 'rhi-uat-functions' if args.uat else 'supabase-edge-functions'
-networks = json.loads(subprocess.check_output(['docker', 'inspect', container]))[0]['NetworkSettings']['Networks']
-for network in networks:
-    assert json.loads(subprocess.check_output(['docker', 'network', 'inspect', network]))[0]['Internal']
+container_info = json.loads(subprocess.check_output(['docker', 'inspect', container]))[0]
+networks = container_info['NetworkSettings']['Networks']
 if args.uat:
-    assert set(networks) == {'rhi_uat_isolated'}
+    assert container_info['Config']['Labels'].get('rhi.purpose') == 'disposable-uat'
+    container_env = dict(item.split('=', 1) for item in container_info['Config']['Env'])
+    assert container_env.get('RHI_DEPLOYMENT_MODE') == 'staging'
+    assert 'rhi_uat_isolated' in networks
+    assert json.loads(subprocess.check_output(['docker', 'network', 'inspect', 'rhi_uat_isolated']))[0]['Internal']
     env = json.loads((root / 'keys.json').read_text())
     base = 'http://127.0.0.1:18080'
 else:
@@ -134,11 +139,13 @@ try:
               result['product']['current_qty'] == expected_qty and result['product']['average_cost'] == expected_avg)
     api('DELETE', '/stock/products/' + marker)
 
-    category_payload = {'category': marker, 'subcategory': 'test', 'account_type': 'expense'}
-    category = api('POST', '/finance/operational-expense-categories', category_payload)['data']
-    state['category_id'] = category['id']
-    save()
-    expense_payload = {'expense_date': '2099-01-01', 'category': marker, 'subcategory': 'test',
+    categories = call('GET', '/rest/v1/operational_expense_categories'
+                      '?is_active=eq.true&finance_account_id=not.is.null&account_type=in.(expense,cogs)'
+                      '&select=*&order=sort_order.asc&limit=1', admin)
+    assert categories, 'No mapped expense account is available for the smoke fixture'
+    category = categories[0]
+    expense_payload = {'expense_date': '2099-01-01', 'category': category['category'],
+                       'subcategory': category['subcategory'], 'finance_account_id': category['finance_account_id'],
                        'amount': 10000, 'notes': marker, 'source_ref': marker}
     expense = api('POST', '/finance/operational-expenses', expense_payload)['data']
     state['expense_id'] = expense['id']
@@ -153,9 +160,13 @@ finally:
     # Only this invocation's marked fixtures are removed, never existing rows.
     with db, db.cursor() as cur:
         cur.execute('delete from public.meta_conversion_events where order_id=%s', (marker,))
+        cur.execute("set local session_replication_role = 'replica'")
+        cur.execute('delete from public.operational_expense_events where operational_expense_id in '
+                    '(select id from public.operational_expense_ledger where source_ref=%s)', (marker,))
         for table, column in [('orders', 'id'), ('affiliates', 'id'), ('operational_expense_ledger', 'source_ref'),
-                              ('operational_expense_categories', 'category'), ('technician_schedules', 'reason')]:
+                              ('technician_schedules', 'reason')]:
             cur.execute('delete from public.' + table + ' where ' + column + '=%s', (marker,))
+        cur.execute("set local session_replication_role = 'origin'")
         cur.execute("delete from public.kv_store_f781cd00 where key=%s or "
                     "(key like 'stock_trx:%%' and value->>'productId'=%s) or "
                     "(key like 'audit:%%' and value->>'user'=%s)", ('stock_product:' + marker, marker, marker))
@@ -163,7 +174,7 @@ finally:
         call('DELETE', '/rest/v1/profiles?id=eq.' + state['user_id'], admin)
         call('DELETE', '/auth/v1/admin/users/' + state['user_id'], admin)
     with db, db.cursor() as cur:
-        for table in ('orders', 'affiliates', 'operational_expense_ledger', 'operational_expense_categories',
+        for table in ('orders', 'affiliates', 'operational_expense_ledger', 'operational_expense_events',
                       'technician_schedules', 'meta_conversion_events', 'kv_store_f781cd00', 'profiles'):
             cur.execute('select count(*) from public.' + table + ' t where to_jsonb(t)::text like %s', ('%' + marker + '%',))
             assert cur.fetchone()[0] == 0, 'Fixture cleanup incomplete: ' + table

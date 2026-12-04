@@ -24,7 +24,6 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import type { DateRange } from 'react-day-picker';
-import { rhiVpsClient } from '@/lib/rhiVpsClient';
 import { buildRhiApiUrl } from '@/app/services/internal/rhiApiBaseUrl';
 import { getSessionApiHeaders } from '@/app/services/internal/sessionApiHeaders';
 import { DEFAULT_OPERATIONAL_EXPENSE_ONLY_ACCOUNTS } from '@/app/data/operationalExpenseAccounts';
@@ -126,23 +125,6 @@ type OperationalExpenseCategory = {
   sort_order?: number;
 };
 
-type FinanceCategoryRow = {
-  id: string;
-  name: string;
-  type: 'income' | 'expense' | 'cogs';
-  active: boolean;
-  sort_order: number;
-};
-
-type FinanceAccountRow = {
-  id: string;
-  category_id: string;
-  name: string;
-  code: string;
-  description: string | null;
-  active: boolean;
-};
-
 type OperationalExpenseRow = {
   id: string;
   expense_date: string;
@@ -158,6 +140,16 @@ type OperationalExpenseRow = {
   source_type?: string;
   source_ref?: string;
   notes?: string;
+  finance_category_id?: string;
+  finance_account_id?: string;
+  account_code?: string;
+  account_name?: string;
+  account_type?: 'expense' | 'cogs';
+  payment_date?: string;
+  proof_url?: string;
+  approval_status?: 'draft' | 'pending_review' | 'approved' | 'rejected' | 'locked' | 'void';
+  review_notes?: string;
+  revision?: number;
   status: 'active' | 'void';
   void_reason?: string;
   created_at?: string;
@@ -173,12 +165,39 @@ type OperationalExpenseListResponse = {
   };
 };
 
+type OperationalExpensePeriod = {
+  id: string;
+  period_key: string;
+  status: 'open' | 'review' | 'locked';
+  notes?: string;
+  reviewed_at?: string;
+  reviewed_by_name?: string;
+  locked_at?: string;
+  locked_by_name?: string;
+  reopened_at?: string;
+  reopened_by_name?: string;
+  reopen_reason?: string;
+};
+
+type OperationalExpenseEvent = {
+  id: string;
+  event_type: string;
+  actor_name?: string;
+  reason?: string;
+  created_at: string;
+};
+
 type Summary = {
   totalAmount: number;
   transactionCount: number;
   averageAmount: number;
   categoryCount: number;
   subcategoryCount: number;
+  approvedAmount: number;
+  draftAmount: number;
+  cogsAmount: number;
+  operatingExpenseAmount: number;
+  approvedTransactionCount: number;
 };
 
 type FormState = {
@@ -194,6 +213,9 @@ type FormState = {
   source_type: string;
   source_ref: string;
   notes: string;
+  finance_account_id?: string;
+  payment_date?: string;
+  proof_url?: string;
 };
 
 type OperationalExpensePayload = {
@@ -208,6 +230,9 @@ type OperationalExpensePayload = {
   source_type: string;
   source_ref: string;
   notes: string;
+  finance_account_id?: string;
+  payment_date?: string;
+  proof_url?: string;
 };
 
 const toDateKey = (date: Date) => {
@@ -226,6 +251,8 @@ const parseDateKey = (value: string) => {
 
 const today = () => toDateKey(new Date());
 const OPERATIONAL_EXPENSES_URL = buildRhiApiUrl('/finance/operational-expenses');
+const OPERATIONAL_EXPENSE_CATEGORIES_URL = buildRhiApiUrl('/finance/operational-expense-categories');
+const OPERATIONAL_EXPENSE_PERIODS_URL = buildRhiApiUrl('/finance/operational-expense-periods');
 const OPTIONAL_SELECT_NONE = '__none__';
 const EMPTY_SUMMARY: Summary = {
   totalAmount: 0,
@@ -233,6 +260,11 @@ const EMPTY_SUMMARY: Summary = {
   averageAmount: 0,
   categoryCount: 0,
   subcategoryCount: 0,
+  approvedAmount: 0,
+  draftAmount: 0,
+  cogsAmount: 0,
+  operatingExpenseAmount: 0,
+  approvedTransactionCount: 0,
 };
 
 const EMPTY_FORM: FormState = {
@@ -337,6 +369,8 @@ const buildOperationalExpensePayloadFromForm = (source: FormState): OperationalE
   source_type: source.source_type || 'manual',
   source_ref: source.source_ref,
   notes: source.notes,
+  payment_date: source.payment_date || source.expense_date,
+  proof_url: source.proof_url || '',
 });
 
 const buildOperationalExpensePayloadFromRow = (row: OperationalExpenseRow): OperationalExpensePayload => ({
@@ -351,6 +385,9 @@ const buildOperationalExpensePayloadFromRow = (row: OperationalExpenseRow): Oper
   source_type: row.source_type || 'manual',
   source_ref: row.source_ref || '',
   notes: row.notes || '',
+  finance_account_id: row.finance_account_id,
+  payment_date: row.payment_date || row.expense_date,
+  proof_url: row.proof_url || '',
 });
 
 const normalizeLookupKey = (value: unknown) => String(value || '').trim().toLowerCase();
@@ -512,62 +549,8 @@ function BulkDatePicker({
   );
 }
 
-const mapFinanceCategoriesToOperationalOptions = (
-  financeCategories: FinanceCategoryRow[],
-  financeAccounts: FinanceAccountRow[],
-): OperationalExpenseCategory[] => {
-  const categoryById = new Map(
-    financeCategories
-      .filter((category) => category.active && (category.type === 'expense' || category.type === 'cogs'))
-      .map((category) => [category.id, category]),
-  );
-
-  return financeAccounts
-    .flatMap((account) => {
-      const category = categoryById.get(account.category_id);
-      if (!category || !account.active) return [];
-
-      return [{
-        id: account.id,
-        category: category.name,
-        subcategory: account.name,
-        account_code: account.code,
-        account_type: category.type,
-        description: account.description || '',
-        finance_account_id: account.id,
-        finance_category_id: category.id,
-        is_active: true,
-        sort_order: (category.sort_order || 0) * 100 + (Number(account.code) || 0),
-      }];
-    })
-    .sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0) || a.category.localeCompare(b.category) || a.subcategory.localeCompare(b.subcategory));
-};
-
 const fetchFinanceExpenseCategoryOptions = async () => {
-  const [categoryResult, accountResult] = await Promise.all([
-    rhiVpsClient
-      .from('finance_categories')
-      .select('id, name, type, active, sort_order')
-      .in('type', ['expense', 'cogs'])
-      .eq('active', true)
-      .order('sort_order', { ascending: true })
-      .order('name', { ascending: true }),
-    rhiVpsClient
-      .from('finance_accounts')
-      .select('id, category_id, name, code, description, active')
-      .eq('active', true)
-      .order('category_id', { ascending: true })
-      .order('code', { ascending: true })
-      .order('name', { ascending: true }),
-  ]);
-
-  if (categoryResult.error) throw categoryResult.error;
-  if (accountResult.error) throw accountResult.error;
-
-  return mapFinanceCategoriesToOperationalOptions(
-    (categoryResult.data || []) as FinanceCategoryRow[],
-    (accountResult.data || []) as FinanceAccountRow[],
-  );
+  return fetchJson<OperationalExpenseCategory[]>(OPERATIONAL_EXPENSE_CATEGORIES_URL);
 };
 
 const buildFormFromForwardDraft = (draft: OperationalExpenseForwardDraft): FormState => ({
@@ -622,6 +605,19 @@ const formatDate = (value?: string) => {
   });
 };
 
+const formatDateTime = (value?: string) => value
+  ? new Date(value).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })
+  : '-';
+
+const APPROVAL_LABEL: Record<NonNullable<OperationalExpenseRow['approval_status']>, string> = {
+  draft: 'Draft',
+  pending_review: 'Menunggu review',
+  approved: 'Disetujui',
+  rejected: 'Ditolak',
+  locked: 'Terkunci',
+  void: 'Void',
+};
+
 const getPaymentSourceLabel = (payment: { bankName: string; accountNumber?: string; accountHolder?: string }) =>
   [payment.bankName, payment.accountNumber, payment.accountHolder].filter(Boolean).join(' - ');
 
@@ -664,6 +660,9 @@ export function Kas() {
   const canCreate = hasPermission('operational_expenses.create');
   const canEdit = hasPermission('operational_expenses.edit');
   const canDelete = hasPermission('operational_expenses.delete');
+  const canReview = hasPermission('operational_expenses.review');
+  const canExport = hasPermission('operational_expenses.export');
+  const canLockPeriod = hasPermission('operational_expenses.lock_period');
 
   const [rows, setRows] = useState<OperationalExpenseRow[]>([]);
   const [categories, setCategories] = useState<OperationalExpenseCategory[]>([]);
@@ -677,8 +676,17 @@ export function Kas() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [uploadingProof, setUploadingProof] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [detailRow, setDetailRow] = useState<OperationalExpenseRow | null>(null);
+  const [detailHistory, setDetailHistory] = useState<OperationalExpenseEvent[]>([]);
+  const [detailHistoryLoading, setDetailHistoryLoading] = useState(false);
+  const [periods, setPeriods] = useState<OperationalExpensePeriod[]>([]);
+  const [workflowSaving, setWorkflowSaving] = useState(false);
+  const [rejectRequest, setRejectRequest] = useState<OperationalExpenseRow | null>(null);
+  const [rejectReason, setRejectReason] = useState('');
+  const [periodActionRequest, setPeriodActionRequest] = useState<'lock' | 'reopen' | null>(null);
+  const [periodActionReason, setPeriodActionReason] = useState('');
   const [voidRow, setVoidRow] = useState<OperationalExpenseRow | null>(null);
   const [voidReason, setVoidReason] = useState('');
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
@@ -702,6 +710,8 @@ export function Kas() {
     branchId: 'all',
     category: 'all',
     subcategory: 'all',
+    approvalStatus: 'all',
+    recordStatus: 'active',
     q: '',
   });
   const [debouncedSearch, setDebouncedSearch] = useState(filters.q);
@@ -950,28 +960,33 @@ export function Kas() {
   const allBulkInputRowsSelected = bulkInputRows.length > 0 && bulkInputRows.every((row) => selectedBulkInputRowIds.has(row.id));
   const someBulkInputRowsSelected = bulkInputRows.some((row) => selectedBulkInputRowIds.has(row.id));
 
-  const dashboardRowsTotal = useMemo(
-    () => rows.reduce((sum, row) => sum + (Number(row.amount) || 0), 0),
+  const approvedDashboardRows = useMemo(
+    () => rows.filter((row) => ['approved', 'locked'].includes(row.approval_status || 'approved')),
     [rows],
   );
 
+  const dashboardRowsTotal = useMemo(
+    () => approvedDashboardRows.reduce((sum, row) => sum + (Number(row.amount) || 0), 0),
+    [approvedDashboardRows],
+  );
+
   const categoryBreakdown = useMemo(
-    () => buildExpenseBreakdown(rows, (row) => row.category || 'Tanpa kategori', dashboardRowsTotal),
-    [dashboardRowsTotal, rows],
+    () => buildExpenseBreakdown(approvedDashboardRows, (row) => row.category || 'Tanpa kategori', dashboardRowsTotal),
+    [approvedDashboardRows, dashboardRowsTotal],
   );
 
   const branchBreakdown = useMemo(
-    () => buildExpenseBreakdown(rows, (row) => row.branch_name || 'Umum / tanpa cabang', dashboardRowsTotal, 4),
-    [dashboardRowsTotal, rows],
+    () => buildExpenseBreakdown(approvedDashboardRows, (row) => row.branch_name || 'Umum / tanpa cabang', dashboardRowsTotal, 4),
+    [approvedDashboardRows, dashboardRowsTotal],
   );
 
   const vendorBreakdown = useMemo(
-    () => buildExpenseBreakdown(rows, (row) => row.vendor_name || 'Tanpa vendor', dashboardRowsTotal, 4),
-    [dashboardRowsTotal, rows],
+    () => buildExpenseBreakdown(approvedDashboardRows, (row) => row.vendor_name || 'Tanpa vendor', dashboardRowsTotal, 4),
+    [approvedDashboardRows, dashboardRowsTotal],
   );
 
   const dailyTrend = useMemo(() => {
-    const grouped = rows.reduce((acc, row) => {
+    const grouped = approvedDashboardRows.reduce((acc, row) => {
       const label = formatDate(row.expense_date);
       const current = acc.get(row.expense_date) || { dateKey: row.expense_date, label, amount: 0, count: 0 };
       current.amount += Number(row.amount) || 0;
@@ -983,7 +998,7 @@ export function Kas() {
     return Array.from(grouped.values())
       .sort((left, right) => left.dateKey.localeCompare(right.dateKey))
       .slice(-7);
-  }, [rows]);
+  }, [approvedDashboardRows]);
 
   const recentRows = useMemo(
     () => [...rows]
@@ -993,8 +1008,8 @@ export function Kas() {
   );
 
   const highestExpense = useMemo(
-    () => [...rows].sort((left, right) => (Number(right.amount) || 0) - (Number(left.amount) || 0))[0],
-    [rows],
+    () => [...approvedDashboardRows].sort((left, right) => (Number(right.amount) || 0) - (Number(left.amount) || 0))[0],
+    [approvedDashboardRows],
   );
 
   const trendMaxAmount = useMemo(
@@ -1003,6 +1018,21 @@ export function Kas() {
   );
 
   const isDashboardPartiallyLoaded = Boolean(listMeta?.total && listMeta.total > rows.length);
+
+  const selectedPeriodKey = useMemo(() => {
+    if (!filters.startDate || !filters.endDate) return '';
+    const startPeriod = filters.startDate.slice(0, 7);
+    if (startPeriod !== filters.endDate.slice(0, 7) || !filters.startDate.endsWith('-01')) return '';
+    const start = parseDateKey(filters.startDate);
+    if (!start) return '';
+    const lastDay = toDateKey(new Date(start.getFullYear(), start.getMonth() + 1, 0));
+    return filters.endDate === lastDay ? startPeriod : '';
+  }, [filters.endDate, filters.startDate]);
+
+  const selectedPeriod = useMemo(
+    () => periods.find((period) => period.period_key === selectedPeriodKey),
+    [periods, selectedPeriodKey],
+  );
 
   const buildParams = (includePaging = true) => {
     const params = new URLSearchParams();
@@ -1015,6 +1045,8 @@ export function Kas() {
     if (filters.branchId !== 'all') params.set('branch_id', filters.branchId);
     if (filters.category !== 'all') params.set('category', filters.category);
     if (filters.subcategory !== 'all') params.set('subcategory', filters.subcategory);
+    if (filters.approvalStatus !== 'all') params.set('approvalStatus', filters.approvalStatus);
+    if (filters.recordStatus !== 'all') params.set('status', filters.recordStatus);
     if (filters.q.trim()) params.set('q', filters.q.trim());
     return params;
   };
@@ -1042,10 +1074,11 @@ export function Kas() {
   const refreshData = async () => {
     if (!canView) return;
     setLoading(true);
-    const [categoryResult, listResult, summaryResult] = await Promise.allSettled([
+    const [categoryResult, listResult, summaryResult, periodResult] = await Promise.allSettled([
       fetchFinanceExpenseCategoryOptions(),
       fetchJson<OperationalExpenseListResponse>(`${OPERATIONAL_EXPENSES_URL}?${buildParams(true)}`),
       fetchJson<Summary>(`${OPERATIONAL_EXPENSES_URL}/summary?${buildParams(false)}`),
+      fetchJson<{ data: OperationalExpensePeriod[] }>(OPERATIONAL_EXPENSE_PERIODS_URL),
     ]);
 
     if (categoryResult.status === 'fulfilled') {
@@ -1070,12 +1103,21 @@ export function Kas() {
         averageAmount: Number(summaryPayload.averageAmount) || 0,
         categoryCount: Number(summaryPayload.categoryCount) || 0,
         subcategoryCount: Number(summaryPayload.subcategoryCount) || 0,
+        approvedAmount: Number(summaryPayload.approvedAmount) || 0,
+        draftAmount: Number(summaryPayload.draftAmount) || 0,
+        cogsAmount: Number(summaryPayload.cogsAmount) || 0,
+        operatingExpenseAmount: Number(summaryPayload.operatingExpenseAmount) || 0,
+        approvedTransactionCount: Number(summaryPayload.approvedTransactionCount) || 0,
       });
     } else {
       setSummary(EMPTY_SUMMARY);
     }
 
-    const failed = [categoryResult, listResult, summaryResult].find((result) => result.status === 'rejected') as PromiseRejectedResult | undefined;
+    if (periodResult.status === 'fulfilled') {
+      setPeriods(periodResult.value.data || []);
+    }
+
+    const failed = [categoryResult, listResult, summaryResult, periodResult].find((result) => result.status === 'rejected') as PromiseRejectedResult | undefined;
     if (failed) {
       const message = failed.reason instanceof Error ? failed.reason.message : 'Gagal memuat biaya operasional';
       setLoadError(message);
@@ -1127,7 +1169,29 @@ export function Kas() {
   useEffect(() => {
     refreshData();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [canView, filters.startDate, filters.endDate, filters.branchId, filters.category, filters.subcategory, debouncedSearch]);
+  }, [canView, filters.startDate, filters.endDate, filters.branchId, filters.category, filters.subcategory, filters.approvalStatus, filters.recordStatus, debouncedSearch]);
+
+  useEffect(() => {
+    if (!detailRow) {
+      setDetailHistory([]);
+      return;
+    }
+    let active = true;
+    setDetailHistoryLoading(true);
+    fetchJson<{ data: OperationalExpenseEvent[] }>(`${OPERATIONAL_EXPENSES_URL}/${detailRow.id}/history`)
+      .then((result) => {
+        if (active) setDetailHistory(result.data || []);
+      })
+      .catch(() => {
+        if (active) setDetailHistory([]);
+      })
+      .finally(() => {
+        if (active) setDetailHistoryLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [detailRow?.id]);
 
   useEffect(() => {
     if (forwardDraftAppliedRef.current || permissionsLoading || typeof window === 'undefined') return;
@@ -1226,6 +1290,9 @@ export function Kas() {
       source_type: row.source_type || 'manual',
       source_ref: row.source_ref || '',
       notes: row.notes || '',
+      finance_account_id: row.finance_account_id,
+      payment_date: row.payment_date || row.expense_date,
+      proof_url: row.proof_url || '',
     });
     setDialogOpen(true);
   };
@@ -1251,14 +1318,149 @@ export function Kas() {
     }
   };
 
+  const handleProofUpload = async (file?: File) => {
+    if (!file) return;
+    setUploadingProof(true);
+    try {
+      const body = new FormData();
+      body.append('file', file);
+      const response = await fetch(buildRhiApiUrl('/finance/operational-expense-proof/upload'), {
+        method: 'POST',
+        headers: await getSessionApiHeaders(),
+        body,
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload?.error || 'Bukti transaksi gagal diunggah.');
+      setForm((prev) => ({ ...prev, proof_url: String(payload?.reference || '') }));
+      toast.success('Bukti transaksi berhasil diunggah.');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Bukti transaksi gagal diunggah.');
+    } finally {
+      setUploadingProof(false);
+    }
+  };
+
+  const openProof = async (proofReference: string) => {
+    try {
+      if (/^https?:\/\//i.test(proofReference)) {
+        window.open(proofReference, '_blank', 'noopener,noreferrer');
+        return;
+      }
+      const result = await fetchJson<{ url: string }>(buildRhiApiUrl('/finance/operational-expense-proof/view'), {
+        method: 'POST',
+        body: JSON.stringify({ reference: proofReference }),
+      });
+      window.open(result.url, '_blank', 'noopener,noreferrer');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Bukti transaksi tidak dapat dibuka.');
+    }
+  };
+
+  const handleExport = async () => {
+    setWorkflowSaving(true);
+    try {
+      const result = await fetchJson<{ data: OperationalExpenseRow[]; meta?: { capped?: boolean } }>(
+        `${OPERATIONAL_EXPENSES_URL}/export?${buildParams(false)}`,
+      );
+      const exportRows = (result.data || []).map((row, index) => ({
+        No: index + 1,
+        Tanggal_Biaya: row.expense_date,
+        Tanggal_Bayar: row.payment_date || '',
+        Periode: row.period_key,
+        Kode_Akun: row.account_code || '',
+        Nama_Akun: row.account_name || row.subcategory || '',
+        Tipe_Akun: row.account_type || '',
+        Kategori: row.category,
+        Subkategori: row.subcategory || '',
+        Cabang: row.branch_name || '',
+        Vendor: row.vendor_name || '',
+        Keterangan: row.description || '',
+        Nominal: Number(row.amount) || 0,
+        Sumber_Pembayaran: row.payment_source || '',
+        Sumber_Data: row.source_type || '',
+        Referensi: row.source_ref || '',
+        Status_Persetujuan: APPROVAL_LABEL[row.approval_status || 'approved'],
+        Bukti: row.proof_url || '',
+        Catatan: row.notes || '',
+      }));
+      const worksheet = XLSX.utils.json_to_sheet(exportRows);
+      const workbook = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(workbook, worksheet, 'Biaya Operasional');
+      XLSX.writeFile(workbook, `biaya-operasional-${filters.startDate || 'awal'}-${filters.endDate || 'akhir'}.xlsx`);
+      toast.success(`${exportRows.length.toLocaleString('id-ID')} transaksi berhasil diekspor.`);
+      if (result.meta?.capped) toast.warning('Ekspor dibatasi 10.000 transaksi. Persempit filter periode untuk data lengkap.');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Gagal mengekspor biaya operasional.');
+    } finally {
+      setWorkflowSaving(false);
+    }
+  };
+
+  const handleReviewAction = async (row: OperationalExpenseRow, action: 'submit' | 'approve' | 'reject', notes = '') => {
+    const rejectionReason = notes.trim();
+    if (action === 'reject' && !rejectionReason) {
+      toast.error('Alasan penolakan wajib diisi.');
+      return;
+    }
+
+    setWorkflowSaving(true);
+    try {
+      await fetchJson(`${OPERATIONAL_EXPENSES_URL}/${row.id}/${action}`, {
+        method: 'POST',
+        body: JSON.stringify({ reason: rejectionReason }),
+      });
+      toast.success(action === 'submit' ? 'Biaya dikirim untuk review.' : action === 'approve' ? 'Biaya disetujui.' : 'Biaya ditolak.');
+      setRejectRequest(null);
+      setRejectReason('');
+      setDetailRow(null);
+      await refreshData();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Status biaya gagal diperbarui.');
+    } finally {
+      setWorkflowSaving(false);
+    }
+  };
+
+  const handlePeriodAction = async (action: 'review' | 'lock' | 'reopen', reason = '') => {
+    if (!selectedPeriodKey) {
+      toast.error('Pilih rentang tanggal dalam satu bulan untuk mengelola periode.');
+      return;
+    }
+    const reopenReason = reason.trim();
+    if (action === 'reopen' && !reopenReason) {
+      toast.error('Alasan membuka kembali periode wajib diisi.');
+      return;
+    }
+
+    setWorkflowSaving(true);
+    try {
+      await fetchJson(`${OPERATIONAL_EXPENSE_PERIODS_URL}/${selectedPeriodKey}/${action}`, {
+        method: 'POST',
+        body: JSON.stringify({ reason: reopenReason }),
+      });
+      toast.success(action === 'review' ? 'Periode masuk tahap review.' : action === 'lock' ? 'Periode berhasil dikunci.' : 'Periode dibuka kembali.');
+      setPeriodActionRequest(null);
+      setPeriodActionReason('');
+      await refreshData();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Status periode gagal diperbarui.');
+    } finally {
+      setWorkflowSaving(false);
+    }
+  };
+
   const handleVoid = async () => {
     if (!voidRow) return;
+    if (!voidReason.trim()) {
+      toast.error('Alasan void wajib diisi.');
+      return;
+    }
 
     setSaving(true);
     try {
       await fetchJson(`${OPERATIONAL_EXPENSES_URL}/${voidRow.id}`, {
         method: 'DELETE',
-        body: JSON.stringify({ reason: voidReason }),
+        body: JSON.stringify({ reason: voidReason.trim() }),
       });
       toast.success('Biaya operasional di-void.');
       setVoidRow(null);
@@ -1441,6 +1643,10 @@ export function Kas() {
       toast.error('Pilih minimal satu baris.');
       return;
     }
+    if (!bulkVoidReason.trim()) {
+      toast.error('Alasan void massal wajib diisi.');
+      return;
+    }
 
     bulkSavingRef.current = true;
     setBulkSaving(true);
@@ -1451,7 +1657,7 @@ export function Kas() {
         try {
           await fetchJson(`${OPERATIONAL_EXPENSES_URL}/${row.id}`, {
             method: 'DELETE',
-            body: JSON.stringify({ reason: bulkVoidReason || 'Void massal dari Biaya Operasional' }),
+            body: JSON.stringify({ reason: bulkVoidReason.trim() }),
           });
           successCount += 1;
         } catch {
@@ -1705,6 +1911,10 @@ export function Kas() {
         isRefreshing={loading}
         actions={
           <>
+            <Button variant="outline" onClick={handleExport} disabled={!canExport || workflowSaving}>
+              {workflowSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+              Export
+            </Button>
             <Button variant="outline" onClick={() => setBulkInputOpen(true)} disabled={!canCreate}>
               <Upload className="h-4 w-4" />
               Bulk Input
@@ -1765,6 +1975,25 @@ export function Kas() {
                 {subcategoryOptions.map((item) => <SelectItem key={item} value={item}>{item}</SelectItem>)}
               </SelectContent>
             </Select>
+            <Select value={filters.approvalStatus} onValueChange={(value) => setFilters((prev) => ({ ...prev, approvalStatus: value }))}>
+              <SelectTrigger className="uiSelectTrigger"><SelectValue placeholder="Semua Status" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Semua Status</SelectItem>
+                <SelectItem value="draft">Draft</SelectItem>
+                <SelectItem value="pending_review">Menunggu Review</SelectItem>
+                <SelectItem value="approved">Disetujui</SelectItem>
+                <SelectItem value="rejected">Ditolak</SelectItem>
+                <SelectItem value="locked">Terkunci</SelectItem>
+              </SelectContent>
+            </Select>
+            <Select value={filters.recordStatus} onValueChange={(value) => setFilters((prev) => ({ ...prev, recordStatus: value }))}>
+              <SelectTrigger className="uiSelectTrigger"><SelectValue placeholder="Data aktif" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="active">Data Aktif</SelectItem>
+                <SelectItem value="void">Data Void</SelectItem>
+                <SelectItem value="all">Aktif + Void</SelectItem>
+              </SelectContent>
+            </Select>
             <div className="kasFilterSearch">
               <div className="relative flex-1">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -1774,12 +2003,47 @@ export function Kas() {
           </FilterRow>
         </OperationalFilterPanel>
 
+        <div className="surfacePanel flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-sm font-semibold text-slate-900 dark:text-slate-100">Kontrol periode akuntansi</span>
+              <Badge variant="outline">
+                {!selectedPeriodKey ? 'Pilih satu bulan' : selectedPeriod?.status === 'locked' ? 'Terkunci' : selectedPeriod?.status === 'review' ? 'Dalam review' : 'Terbuka'}
+              </Badge>
+            </div>
+            <p className="mt-1 text-xs text-slate-500">
+              {selectedPeriodKey
+                ? `Periode ${selectedPeriodKey}. Kunci setelah seluruh transaksi disetujui agar angka laba rugi tidak berubah.`
+                : 'Pilih satu bulan kalender penuh (tanggal 1 sampai akhir bulan) untuk review atau mengunci periode.'}
+            </p>
+          </div>
+          {selectedPeriodKey && (
+            <div className="flex flex-wrap gap-2">
+              {canReview && selectedPeriod?.status !== 'review' && selectedPeriod?.status !== 'locked' && (
+                <Button variant="outline" size="sm" onClick={() => handlePeriodAction('review')} disabled={workflowSaving}>
+                  <ClipboardCheck className="h-4 w-4" /> Mulai Review
+                </Button>
+              )}
+              {canLockPeriod && selectedPeriod?.status === 'review' && (
+                <Button size="sm" onClick={() => setPeriodActionRequest('lock')} disabled={workflowSaving}>
+                  <Lock className="h-4 w-4" /> Kunci Periode
+                </Button>
+              )}
+              {canLockPeriod && selectedPeriod?.status === 'locked' && (
+                <Button variant="outline" size="sm" onClick={() => setPeriodActionRequest('reopen')} disabled={workflowSaving}>
+                  Buka Kembali
+                </Button>
+              )}
+            </div>
+          )}
+        </div>
+
         <TabsContent value="dashboard" className="kasTabContent">
           <OperationalKpiGrid>
-            <OperationalKpiCard label="Total Biaya" value={formatCurrency(summary.totalAmount)} icon={ReceiptText} tone="rose" />
-            <OperationalKpiCard label="Transaksi" value={summary.transactionCount.toLocaleString('id-ID')} icon={ClipboardList} tone="blue" />
-            <OperationalKpiCard label="Rata-rata" value={formatCurrency(summary.averageAmount)} icon={BarChart3} tone="emerald" />
-            <OperationalKpiCard label="Kategori" value={summary.categoryCount.toLocaleString('id-ID')} icon={Building2} tone="violet" />
+            <OperationalKpiCard label="Biaya Disetujui" value={formatCurrency(summary.approvedAmount)} icon={ClipboardCheck} tone="emerald" />
+            <OperationalKpiCard label="Beban Operasional" value={formatCurrency(summary.operatingExpenseAmount)} icon={ReceiptText} tone="rose" />
+            <OperationalKpiCard label="HPP / COGS" value={formatCurrency(summary.cogsAmount)} icon={Building2} tone="violet" />
+            <OperationalKpiCard label="Belum Final" value={formatCurrency(summary.draftAmount)} icon={ClipboardList} tone="blue" />
           </OperationalKpiGrid>
 
           {isDashboardPartiallyLoaded && (
@@ -1806,7 +2070,7 @@ export function Kas() {
                 <div className="kasDashboardPanelHeader">
                   <div>
                     <h3>Distribusi Kategori</h3>
-                    <p>Komposisi biaya terbesar pada periode aktif.</p>
+                    <p>Komposisi transaksi yang sudah disetujui.</p>
                   </div>
                   <span>{categoryBreakdown.length} kategori</span>
                 </div>
@@ -1833,7 +2097,7 @@ export function Kas() {
                 <div className="kasDashboardPanelHeader">
                   <div>
                     <h3>Tren Terakhir</h3>
-                    <p>Akumulasi per tanggal.</p>
+                    <p>Akumulasi transaksi disetujui per tanggal.</p>
                   </div>
                 </div>
                 <div className="kasMiniTrend">
@@ -1850,7 +2114,7 @@ export function Kas() {
                 <div className="kasDashboardPanelHeader">
                   <div>
                     <h3>Cabang</h3>
-                    <p>Biaya terbesar per cabang.</p>
+                    <p>Biaya disetujui terbesar per cabang.</p>
                   </div>
                 </div>
                 <div className="kasCompactList">
@@ -1867,7 +2131,7 @@ export function Kas() {
                 <div className="kasDashboardPanelHeader">
                   <div>
                     <h3>Vendor</h3>
-                    <p>Penerima biaya terbesar.</p>
+                    <p>Penerima biaya disetujui terbesar.</p>
                   </div>
                 </div>
                 <div className="kasCompactList">
@@ -1884,7 +2148,7 @@ export function Kas() {
                 <div className="kasDashboardPanelHeader">
                   <div>
                     <h3>Biaya Terbesar</h3>
-                    <p>Transaksi paling dominan.</p>
+                    <p>Transaksi disetujui paling dominan.</p>
                   </div>
                 </div>
                 {highestExpense ? (
@@ -1966,6 +2230,7 @@ export function Kas() {
                 'description',
                 'text',
                 'money',
+                'status',
                 'action',
               ])}
               rowMinHeight={72}
@@ -1993,19 +2258,20 @@ export function Kas() {
                   <TableHead>Keterangan</TableHead>
                   <TableHead>Vendor</TableHead>
                   <TableHead className="kasExpenseAmountHeader text-right">Nominal</TableHead>
+                  <TableHead>Status</TableHead>
                   <TableActionHeader />
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {loading ? (
                   <TableRow>
-                    <TableCell colSpan={selectionMode ? 9 : 8} className="h-32 text-center">
+                    <TableCell colSpan={selectionMode ? 10 : 9} className="h-32 text-center">
                       <Loader2 className="mx-auto h-6 w-6 animate-spin text-slate-400" />
                     </TableCell>
                   </TableRow>
                 ) : rows.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={selectionMode ? 9 : 8}>
+                    <TableCell colSpan={selectionMode ? 10 : 9}>
                       <OperationalEmptyState
                         icon={loadError ? AlertCircle : ReceiptText}
                         title={loadError ? 'Server belum siap' : 'Belum ada biaya operasional'}
@@ -2068,15 +2334,20 @@ export function Kas() {
                       />
                     </TableCell>
                     <TableCell className="kasExpenseAmountCell text-right">{formatCurrency(row.amount)}</TableCell>
+                    <TableCell>
+                      <Badge variant="outline" className="whitespace-nowrap">
+                        {APPROVAL_LABEL[row.approval_status || 'approved']}
+                      </Badge>
+                    </TableCell>
                     <TableActionCell onClick={(event) => event.stopPropagation()}>
                       <TableActionMenu>
                         <TableActionMenuItem icon={Eye} onSelect={() => setDetailRow(row)}>
                           Detail
                         </TableActionMenuItem>
-                        <TableActionMenuItem icon={Edit} onSelect={() => openEdit(row)} disabled={!canEdit}>
+                        <TableActionMenuItem icon={Edit} onSelect={() => openEdit(row)} disabled={!canEdit || row.approval_status === 'locked'}>
                           Edit
                         </TableActionMenuItem>
-                        <TableActionMenuItem icon={Trash2} danger onSelect={() => setVoidRow(row)} disabled={!canDelete}>
+                        <TableActionMenuItem icon={Trash2} danger onSelect={() => setVoidRow(row)} disabled={!canDelete || row.approval_status === 'locked'}>
                           Hapus
                         </TableActionMenuItem>
                       </TableActionMenu>
@@ -2108,6 +2379,15 @@ export function Kas() {
             <MasterDataFormField span="half">
               <MasterDataFieldLabel required>Tanggal</MasterDataFieldLabel>
               <Input className="uiInput" type="date" value={form.expense_date} onChange={(event) => setForm((prev) => ({ ...prev, expense_date: event.target.value }))} />
+            </MasterDataFormField>
+            <MasterDataFormField span="half">
+              <MasterDataFieldLabel optional>Tanggal Pembayaran</MasterDataFieldLabel>
+              <Input
+                className="uiInput"
+                type="date"
+                value={form.payment_date || form.expense_date}
+                onChange={(event) => setForm((prev) => ({ ...prev, payment_date: event.target.value }))}
+              />
             </MasterDataFormField>
             <MasterDataFormField span="half">
               <MasterDataFieldLabel required>Kategori</MasterDataFieldLabel>
@@ -2192,13 +2472,42 @@ export function Kas() {
               <MasterDataFieldLabel optional>Catatan</MasterDataFieldLabel>
               <Textarea className="min-h-[96px]" value={form.notes} onChange={(event) => setForm((prev) => ({ ...prev, notes: event.target.value }))} />
             </MasterDataFormField>
+            <MasterDataFormField span="full">
+              <MasterDataFieldLabel optional>Bukti Transaksi</MasterDataFieldLabel>
+              <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-900/50">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="min-w-0 text-sm">
+                    <div className="font-medium text-slate-900 dark:text-slate-100">
+                      {form.proof_url ? 'Bukti sudah terunggah' : 'JPG, PNG, atau WebP'}
+                    </div>
+                    <div className="truncate text-xs text-slate-500">
+                      {form.proof_url || 'Gambar dikompres otomatis sebelum diunggah.'}
+                    </div>
+                  </div>
+                  <label className="inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
+                    {uploadingProof ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
+                    {uploadingProof ? 'Mengunggah...' : form.proof_url ? 'Ganti Bukti' : 'Pilih Bukti'}
+                    <input
+                      className="sr-only"
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      disabled={uploadingProof}
+                      onChange={(event) => {
+                        void handleProofUpload(event.target.files?.[0]);
+                        event.target.value = '';
+                      }}
+                    />
+                  </label>
+                </div>
+              </div>
+            </MasterDataFormField>
           </MasterDataFormGrid>
           </MasterDataDialogBody>
           <MasterDataFormActions
             isSubmitting={saving}
             onCancel={() => setDialogOpen(false)}
             saveLabel={form.id ? 'Simpan Perubahan' : 'Simpan Biaya'}
-            submitDisabled={form.id ? !canEdit : !canCreate}
+            submitDisabled={uploadingProof || (form.id ? !canEdit : !canCreate)}
           />
           </form>
         </MasterDataFormDialogContent>
@@ -2780,22 +3089,30 @@ export function Kas() {
               <div className="rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
                 <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3 dark:border-slate-800">
                   <span className="text-sm font-medium text-slate-500">Status</span>
-                  <Badge
-                    variant="outline"
-                    className={`kasDetailStatusPill ${detailRow.status === 'active' ? 'isActive' : 'isVoid'}`}
-                  >
-                    <span aria-hidden="true" />
-                    {detailRow.status === 'active' ? 'Aktif' : 'Void'}
-                  </Badge>
+                  <div className="flex flex-wrap justify-end gap-2">
+                    <Badge variant="outline">{APPROVAL_LABEL[detailRow.approval_status || 'approved']}</Badge>
+                    <Badge
+                      variant="outline"
+                      className={`kasDetailStatusPill ${detailRow.status === 'active' ? 'isActive' : 'isVoid'}`}
+                    >
+                      <span aria-hidden="true" />
+                      {detailRow.status === 'active' ? 'Aktif' : 'Void'}
+                    </Badge>
+                  </div>
                 </div>
                 {[
                   ['Tanggal', formatDate(detailRow.expense_date)],
+                  ['Tanggal Bayar', formatDate(detailRow.payment_date)],
+                  ['Periode', detailRow.period_key || '-'],
+                  ['Akun', [detailRow.account_code, detailRow.account_name].filter(Boolean).join(' · ') || '-'],
+                  ['Tipe Akun', detailRow.account_type === 'cogs' ? 'HPP / COGS' : 'Beban Operasional'],
                   ['Kategori', detailRow.category],
                   ['Sub Kategori', detailRow.subcategory || '-'],
                   ['Cabang', detailRow.branch_name || '-'],
                   ['Vendor / Penerima', detailRow.vendor_name || '-'],
                   ['Sumber Pembayaran', detailRow.payment_source || '-'],
                   ['Referensi', detailRow.source_ref || '-'],
+                  ['Revisi', String(detailRow.revision || 1)],
                   ['Nominal', formatCurrency(detailRow.amount)],
                 ].map(([label, value]) => (
                   <div key={label} className="grid grid-cols-[150px_minmax(0,1fr)] gap-4 border-b border-slate-100 px-4 py-3 text-sm last:border-b-0 dark:border-slate-800">
@@ -2813,11 +3130,139 @@ export function Kas() {
                   <div className="text-sm font-medium text-slate-500">Catatan</div>
                   <p className="mt-1 text-sm text-slate-900 dark:text-slate-100">{detailRow.notes || '-'}</p>
                 </div>
+                {detailRow.review_notes ? (
+                  <div>
+                    <div className="text-sm font-medium text-slate-500">Catatan Review</div>
+                    <p className="mt-1 text-sm text-slate-900 dark:text-slate-100">{detailRow.review_notes}</p>
+                  </div>
+                ) : null}
+                {detailRow.proof_url ? (
+                  <Button variant="outline" size="sm" className="w-fit" onClick={() => openProof(detailRow.proof_url || '')}>
+                    <Eye className="h-4 w-4" /> Buka bukti transaksi
+                  </Button>
+                ) : null}
+              </div>
+              <div className="rounded-2xl border border-slate-200 bg-slate-50/60 p-4 dark:border-slate-800 dark:bg-slate-950/30">
+                <div className="text-sm font-semibold text-slate-900 dark:text-slate-100">Riwayat perubahan</div>
+                {detailHistoryLoading ? (
+                  <Loader2 className="mt-3 h-5 w-5 animate-spin text-slate-400" />
+                ) : detailHistory.length ? (
+                  <div className="mt-3 space-y-3">
+                    {detailHistory.map((event) => (
+                      <div key={event.id} className="border-l-2 border-slate-200 pl-3 text-sm dark:border-slate-700">
+                        <div className="font-medium capitalize text-slate-900 dark:text-slate-100">{event.event_type.replace(/_/g, ' ')}</div>
+                        <div className="text-xs text-slate-500">{event.actor_name || 'System'} · {formatDateTime(event.created_at)}</div>
+                        {event.reason ? <div className="mt-1 text-xs text-slate-600 dark:text-slate-300">{event.reason}</div> : null}
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="mt-2 text-xs text-slate-500">Riwayat akan tersedia setelah fondasi akuntansi diaktifkan.</p>
+                )}
+              </div>
+              <div className="flex flex-wrap justify-end gap-2">
+                {canEdit && ['draft', 'rejected'].includes(detailRow.approval_status || 'approved') && (
+                  <Button variant="outline" onClick={() => handleReviewAction(detailRow, 'submit')} disabled={workflowSaving}>
+                    Kirim untuk Review
+                  </Button>
+                )}
+                {canReview && detailRow.approval_status === 'pending_review' && (
+                  <>
+                    <Button variant="outline" onClick={() => setRejectRequest(detailRow)} disabled={workflowSaving}>
+                      Tolak
+                    </Button>
+                    <Button onClick={() => handleReviewAction(detailRow, 'approve')} disabled={workflowSaving}>
+                      <ClipboardCheck className="h-4 w-4" /> Setujui
+                    </Button>
+                  </>
+                )}
               </div>
             </MasterDataDialogBody>
           )}
         </MasterDataFormDialogContent>
       </Dialog>
+
+      <AlertDialog open={Boolean(rejectRequest)} onOpenChange={(open) => {
+        if (!open && !workflowSaving) {
+          setRejectRequest(null);
+          setRejectReason('');
+        }
+      }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Tolak biaya operasional?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Transaksi kembali ke pembuat untuk diperbaiki. Alasan akan tersimpan di riwayat audit.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <div className="py-2">
+            <MasterDataFieldLabel required>Alasan penolakan</MasterDataFieldLabel>
+            <Textarea
+              className="mt-2 min-h-[96px]"
+              placeholder="Contoh: nominal belum sesuai invoice"
+              value={rejectReason}
+              onChange={(event) => setRejectReason(event.target.value)}
+            />
+          </div>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={workflowSaving}>Batal</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={workflowSaving || !rejectReason.trim()}
+              onClick={(event) => {
+                event.preventDefault();
+                if (rejectRequest) void handleReviewAction(rejectRequest, 'reject', rejectReason);
+              }}
+            >
+              {workflowSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+              Tolak Transaksi
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={Boolean(periodActionRequest)} onOpenChange={(open) => {
+        if (!open && !workflowSaving) {
+          setPeriodActionRequest(null);
+          setPeriodActionReason('');
+        }
+      }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {periodActionRequest === 'reopen' ? `Buka kembali periode ${selectedPeriodKey}?` : `Kunci periode ${selectedPeriodKey}?`}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {periodActionRequest === 'reopen'
+                ? 'Nominal periode dapat berubah lagi. Tindakan ini dicatat beserta alasannya.'
+                : 'Setelah dikunci, transaksi periode ini tidak dapat diedit dan siap menjadi sumber laporan laba rugi.'}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          {periodActionRequest === 'reopen' ? (
+            <div className="py-2">
+              <MasterDataFieldLabel required>Alasan membuka kembali</MasterDataFieldLabel>
+              <Textarea
+                className="mt-2 min-h-[96px]"
+                placeholder="Contoh: ada koreksi invoice yang baru diterima"
+                value={periodActionReason}
+                onChange={(event) => setPeriodActionReason(event.target.value)}
+              />
+            </div>
+          ) : null}
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={workflowSaving}>Batal</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={workflowSaving || (periodActionRequest === 'reopen' && !periodActionReason.trim())}
+              onClick={(event) => {
+                event.preventDefault();
+                if (periodActionRequest) void handlePeriodAction(periodActionRequest, periodActionReason);
+              }}
+            >
+              {workflowSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Lock className="h-4 w-4" />}
+              {periodActionRequest === 'reopen' ? 'Buka Periode' : 'Kunci Periode'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <AlertDialog open={bulkVoidOpen} onOpenChange={(open) => !open && setBulkVoidOpen(false)}>
         <AlertDialogContent>
@@ -2828,7 +3273,7 @@ export function Kas() {
             </AlertDialogDescription>
           </AlertDialogHeader>
           <div className="py-2">
-            <MasterDataFieldLabel optional>Alasan</MasterDataFieldLabel>
+            <MasterDataFieldLabel required>Alasan</MasterDataFieldLabel>
             <Textarea
               className="mt-2 min-h-[92px]"
               placeholder="Contoh: Salah input massal"
@@ -2839,7 +3284,7 @@ export function Kas() {
           <AlertDialogFooter>
             <AlertDialogCancel disabled={bulkSaving}>Batal</AlertDialogCancel>
             <AlertDialogAction asChild>
-              <Button variant="danger" onClick={handleBulkVoid} disabled={bulkSaving || !selectedRows.length}>
+              <Button variant="danger" onClick={handleBulkVoid} disabled={bulkSaving || !selectedRows.length || !bulkVoidReason.trim()}>
                 {bulkSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
                 Hapus Massal
               </Button>
@@ -2854,10 +3299,13 @@ export function Kas() {
             <AlertDialogTitle>Void biaya operasional?</AlertDialogTitle>
             <AlertDialogDescription>Data tidak dihapus permanen, tetapi statusnya berubah menjadi void dan tidak masuk summary aktif.</AlertDialogDescription>
           </AlertDialogHeader>
-          <Textarea className="min-h-[96px] rounded-2xl" placeholder="Alasan void" value={voidReason} onChange={(event) => setVoidReason(event.target.value)} />
+          <div className="py-2">
+            <MasterDataFieldLabel required>Alasan void</MasterDataFieldLabel>
+            <Textarea className="mt-2 min-h-[96px] rounded-2xl" placeholder="Contoh: transaksi salah input" value={voidReason} onChange={(event) => setVoidReason(event.target.value)} />
+          </div>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={saving}>Batal</AlertDialogCancel>
-            <AlertDialogAction variant="danger" onClick={handleVoid} disabled={saving} className="bg-red-600 hover:bg-red-700">
+            <AlertDialogAction variant="danger" onClick={handleVoid} disabled={saving || !voidReason.trim()} className="bg-red-600 hover:bg-red-700">
               {saving ? 'Memproses...' : 'Void'}
             </AlertDialogAction>
           </AlertDialogFooter>

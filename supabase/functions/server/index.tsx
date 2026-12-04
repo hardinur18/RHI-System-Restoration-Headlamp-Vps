@@ -50,6 +50,9 @@ import {
   OPERATIONAL_EXPENSE_CREATE_PERMISSION,
   OPERATIONAL_EXPENSE_DELETE_PERMISSION,
   OPERATIONAL_EXPENSE_EDIT_PERMISSION,
+  OPERATIONAL_EXPENSE_EXPORT_PERMISSION,
+  OPERATIONAL_EXPENSE_LOCK_PERIOD_PERMISSION,
+  OPERATIONAL_EXPENSE_REVIEW_PERMISSION,
   OPERATIONAL_EXPENSE_VIEW_PERMISSION,
   RECURRING_EXPENSE_PAY_PERMISSION,
   RECURRING_EXPENSE_VIEW_PERMISSION,
@@ -383,6 +386,7 @@ app.get("/make-server-f781cd00/finance/operational-expense-categories", async (c
   let query = supabase
     .from("operational_expense_categories")
     .select("id, category, subcategory, account_code, account_type, description, sort_order, is_active, finance_category_id, finance_account_id")
+    .in("account_type", ["expense", "cogs"])
     .order("sort_order", { ascending: true })
     .order("category", { ascending: true })
     .order("subcategory", { ascending: true });
@@ -563,6 +567,151 @@ app.post("/make-server-f781cd00/finance/recurring-expenses/pay", async (c) => {
   }
 });
 
+app.get("/make-server-f781cd00/finance/operational-expense-periods", async (c) => {
+  const access = await requireOperationalExpensePermission(c, OPERATIONAL_EXPENSE_VIEW_PERMISSION);
+  if (access.error) return access.error;
+
+  const { data, error } = await supabase
+    .from("finance_period_closes")
+    .select("*")
+    .order("period_key", { ascending: false })
+    .limit(120);
+  if (error) return c.json({ error: error.message }, 500);
+  return c.json({ data: data || [] });
+});
+
+app.post("/make-server-f781cd00/finance/operational-expense-periods/:periodKey/review", async (c) => {
+  const access = await requireOperationalExpensePermission(c, OPERATIONAL_EXPENSE_REVIEW_PERMISSION);
+  if (access.error) return access.error;
+
+  const periodKey = normalizeOperationalExpenseText(c.req.param("periodKey"));
+  if (!isFinancePeriodKey(periodKey)) return c.json({ error: "Periode tidak valid." }, 400);
+  const body = await c.req.json().catch(() => ({}));
+  const { data, error } = await supabase.rpc("review_finance_period", {
+    p_period_key: periodKey,
+    p_actor_id: access.requester?.authUser.id,
+    p_actor_name: access.requester?.actorName || "System",
+    p_notes: normalizeOperationalExpenseText(body.notes),
+  });
+  if (error) return c.json({ error: error.message }, 400);
+  return c.json({ data });
+});
+
+app.post("/make-server-f781cd00/finance/operational-expense-periods/:periodKey/lock", async (c) => {
+  const access = await requireOperationalExpensePermission(c, OPERATIONAL_EXPENSE_LOCK_PERIOD_PERMISSION);
+  if (access.error) return access.error;
+
+  const periodKey = normalizeOperationalExpenseText(c.req.param("periodKey"));
+  if (!isFinancePeriodKey(periodKey)) return c.json({ error: "Periode tidak valid." }, 400);
+  const body = await c.req.json().catch(() => ({}));
+  const { data, error } = await supabase.rpc("lock_finance_period", {
+    p_period_key: periodKey,
+    p_actor_id: access.requester?.authUser.id,
+    p_actor_name: access.requester?.actorName || "System",
+    p_notes: normalizeOperationalExpenseText(body.notes),
+  });
+  if (error) return c.json({ error: error.message }, 400);
+  return c.json({ data });
+});
+
+app.post("/make-server-f781cd00/finance/operational-expense-periods/:periodKey/reopen", async (c) => {
+  const access = await requireOperationalExpensePermission(c, OPERATIONAL_EXPENSE_LOCK_PERIOD_PERMISSION);
+  if (access.error) return access.error;
+
+  const periodKey = normalizeOperationalExpenseText(c.req.param("periodKey"));
+  if (!isFinancePeriodKey(periodKey)) return c.json({ error: "Periode tidak valid." }, 400);
+  const body = await c.req.json().catch(() => ({}));
+  const reason = normalizeOperationalExpenseText(body.reason);
+  if (!reason) return c.json({ error: "Alasan membuka periode wajib diisi." }, 400);
+  const { data, error } = await supabase.rpc("reopen_finance_period", {
+    p_period_key: periodKey,
+    p_actor_id: access.requester?.authUser.id,
+    p_actor_name: access.requester?.actorName || "System",
+    p_reason: reason,
+  });
+  if (error) return c.json({ error: error.message }, 400);
+  return c.json({ data });
+});
+
+app.get("/make-server-f781cd00/finance/operational-expenses/export", async (c) => {
+  const access = await requireOperationalExpensePermission(c, OPERATIONAL_EXPENSE_EXPORT_PERMISSION);
+  if (access.error) return access.error;
+
+  const params = new URL(c.req.url).searchParams;
+  const rows: unknown[] = [];
+  const pageSize = 1000;
+  for (let offset = 0; offset < 10000; offset += pageSize) {
+    let query = supabase.from("operational_expense_ledger").select("*");
+    query = applyOperationalExpenseFilters(query, params);
+    const { data, error } = await query
+      .order("expense_date", { ascending: false })
+      .order("created_at", { ascending: false })
+      .range(offset, offset + pageSize - 1);
+    if (error) return c.json({ error: error.message }, 500);
+    rows.push(...(data || []));
+    if ((data || []).length < pageSize) break;
+  }
+  return c.json({ data: rows, meta: { total: rows.length, capped: rows.length >= 10000 } });
+});
+
+app.get("/make-server-f781cd00/finance/operational-expenses/:id/history", async (c) => {
+  const access = await requireOperationalExpensePermission(c, OPERATIONAL_EXPENSE_VIEW_PERMISSION);
+  if (access.error) return access.error;
+
+  const id = normalizeOperationalExpenseText(c.req.param("id"));
+  const { data, error } = await supabase
+    .from("operational_expense_events")
+    .select("id, operational_expense_id, event_type, actor_id, actor_name, reason, previous_data, next_data, created_at")
+    .eq("operational_expense_id", id)
+    .order("created_at", { ascending: false });
+  if (error) return c.json({ error: error.message }, 500);
+  return c.json({ data: data || [] });
+});
+
+const registerOperationalExpenseReviewAction = (
+  action: "submit" | "approve" | "reject",
+  requiredPermission: PermissionKey,
+) => {
+  app.post(`/make-server-f781cd00/finance/operational-expenses/:id/${action}`, async (c) => {
+    const access = await requireOperationalExpensePermission(c, requiredPermission);
+    if (access.error) return access.error;
+
+    const id = normalizeOperationalExpenseText(c.req.param("id"));
+    const body = await c.req.json().catch(() => ({}));
+    const notes = normalizeOperationalExpenseText(body.notes || body.reason);
+    if (action === "reject" && !notes) return c.json({ error: "Alasan penolakan wajib diisi." }, 400);
+    const approvalStatus = action === "submit" ? "pending_review" : action === "approve" ? "approved" : "rejected";
+    const allowedStatuses = action === "submit" ? ["draft", "rejected"] : ["pending_review"];
+    const updates: Record<string, unknown> = {
+      approval_status: approvalStatus,
+      review_notes: notes,
+      updated_by: access.requester?.authUser.id,
+      updated_by_name: access.requester?.actorName || "System",
+    };
+    if (action === "approve") {
+      updates.approved_at = new Date().toISOString();
+      updates.approved_by = access.requester?.authUser.id;
+      updates.approved_by_name = access.requester?.actorName || "System";
+    }
+
+    const { data, error } = await supabase
+      .from("operational_expense_ledger")
+      .update(updates)
+      .eq("id", id)
+      .eq("status", "active")
+      .in("approval_status", allowedStatuses)
+      .select()
+      .maybeSingle();
+    if (error) return c.json({ error: error.message }, 400);
+    if (!data) return c.json({ error: "Status transaksi sudah berubah. Muat ulang data sebelum melanjutkan." }, 409);
+    return c.json({ data });
+  });
+};
+
+registerOperationalExpenseReviewAction("submit", OPERATIONAL_EXPENSE_EDIT_PERMISSION);
+registerOperationalExpenseReviewAction("approve", OPERATIONAL_EXPENSE_REVIEW_PERMISSION);
+registerOperationalExpenseReviewAction("reject", OPERATIONAL_EXPENSE_REVIEW_PERMISSION);
+
 app.get("/make-server-f781cd00/finance/operational-expenses", async (c) => {
   const access = await requireOperationalExpensePermission(c, OPERATIONAL_EXPENSE_VIEW_PERMISSION);
   if (access.error) return access.error;
@@ -605,22 +754,37 @@ app.get("/make-server-f781cd00/finance/operational-expenses/summary", async (c) 
   if (access.error) return access.error;
 
   const url = new URL(c.req.url);
-  let query = supabase
-    .from("operational_expense_ledger")
-    .select("id, amount, category, subcategory, status");
-
-  query = applyOperationalExpenseFilters(query, url.searchParams);
-
-  const { data, error } = await query;
-  if (error) {
-    console.error("Error fetching operational expense summary:", error);
-    return c.json({ error: error.message }, 500);
+  const rows: Array<Record<string, any>> = [];
+  const pageSize = 1000;
+  for (let offset = 0; offset < 100000; offset += pageSize) {
+    let query = supabase
+      .from("operational_expense_ledger")
+      .select("id, amount, category, subcategory, status, approval_status, account_type");
+    query = applyOperationalExpenseFilters(query, url.searchParams);
+    const { data, error } = await query
+      .order("id", { ascending: true })
+      .range(offset, offset + pageSize - 1);
+    if (error) {
+      console.error("Error fetching operational expense summary:", error);
+      return c.json({ error: error.message }, 500);
+    }
+    rows.push(...(data || []));
+    if ((data || []).length < pageSize) break;
   }
-
-  const rows = data || [];
   const totalAmount = rows.reduce((sum, row) => sum + parseOperationalExpenseAmount(row.amount), 0);
   const categoryCount = new Set(rows.map((row) => normalizeOperationalExpenseText(row.category)).filter(Boolean)).size;
   const subcategoryCount = new Set(rows.map((row) => normalizeOperationalExpenseText(row.subcategory)).filter(Boolean)).size;
+  const approvedRows = rows.filter((row) => ["approved", "locked"].includes(normalizeOperationalExpenseText(row.approval_status)));
+  const approvedAmount = approvedRows.reduce((sum, row) => sum + parseOperationalExpenseAmount(row.amount), 0);
+  const draftAmount = rows
+    .filter((row) => !["approved", "locked"].includes(normalizeOperationalExpenseText(row.approval_status)))
+    .reduce((sum, row) => sum + parseOperationalExpenseAmount(row.amount), 0);
+  const cogsAmount = approvedRows
+    .filter((row) => row.account_type === "cogs")
+    .reduce((sum, row) => sum + parseOperationalExpenseAmount(row.amount), 0);
+  const operatingExpenseAmount = approvedRows
+    .filter((row) => row.account_type === "expense")
+    .reduce((sum, row) => sum + parseOperationalExpenseAmount(row.amount), 0);
 
   return c.json({
     totalAmount,
@@ -628,6 +792,11 @@ app.get("/make-server-f781cd00/finance/operational-expenses/summary", async (c) 
     averageAmount: rows.length > 0 ? totalAmount / rows.length : 0,
     categoryCount,
     subcategoryCount,
+    approvedAmount,
+    draftAmount,
+    cogsAmount,
+    operatingExpenseAmount,
+    approvedTransactionCount: approvedRows.length,
   });
 });
 
@@ -644,6 +813,9 @@ app.post("/make-server-f781cd00/finance/operational-expenses", async (c) => {
       .insert({
         ...payload,
         status: "active",
+        approval_status: ["manual", "import", "adjustment", "cash_out_forward"].includes(payload.source_type)
+          ? "draft"
+          : "approved",
         created_by: access.requester?.authUser.id,
         created_by_name: access.requester?.actorName || "System",
         updated_by: access.requester?.authUser.id,
@@ -676,6 +848,11 @@ app.put("/make-server-f781cd00/finance/operational-expenses/:id", async (c) => {
       .from("operational_expense_ledger")
       .update({
         ...payload,
+        approval_status: "draft",
+        approved_at: null,
+        approved_by: null,
+        approved_by_name: "",
+        review_notes: "",
         updated_by: access.requester?.authUser.id,
         updated_by_name: access.requester?.actorName || "System",
       })
@@ -703,6 +880,7 @@ app.delete("/make-server-f781cd00/finance/operational-expenses/:id", async (c) =
 
     const body = await c.req.json().catch(() => ({}));
     const reason = normalizeOperationalExpenseText(body.reason || body.void_reason);
+    if (!reason) return c.json({ error: "Alasan void wajib diisi." }, 400);
 
     const { data, error } = await supabase
       .from("operational_expense_ledger")
@@ -767,6 +945,7 @@ async function ensureBucket(bucketName: string) {
 ensureBucket("make-f781cd00");
 
 const PROOF_ASSETS_BUCKET = "proof-assets";
+const OPERATIONAL_EXPENSE_PROOFS_BUCKET = "operational-expense-proofs";
 const PROOF_ASSET_ALLOWED_MIME_TYPES = new Set([
   "image/jpeg",
   "image/jpg",
@@ -839,6 +1018,50 @@ async function uploadProofAssetFile(file: File, userId: string) {
   };
 }
 
+async function ensureOperationalExpenseProofBucket() {
+  const { data: buckets, error: listError } = await supabase.storage.listBuckets();
+  if (listError) throw listError;
+  const options = {
+    public: false,
+    fileSizeLimit: 10 * 1024 * 1024,
+    allowedMimeTypes: Array.from(PROOF_ASSET_ALLOWED_MIME_TYPES),
+  };
+  if (!buckets?.some((bucket) => bucket.name === OPERATIONAL_EXPENSE_PROOFS_BUCKET)) {
+    const { error } = await supabase.storage.createBucket(OPERATIONAL_EXPENSE_PROOFS_BUCKET, options);
+    if (error) throw error;
+  }
+}
+
+async function uploadOperationalExpenseProof(file: File, userId: string) {
+  const mimeType = file.type || "application/octet-stream";
+  if (!PROOF_ASSET_ALLOWED_MIME_TYPES.has(mimeType)) {
+    throw new Error("Bukti transaksi harus JPG, PNG, atau WebP.");
+  }
+  if (!file.size || file.size > 10 * 1024 * 1024) {
+    throw new Error("Ukuran bukti transaksi maksimal 10 MB.");
+  }
+  await ensureOperationalExpenseProofBucket();
+  const objectPath = [
+    new Date().toISOString().slice(0, 7),
+    userId || "system",
+    `${Date.now()}-${crypto.randomUUID()}-${sanitizeUploadFileName(file.name)}`,
+  ].join("/");
+  const uploadBody = new Blob([await file.arrayBuffer()], { type: mimeType });
+  const { error } = await supabase.storage
+    .from(OPERATIONAL_EXPENSE_PROOFS_BUCKET)
+    .upload(objectPath, uploadBody, { contentType: mimeType, upsert: false });
+  if (error) throw error;
+  return `storage://${OPERATIONAL_EXPENSE_PROOFS_BUCKET}/${objectPath}`;
+}
+
+function parseOperationalExpenseProofReference(reference: unknown) {
+  const raw = String(reference || "").trim();
+  const prefix = `storage://${OPERATIONAL_EXPENSE_PROOFS_BUCKET}/`;
+  if (!raw.startsWith(prefix)) return "";
+  const path = raw.slice(prefix.length);
+  return path && !path.includes("..") ? path : "";
+}
+
 // Helper to log activity
 async function logActivity(user: string, action: string, detail: string, ip: string) {
   const timestamp = Date.now();
@@ -883,7 +1106,15 @@ async function getActorName(authHeader?: string, clientTokenHeader?: string) {
     return user?.user_metadata?.name || user?.email || "System";
 }
 
-const OPERATIONAL_EXPENSE_SOURCE_TYPES = new Set(["manual", "cash_out_forward", "recurring", "adjustment", "import"]);
+const OPERATIONAL_EXPENSE_SOURCE_TYPES = new Set([
+  "manual",
+  "cash_out_forward",
+  "recurring",
+  "adjustment",
+  "import",
+  "payroll",
+  "internal_commission",
+]);
 
 function normalizeOperationalExpenseText(value: unknown) {
   return String(value || "").trim();
@@ -903,6 +1134,10 @@ function isOperationalExpenseDate(value: string) {
   const day = Number(rawDay);
   const date = new Date(year, month - 1, day);
   return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day;
+}
+
+function isFinancePeriodKey(value: string) {
+  return /^\d{4}-(0[1-9]|1[0-2])$/.test(value);
 }
 
 async function requireOperationalExpensePermission(c: any, permission: PermissionKey, forbiddenMessage = "Anda tidak memiliki akses ke Biaya Operasional.") {
@@ -990,6 +1225,43 @@ async function resolveOperationalExpenseBranch(branchId: string) {
   return { branchId: data.id, branchName: normalizeOperationalExpenseText(data.name) };
 }
 
+async function resolveOperationalExpenseAccount(
+  category: string,
+  subcategory: string,
+  financeAccountId: string,
+) {
+  let query = supabase
+    .from("operational_expense_categories")
+    .select("category, subcategory, account_code, account_type, finance_category_id, finance_account_id")
+    .eq("is_active", true);
+
+  query = financeAccountId
+    ? query.eq("finance_account_id", financeAccountId)
+    : query.eq("category", category).eq("subcategory", subcategory);
+
+  const { data, error } = await query
+    .order("sort_order", { ascending: true })
+    .limit(1)
+    .maybeSingle();
+
+  if (error) throw error;
+  if (!data?.finance_account_id || !data?.finance_category_id) {
+    throw new Error("Kategori dan subkategori belum terhubung ke akun finance aktif");
+  }
+  if (!["expense", "cogs"].includes(normalizeOperationalExpenseText(data.account_type))) {
+    throw new Error("Akun Biaya Operasional harus bertipe beban atau HPP");
+  }
+
+  return {
+    category: normalizeOperationalExpenseText(data.category),
+    subcategory: normalizeOperationalExpenseText(data.subcategory),
+    accountCode: normalizeOperationalExpenseText(data.account_code),
+    accountType: normalizeOperationalExpenseText(data.account_type),
+    financeCategoryId: normalizeOperationalExpenseText(data.finance_category_id),
+    financeAccountId: normalizeOperationalExpenseText(data.finance_account_id),
+  };
+}
+
 async function buildOperationalExpensePayload(body: Record<string, unknown>) {
   const expenseDate = normalizeOperationalExpenseText(body.expense_date || body.expenseDate || body.date);
   if (!expenseDate || !isOperationalExpenseDate(expenseDate)) {
@@ -1005,6 +1277,12 @@ async function buildOperationalExpensePayload(body: Record<string, unknown>) {
   const amount = parseOperationalExpenseAmount(body.amount);
   if (amount <= 0) throw new Error("Nominal biaya operasional wajib lebih besar dari 0");
 
+  const account = await resolveOperationalExpenseAccount(
+    category,
+    subcategory,
+    normalizeOperationalExpenseText(body.finance_account_id || body.financeAccountId),
+  );
+
   const branch = await resolveOperationalExpenseBranch(
     normalizeOperationalExpenseText(body.branch_id || body.branchId),
   );
@@ -1012,19 +1290,34 @@ async function buildOperationalExpensePayload(body: Record<string, unknown>) {
   if (!OPERATIONAL_EXPENSE_SOURCE_TYPES.has(sourceType)) {
     throw new Error("Tipe sumber biaya operasional tidak valid");
   }
+  const paymentDate = normalizeOperationalExpenseText(body.payment_date || body.paymentDate) || expenseDate;
+  if (!isOperationalExpenseDate(paymentDate)) {
+    throw new Error("Tanggal pembayaran tidak valid");
+  }
+  const proofUrl = normalizeOperationalExpenseText(body.proof_url || body.proofUrl);
+  if (proofUrl && !proofUrl.startsWith(`storage://${OPERATIONAL_EXPENSE_PROOFS_BUCKET}/`) && !/^https:\/\//i.test(proofUrl)) {
+    throw new Error("Referensi bukti transaksi tidak valid");
+  }
 
   return {
     expense_date: expenseDate,
     period_key: expenseDate.slice(0, 7),
     branch_id: branch.branchId,
     branch_name: branch.branchName,
-    category,
-    subcategory,
+    category: account.category,
+    subcategory: account.subcategory,
+    finance_category_id: account.financeCategoryId,
+    finance_account_id: account.financeAccountId,
+    account_code: account.accountCode,
+    account_name: account.subcategory,
+    account_type: account.accountType,
     vendor_name: normalizeOperationalExpenseText(body.vendor_name || body.vendorName),
     description: normalizeOperationalExpenseText(body.description),
     amount,
     currency: normalizeOperationalExpenseText(body.currency) || "IDR",
     payment_source: normalizeOperationalExpenseText(body.payment_source || body.paymentSource),
+    payment_date: paymentDate,
+    proof_url: proofUrl,
     source_type: sourceType,
     source_ref: normalizeOperationalExpenseText(body.source_ref || body.sourceRef),
     notes: normalizeOperationalExpenseText(body.notes),
@@ -1039,6 +1332,9 @@ function applyOperationalExpenseFilters(query: any, params: URLSearchParams) {
   const startDate = normalizeOperationalExpenseText(params.get("startDate") || params.get("start_date"));
   const endDate = normalizeOperationalExpenseText(params.get("endDate") || params.get("end_date"));
   const q = normalizeOperationalExpenseText(params.get("q"));
+  const approvalStatus = normalizeOperationalExpenseText(params.get("approvalStatus") || params.get("approval_status"));
+  const financeAccountId = normalizeOperationalExpenseText(params.get("financeAccountId") || params.get("finance_account_id"));
+  const accountType = normalizeOperationalExpenseText(params.get("accountType") || params.get("account_type"));
 
   if (branchId && branchId !== "all") query = query.eq("branch_id", branchId);
   if (category && category !== "all") query = query.eq("category", category);
@@ -1046,6 +1342,9 @@ function applyOperationalExpenseFilters(query: any, params: URLSearchParams) {
   if (status && status !== "all") query = query.eq("status", status);
   if (startDate) query = query.gte("expense_date", startDate);
   if (endDate) query = query.lte("expense_date", endDate);
+  if (approvalStatus && approvalStatus !== "all") query = query.eq("approval_status", approvalStatus);
+  if (financeAccountId && financeAccountId !== "all") query = query.eq("finance_account_id", financeAccountId);
+  if (accountType && accountType !== "all") query = query.eq("account_type", accountType);
   if (q) {
     const escaped = q.replace(/[%_,]/g, "");
     query = query.or(
@@ -4025,6 +4324,8 @@ const handleProofAssetUpload = async (c: any) => {
     "proof_assets.create",
     "proof_assets.edit",
     "recurring_expenses.pay",
+    OPERATIONAL_EXPENSE_CREATE_PERMISSION,
+    OPERATIONAL_EXPENSE_EDIT_PERMISSION,
   ]);
   if (auth.response) return auth.response;
 
@@ -4044,6 +4345,36 @@ const handleProofAssetUpload = async (c: any) => {
 
 app.post("/make-server-f781cd00/upload-image", handleProofAssetUpload);
 app.post("/upload-image", handleProofAssetUpload);
+
+app.post("/make-server-f781cd00/finance/operational-expense-proof/upload", async (c) => {
+  const auth = await requireAuthorizedRequester(c, [
+    OPERATIONAL_EXPENSE_CREATE_PERMISSION,
+    OPERATIONAL_EXPENSE_EDIT_PERMISSION,
+  ]);
+  if (auth.response) return auth.response;
+  try {
+    const formData = await c.req.raw.formData();
+    const file = formData.get("file");
+    if (!(file instanceof File)) return c.json({ error: "File bukti transaksi wajib diisi." }, 400);
+    const reference = await uploadOperationalExpenseProof(file, auth.requester?.authUser.id || "system");
+    return c.json({ reference });
+  } catch (error) {
+    return c.json({ error: error instanceof Error ? error.message : "Gagal upload bukti transaksi." }, 400);
+  }
+});
+
+app.post("/make-server-f781cd00/finance/operational-expense-proof/view", async (c) => {
+  const access = await requireOperationalExpensePermission(c, OPERATIONAL_EXPENSE_VIEW_PERMISSION);
+  if (access.error) return access.error;
+  const body = await c.req.json().catch(() => ({}));
+  const objectPath = parseOperationalExpenseProofReference(body.reference);
+  if (!objectPath) return c.json({ error: "Referensi bukti transaksi tidak valid." }, 400);
+  const { data, error } = await supabase.storage
+    .from(OPERATIONAL_EXPENSE_PROOFS_BUCKET)
+    .createSignedUrl(objectPath, 300);
+  if (error || !data?.signedUrl) return c.json({ error: error?.message || "Bukti transaksi tidak ditemukan." }, 404);
+  return c.json({ url: data.signedUrl, expiresIn: 300 });
+});
 
 // --- GUARDED APP DATA API (Postgres-backed) ---
 registerAppDataRoutes(app, {
