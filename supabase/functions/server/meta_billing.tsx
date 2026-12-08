@@ -254,11 +254,15 @@ async function buildDashboard(deps: Dependencies, force = false) {
         ? null
         : Math.max(live.apiSpendCap - live.apiAmountSpent, 0);
       balanceSource = "meta_api";
-    } else if (billingModel === "threshold" && config?.billingThreshold) {
-      remainingAmount = live?.apiBalance == null
-        ? null
-        : Math.max(config.billingThreshold - live.apiBalance, 0);
-      balanceSource = "meta_api";
+    } else if (billingModel === "threshold") {
+      // Meta exposes the current bill (`balance`) in realtime, but it does not
+      // expose the card payment threshold through the Marketing API. Live
+      // payment health therefore must not depend on an optional local
+      // threshold used only for projection.
+      balanceSource = live?.apiBalance == null ? "unconfigured" : "meta_api";
+      if (config?.billingThreshold && live?.apiBalance != null) {
+        remainingAmount = Math.max(config.billingThreshold - live.apiBalance, 0);
+      }
     } else if (billingModel === "prepaid_third_party" && config) {
       if (config.balanceSource === "meta_api" && live?.apiStoredBalance != null) {
         remainingAmount = live.apiStoredBalance;
@@ -273,9 +277,16 @@ async function buildDashboard(deps: Dependencies, force = false) {
       remainingAmount !== null && averageDailySpend > 0
         ? remainingAmount / averageDailySpend
         : null;
-    const monitoringReady = billingModel === "spend_cap"
+    const projectionReady = billingModel === "spend_cap"
       ? remainingAmount !== null
-      : Boolean(config?.enabled);
+      : billingModel === "threshold"
+        ? Boolean(config?.enabled && config.billingThreshold > 0 && remainingAmount !== null)
+        : Boolean(config?.enabled);
+    const monitoringReady = billingModel === "threshold"
+      ? live?.apiBalance != null
+      : billingModel === "spend_cap"
+        ? remainingAmount !== null
+        : Boolean(config?.enabled);
     const todayKey = jakartaDateKey();
     const thresholdDate = billingModel === "threshold" && estimatedDays !== null
       ? addDaysToDateKey(todayKey, estimatedDays)
@@ -291,14 +302,33 @@ async function buildDashboard(deps: Dependencies, force = false) {
       : projectedPaymentDate === thresholdDate
         ? "threshold" as const
         : "monthly_billing" as const;
-    const healthStatus = calculateHealth({
-      remainingAmount,
-      estimatedDays,
-      minimumBalance: config?.minimumBalance || 0,
-      warningDays: config?.warningDays || 3,
-      criticalDays: config?.criticalDays || 1,
-      configured: monitoringReady,
-    });
+    const healthStatus = billingModel === "threshold"
+      ? live?.apiBalance == null
+        ? "unknown" as const
+        : live.accountStatus === 3 || live.accountStatus === 9
+          ? "critical" as const
+          : live.accountStatus === 8
+            ? "warning" as const
+            : projectionReady
+              ? calculateHealth({
+                  remainingAmount,
+                  estimatedDays,
+                  minimumBalance: config?.minimumBalance || 0,
+                  warningDays: config?.warningDays || 3,
+                  criticalDays: config?.criticalDays || 1,
+                  configured: true,
+                })
+              : live.accountStatus === 1
+                ? "safe" as const
+                : "unknown" as const
+      : calculateHealth({
+          remainingAmount,
+          estimatedDays,
+          minimumBalance: config?.minimumBalance || 0,
+          warningDays: config?.warningDays || 3,
+          criticalDays: config?.criticalDays || 1,
+          configured: monitoringReady,
+        });
 
     return {
       accountId,
@@ -332,6 +362,7 @@ async function buildDashboard(deps: Dependencies, force = false) {
       balanceSource,
       billingModel,
       monitoringReady,
+      projectionReady,
       liveError: live?.error || providerError,
       config,
     };

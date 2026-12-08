@@ -110,6 +110,18 @@ try:
     check('configured Rahmansha 10 remains visible in an actionable billing state',
           rahmansha_10 is not None
           and rahmansha_10.get('accountStatus') in (1, 3, 8, 9))
+    rahmansha_9 = next(
+        (row for row in dashboard['accounts'] if row.get('accountId') == '197294383351924'),
+        None,
+    )
+    check('active Rahmansha 9 uses live payment health without manual threshold',
+          rahmansha_9 is not None
+          and rahmansha_9.get('accountStatus') == 1
+          and rahmansha_9.get('apiBalance') is not None
+          and rahmansha_9.get('monitoringReady') is True
+          and rahmansha_9.get('projectionReady') is False
+          and rahmansha_9.get('healthStatus') == 'safe'
+          and rahmansha_9.get('balanceSource') == 'meta_api')
     live_accounts = [row for row in dashboard['accounts'] if row.get('liveError') is None]
     print('INFO live_accounts=' + str(len(live_accounts)) + ' total_accounts=' + str(len(dashboard['accounts'])))
     if dashboard.get('providerError'):

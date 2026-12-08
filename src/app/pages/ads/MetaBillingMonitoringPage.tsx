@@ -117,7 +117,7 @@ const getAccountMetricLabels = (account: MetaBillingAccount) => {
 
 const healthMeta: Record<MetaBillingHealth, { label: string; className: string }> = {
   safe: {
-    label: 'Aman',
+    label: 'Normal',
     className: 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300',
   },
   warning: {
@@ -376,7 +376,7 @@ export function MetaBillingMonitoringPage() {
         left.accountName.localeCompare(right.accountName, 'id'),
     );
   }, [dashboard?.accounts]);
-  const configuredAccountCount = activeAccounts.filter((account) => account.monitoringReady).length;
+  const calculatedAccountCount = activeAccounts.filter((account) => account.projectionReady).length;
   const businessManagerGroups = React.useMemo(() => {
     const groups = new Map<string, { id: string; name: string; accountCount: number }>();
     for (const account of activeAccounts) {
@@ -460,7 +460,7 @@ export function MetaBillingMonitoringPage() {
               </div>
             </div>
             <Badge variant="outline" className="metaBillingSetupBadge">
-              {configuredAccountCount}/{activeAccounts.length} siap dihitung
+              {calculatedAccountCount}/{activeAccounts.length} siap diproyeksikan
             </Badge>
           </div>
         </div>
@@ -470,8 +470,8 @@ export function MetaBillingMonitoringPage() {
         <OperationalKpiCard
           icon={WalletCards}
           label="Total sisa limit/threshold"
-          value={configuredAccountCount ? formatCurrency(summary?.totalRemaining || 0) : 'Belum dihitung'}
-          description={`${configuredAccountCount} dari ${activeAccounts.length} akun sudah memiliki dasar hitung`}
+          value={calculatedAccountCount ? formatCurrency(summary?.totalRemaining || 0) : 'Belum tersedia'}
+          description={`${calculatedAccountCount} dari ${activeAccounts.length} akun memiliki dasar proyeksi`}
           tone="blue"
           className="metaBillingKpiCard"
         />
@@ -571,9 +571,9 @@ export function MetaBillingMonitoringPage() {
                   <div>
                     <p className="text-xs text-slate-500">{metrics.remainingLabel}</p>
                     <p className="mt-1 font-semibold text-slate-900 dark:text-slate-100">
-                      {account.monitoringReady ? formatCurrency(account.remainingAmount, account.currency) : 'Belum tersedia'}
+                      {account.projectionReady ? formatCurrency(account.remainingAmount, account.currency) : 'Belum tersedia'}
                     </p>
-                    {!account.monitoringReady ? <p className="mt-0.5 text-xs text-slate-500">Threshold belum diatur</p> : null}
+                    {!account.projectionReady ? <p className="mt-0.5 text-xs text-slate-500">Threshold tidak tersedia dari API</p> : null}
                   </div>
                   <div>
                     <p className="text-xs text-slate-500">{metrics.limitLabel}</p>
@@ -584,7 +584,7 @@ export function MetaBillingMonitoringPage() {
                   <div>
                     <p className="text-xs text-slate-500">{account.billingModel === 'threshold' ? 'Perkiraan payment' : 'Estimasi tersisa'}</p>
                     <p className="mt-1 font-medium text-slate-700 dark:text-slate-200">
-                      {account.billingModel === 'threshold' && !account.monitoringReady
+                      {account.billingModel === 'threshold' && !account.projectionReady
                         ? 'Jadwal belum tersedia'
                         : account.billingModel === 'threshold'
                           ? formatDateKey(account.projectedPaymentDate)
@@ -597,9 +597,9 @@ export function MetaBillingMonitoringPage() {
                     {account.monitoringReady ? <Button variant="outline" size="sm" onClick={() => void openHistory(account)}><History className="h-4 w-4" /> Riwayat</Button> : null}
                     {account.config?.billingModel === 'prepaid_third_party' ? <Button variant="outline" size="sm" onClick={() => openTopup(account)}><Plus className="h-4 w-4" /> Top-up</Button> : null}
                     {account.billingModel !== 'spend_cap' ? (
-                      <Button variant={account.monitoringReady ? 'outline' : 'default'} size="sm" onClick={() => openConfig(account)}>
+                      <Button variant="outline" size="sm" onClick={() => openConfig(account)}>
                         {account.config ? <Pencil className="h-4 w-4" /> : <Settings2 className="h-4 w-4" />}
-                        {account.monitoringReady ? 'Atur' : 'Atur threshold'}
+                        {account.config ? 'Atur proyeksi' : 'Tambah proyeksi'}
                       </Button>
                     ) : null}
                   </div>
@@ -669,16 +669,16 @@ export function MetaBillingMonitoringPage() {
                     </TableCell>
                     <TableCell className="metaBillingRemainingCell text-right">
                       <div className="metaBillingMetricValue font-semibold text-slate-950 dark:text-white">
-                        {account.monitoringReady ? formatCurrency(account.remainingAmount, account.currency) : 'Belum tersedia'}
+                        {account.projectionReady ? formatCurrency(account.remainingAmount, account.currency) : 'Belum tersedia'}
                       </div>
                       <div className="mt-1 text-xs text-slate-500">
-                        {account.monitoringReady ? metrics.remainingLabel : 'Threshold belum diatur'}
+                        {account.projectionReady ? metrics.remainingLabel : 'Threshold tidak tersedia dari API'}
                       </div>
                     </TableCell>
                     <TableCell className="metaBillingSpendCell">
                       <div className="metaBillingMetricValue font-medium text-slate-800 dark:text-slate-200">{formatCurrency(account.averageDailySpend, account.currency)}<span className="font-normal text-slate-400"> / hari</span></div>
                       <div className="metaBillingEstimateValue mt-2 text-sm font-medium text-slate-700 dark:text-slate-200">
-                        {account.billingModel === 'threshold' && !account.monitoringReady
+                        {account.billingModel === 'threshold' && !account.projectionReady
                           ? 'Jadwal belum tersedia'
                           : account.billingModel === 'threshold'
                             ? formatDateKey(account.projectedPaymentDate)
@@ -690,7 +690,7 @@ export function MetaBillingMonitoringPage() {
                         </div>
                       ) : (
                         <div className="mt-0.5 text-xs text-slate-500">
-                          {account.billingModel === 'threshold' && !account.monitoringReady
+                          {account.billingModel === 'threshold' && !account.projectionReady
                             ? 'Menunggu threshold billing'
                             : 'Rata-rata 7 hari terakhir'}
                         </div>
@@ -710,9 +710,9 @@ export function MetaBillingMonitoringPage() {
                           </Button>
                         ) : null}
                         {canManage && account.billingModel !== 'spend_cap' ? (
-                          <Button variant={account.monitoringReady ? 'outline' : 'default'} size="sm" className="h-9 gap-1.5" onClick={() => openConfig(account)}>
+                          <Button variant="outline" size="sm" className="h-9 gap-1.5" onClick={() => openConfig(account)}>
                             {account.config ? <Pencil className="h-4 w-4" /> : <Settings2 className="h-4 w-4" />}
-                            {account.monitoringReady ? 'Atur' : 'Lengkapi'}
+                            {account.config ? 'Atur' : 'Proyeksi'}
                           </Button>
                         ) : null}
                         </div>
@@ -861,12 +861,26 @@ export function MetaBillingMonitoringPage() {
               <div>
                 <h3 className="mb-3 text-sm font-semibold text-slate-900 dark:text-white">Snapshot monitoring</h3>
                 <div className="space-y-2">
-                  {history?.snapshots.length ? history.snapshots.map((item) => (
-                    <div key={item.id} className="rounded-xl border border-slate-200 p-3 dark:border-slate-800">
-                      <div className="flex items-center justify-between gap-3"><span className="text-sm font-medium">{formatCurrency(item.remaining_amount)}</span><Badge variant="outline" className={healthMeta[item.health_status].className}>{healthMeta[item.health_status].label}</Badge></div>
-                      <p className="mt-1 text-xs text-slate-500">{format(new Date(item.captured_at), 'dd MMM yyyy, HH:mm', { locale: idLocale })} · {formatDays(item.estimated_days)}</p>
-                    </div>
-                  )) : <p className="text-sm text-slate-500">Belum ada snapshot. Klik Perbarui saldo.</p>}
+                  {history?.snapshots.length ? history.snapshots.map((item) => {
+                    const snapshotValue = item.billing_model === 'threshold'
+                      ? item.api_balance
+                      : item.remaining_amount;
+                    const snapshotLabel = item.billing_model === 'threshold'
+                      ? 'Tagihan berjalan'
+                      : 'Sisa saldo/limit';
+                    return (
+                      <div key={item.id} className="rounded-xl border border-slate-200 p-3 dark:border-slate-800">
+                        <div className="flex items-center justify-between gap-3">
+                          <div>
+                            <span className="text-sm font-medium">{formatCurrency(snapshotValue, item.currency)}</span>
+                            <p className="mt-0.5 text-xs text-slate-500">{snapshotLabel}</p>
+                          </div>
+                          <Badge variant="outline" className={healthMeta[item.health_status].className}>{healthMeta[item.health_status].label}</Badge>
+                        </div>
+                        <p className="mt-2 text-xs text-slate-500">{format(new Date(item.captured_at), 'dd MMM yyyy, HH:mm', { locale: idLocale })}{item.estimated_days != null ? ` · ${formatDays(item.estimated_days)}` : ''}</p>
+                      </div>
+                    );
+                  }) : <p className="text-sm text-slate-500">Belum ada snapshot. Klik Perbarui saldo.</p>}
                 </div>
               </div>
             </div>

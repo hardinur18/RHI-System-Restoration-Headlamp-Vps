@@ -52,6 +52,7 @@ export type MetaBillingAccount = {
   balanceSource: MetaBalanceSource | 'unconfigured';
   billingModel: MetaBillingModel;
   monitoringReady: boolean;
+  projectionReady: boolean;
   liveError: string | null;
   config: MetaBillingConfig | null;
 };
@@ -105,7 +106,16 @@ const normalizeAccount = (account: MetaBillingAccount): MetaBillingAccount => {
     : account.remainingAmount;
   const monitoringReady = billingModel === 'spend_cap'
     ? inferredSpendCapRemaining != null
-    : Boolean(account.monitoringReady ?? account.config?.enabled);
+    : billingModel === 'threshold'
+      ? Boolean(account.monitoringReady ?? (account.apiBalance != null))
+      : Boolean(account.monitoringReady ?? account.config?.enabled);
+  const projectionReady = account.projectionReady ?? (
+    billingModel === 'spend_cap'
+      ? inferredSpendCapRemaining != null
+      : billingModel === 'threshold'
+        ? Boolean(account.config?.enabled && account.config.billingThreshold > 0 && remainingAmount != null)
+        : monitoringReady
+  );
   const estimatedDays = remainingAmount != null && account.averageDailySpend > 0
     ? remainingAmount / account.averageDailySpend
     : account.estimatedDays;
@@ -131,6 +141,7 @@ const normalizeAccount = (account: MetaBillingAccount): MetaBillingAccount => {
     projectedPaymentReason: account.projectedPaymentReason ||
       (billingModel === 'threshold' && estimatedDays != null ? 'threshold' : null),
     monitoringReady,
+    projectionReady,
     healthStatus,
     balanceSource: billingModel === 'spend_cap' ? 'meta_api' : account.balanceSource,
   };
@@ -186,7 +197,12 @@ export const createMetaBalanceTopup = (input: {
 export type MetaBillingHistory = {
   snapshots: Array<{
     id: string;
+    billing_model: MetaBillingModel;
+    currency: string;
     captured_at: string;
+    api_balance: number | null;
+    api_amount_spent: number | null;
+    api_spend_cap: number | null;
     remaining_amount: number | null;
     estimated_days: number | null;
     average_daily_spend: number;

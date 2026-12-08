@@ -29,6 +29,9 @@ assert.match(server, /META_BILLING_VISIBLE_ACCOUNT_STATUSES = new Set\(\[1, 3, 8
 assert.match(server, /META_BILLING_VISIBLE_ACCOUNT_STATUSES\.has\(Number\(metaStatus\)\)/, 'billing account filtering must use the reviewed settlement-state allowlist');
 
 assert.match(backend, /config\.billingThreshold - live\.apiBalance/, 'threshold remaining must use threshold minus current bill');
+assert.match(backend, /billingModel === "threshold"[\s\S]*live\?\.apiBalance != null/, 'live threshold monitoring must not require a manual threshold');
+assert.match(backend, /live\.accountStatus === 1[\s\S]*"safe"/, 'an active threshold account with a live balance must be treated as normal');
+assert.match(backend, /projectionReady/, 'manual threshold values must be isolated to optional payment projection');
 assert.match(backend, /live\.apiSpendCap - live\.apiAmountSpent/, 'whitelist remaining must use spend cap minus amount spent');
 assert.match(backend, /config\.openingBalance \+ topupTotal - spendSinceTracking/, 'prepaid remaining must use ledger arithmetic');
 assert.match(backend, /manualLedgerIds[\s\S]*new Set\(\[\.\.\.liveById\.keys\(\), \.\.\.manualLedgerIds\]\)/, 'enabled manual ledger accounts must remain visible beside live Meta accounts');
@@ -47,10 +50,11 @@ assert.match(page, /Owner & Finance/, 'sensitive billing scope must be visible')
 assert.match(page, /OperationalPageShell/, 'billing page must use the operational UI foundation');
 assert.match(page, /OperationalKpiGrid/, 'billing KPIs must use the operational UI foundation');
 assert.match(page, /OperationalTableCard/, 'billing account list must use the operational table foundation');
-assert.match(page, /Belum dihitung/, 'unconfigured accounts must not present the current bill as remaining balance');
-assert.match(page, /Threshold belum diatur/, 'unconfigured threshold accounts must explain the missing calculation basis');
+assert.match(page, /Belum tersedia/, 'missing projections must not present the current bill as remaining balance');
+assert.match(page, /Threshold tidak tersedia dari API/, 'missing provider threshold must be explained without implying a payment failure');
 assert.match(page, /Tagihan berjalan/, 'paid threshold accounts must not be mislabeled as overdue');
 assert.match(page, /Jadwal belum tersedia/, 'unconfigured threshold accounts must use a compact estimate fallback');
+assert.match(page, /item\.api_balance/, 'threshold history must display the live Meta bill instead of an empty remaining amount');
 assert.match(page, /setInterval\(refreshVisiblePage, 60_000\)/, 'visible billing page must refresh every minute');
 assert.match(page, /visibilitychange/, 'billing must refresh after returning from background');
 assert.match(page, /Tagihan belum diselesaikan/, 'unsettled Meta accounts must be visibly actionable');
