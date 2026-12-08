@@ -204,10 +204,20 @@ async function buildDashboard(deps: Dependencies, force = false) {
 
   const liveById = new Map(liveAccounts.map((account) => [normalizeAccountId(account.accountId), account]));
   // A healthy provider response is authoritative for the active-account list.
-  // Saved configs are only used as a fallback when Meta cannot return any live account.
+  // Ledger-backed prepaid accounts are intentionally local, so keep enabled
+  // ones alongside the live Meta registry. Other saved configs are only a
+  // fallback when Meta cannot return any live account.
+  const manualLedgerIds = configs
+    .filter(
+      (config: BillingConfig) =>
+        config.enabled &&
+        config.billingModel === "prepaid_third_party" &&
+        config.balanceSource === "ledger",
+    )
+    .map((config: BillingConfig) => config.adAccountId);
   const accountIds = liveById.size > 0
-    ? Array.from(liveById.keys())
-    : Array.from(configsByAccount.keys());
+    ? Array.from(new Set([...liveById.keys(), ...manualLedgerIds]))
+    : configs.filter((config: BillingConfig) => config.enabled).map((config: BillingConfig) => config.adAccountId);
   const accounts = accountIds.map((accountId) => {
     const live = liveById.get(accountId) || null;
     const config = configsByAccount.get(accountId) || null;

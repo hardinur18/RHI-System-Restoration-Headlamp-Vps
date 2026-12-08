@@ -30,6 +30,7 @@ assert.match(server, /Number\(metaStatus\) !== 1/, 'billing must exclude non-act
 assert.match(backend, /config\.billingThreshold - live\.apiBalance/, 'threshold remaining must use threshold minus current bill');
 assert.match(backend, /live\.apiSpendCap - live\.apiAmountSpent/, 'whitelist remaining must use spend cap minus amount spent');
 assert.match(backend, /config\.openingBalance \+ topupTotal - spendSinceTracking/, 'prepaid remaining must use ledger arithmetic');
+assert.match(backend, /manualLedgerIds[\s\S]*new Set\(\[\.\.\.liveById\.keys\(\), \.\.\.manualLedgerIds\]\)/, 'enabled manual ledger accounts must remain visible beside live Meta accounts');
 assert.match(backend, /nextMonthlyBillingDate/, 'threshold monitoring must calculate the next monthly billing date');
 assert.match(backend, /row\.snapshot_date < today/, 'historical spend must not double count live today spend');
 assert.match(backend, /VIEW_PERMISSION: PermissionKey = "ads\.billing\.view"/, 'dashboard reads require billing permission');
