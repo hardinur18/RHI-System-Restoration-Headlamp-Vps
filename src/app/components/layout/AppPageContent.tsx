@@ -93,6 +93,10 @@ const UnifiedAdsMonitoringPage = React.lazy(() =>
   import('../../pages/ads/UnifiedAdsMonitoringPage').then((module) => ({ default: module.UnifiedAdsMonitoringPage })),
 );
 
+const MetaBillingMonitoringPage = React.lazy(() =>
+  import('../../pages/ads/MetaBillingMonitoringPage').then((module) => ({ default: module.MetaBillingMonitoringPage })),
+);
+
 const AdsMonitoringAdvertiserMatrixPage = React.lazy(() =>
   import('../../pages/ads/AdsMonitoringAdvertiserMatrixPage').then((module) => ({ default: module.AdsMonitoringAdvertiserMatrixPage })),
 );
@@ -201,6 +205,8 @@ export function AppPageContent({ activeTab, currentRole, resolvedDashboardViewMo
       case 'ads-realtime':
       case 'ads-monitoring-integrasi-iklan':
         return <UnifiedAdsMonitoringPage />;
+      case 'ads-monitoring-billing':
+        return <MetaBillingMonitoringPage />;
       case 'ads-monitoring-advertiser-matrix':
         return <AdsMonitoringAdvertiserMatrixPage />;
       case 'ads-monitoring-cs-matrix':

@@ -118,6 +118,8 @@ export const backfillRolePermissions = (role: Role, permissions: PermissionKey[]
     ensurePermission(updated, 'operational_expenses.delete');
     ensurePermission(updated, 'operational_expenses.review');
     ensurePermission(updated, 'operational_expenses.export');
+    ensurePermission(updated, 'ads.billing.view');
+    ensurePermission(updated, 'ads.billing.manage');
   }
 
   if (role === 'Finance' && updated.includes('finance.manage')) {

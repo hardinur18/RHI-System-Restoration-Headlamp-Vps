@@ -23,6 +23,7 @@ export const APP_LAYOUT_TAB_PERMISSIONS: Partial<Record<string, AppLayoutTabPerm
   'ads-monitoring-workspace': 'monitoring.marketing.view',
   'ads-monitoring-overview': 'monitoring.marketing.view',
   'ads-monitoring-integrasi-iklan': 'monitoring.marketing.view',
+  'ads-monitoring-billing': 'ads.billing.view',
   'ads-monitoring-advertiser-matrix': 'monitoring.marketing.view',
   'ads-monitoring-cs-matrix': 'monitoring.marketing.view',
   'ads-monitoring-diagnostics': 'monitoring.marketing.view',

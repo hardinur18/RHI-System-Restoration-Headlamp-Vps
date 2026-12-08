@@ -31070,3 +31070,206 @@ body {
     border-top-color: rgba(51, 65, 85, 0.82);
   }
 }
+
+/* Meta billing — compact financial monitoring surface. */
+.metaBillingPage {
+  max-width: 1680px;
+  margin-inline: auto;
+}
+
+.metaBillingPage .uiPageHeader {
+  padding-bottom: 2px;
+}
+
+.metaBillingPage .uiPageHeader .topbarTitle > p {
+  max-width: 680px;
+  margin-top: 8px;
+  font-size: 0.875rem;
+  font-weight: 520;
+  line-height: 1.55;
+}
+
+.metaBillingSetupNotice {
+  padding: 14px 16px;
+  border: 1px solid #dbe5f2;
+  border-radius: 14px;
+  background: #f8fafc;
+}
+
+.metaBillingSetupIcon {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
+  place-items: center;
+  border-radius: 9px;
+  color: #2563eb;
+  background: #eaf2ff;
+}
+
+.metaBillingSetupBadge,
+.metaBillingCountBadge {
+  border-color: #d6e0ec !important;
+  color: #475569 !important;
+  background: #ffffff !important;
+  font-size: 0.75rem !important;
+  font-weight: 650 !important;
+}
+
+.metaBillingKpiGrid.metricGrid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.metaBillingKpiCard.metricCard {
+  min-height: 104px;
+  grid-template-columns: 42px minmax(0, 1fr);
+  gap: 12px;
+  padding: 16px;
+  border-color: #e5eaf1;
+  border-radius: 14px;
+  background: #ffffff;
+  box-shadow: 0 8px 24px -22px rgba(15, 23, 42, 0.55);
+  backdrop-filter: none;
+}
+
+.metaBillingKpiCard.metricCard:hover {
+  box-shadow: 0 12px 28px -22px rgba(15, 23, 42, 0.5);
+  transform: none;
+}
+
+.metaBillingKpiCard.metricCard::before {
+  height: 2px;
+  opacity: 0.72;
+}
+
+.metaBillingKpiCard .metricIcon {
+  width: 42px;
+  height: 42px;
+  border-radius: 11px;
+}
+
+.metaBillingKpiCard.metricCard small {
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.metaBillingKpiCard.metricCard .metricValue {
+  margin-top: 3px;
+  font-size: clamp(1.05rem, 1.35vw, 1.3rem);
+  font-weight: 760;
+  line-height: 1.2;
+}
+
+.metaBillingKpiCard.metricCard em {
+  margin-top: 5px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+.metaBillingAccountsCard {
+  overflow: hidden;
+  border-color: #e4eaf2;
+  border-radius: 16px;
+  box-shadow: 0 14px 36px -30px rgba(15, 23, 42, 0.52);
+}
+
+.metaBillingAccountsCard .tableScroller th {
+  height: 42px;
+  color: #64748b;
+  background: #f8fafc;
+  font-size: 0.69rem;
+  font-weight: 720;
+  letter-spacing: 0.02em;
+}
+
+.metaBillingAccountsCard .tableScroller td {
+  color: #475569;
+  font-size: 0.84rem;
+  font-weight: 500;
+  line-height: 1.4;
+  vertical-align: middle;
+}
+
+.metaBillingAccountsCard .tableScroller tbody tr {
+  background: #ffffff;
+}
+
+.metaBillingAccountsCard .tableScroller tbody tr:hover {
+  background: #f8fafc;
+}
+
+.metaBillingMobileCard {
+  padding: 16px;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  background: #ffffff;
+  box-shadow: 0 8px 20px -20px rgba(15, 23, 42, 0.5);
+}
+
+.metaBillingMethodNote {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid #e5eaf1;
+  border-radius: 12px;
+  color: #64748b;
+  background: #f8fafc;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.5;
+}
+
+.dark .metaBillingSetupNotice,
+.dark .metaBillingMobileCard,
+.dark .metaBillingMethodNote,
+.dark .metaBillingKpiCard.metricCard {
+  border-color: #273449;
+  background: #111827;
+}
+
+.dark .metaBillingSetupIcon {
+  color: #93c5fd;
+  background: rgba(37, 99, 235, 0.2);
+}
+
+.dark .metaBillingSetupBadge,
+.dark .metaBillingCountBadge {
+  border-color: #334155 !important;
+  color: #cbd5e1 !important;
+  background: #172033 !important;
+}
+
+.dark .metaBillingAccountsCard .tableScroller th,
+.dark .metaBillingAccountsCard .tableScroller tbody tr:hover {
+  background: #111827;
+}
+
+.dark .metaBillingAccountsCard .tableScroller tbody tr {
+  background: #0f172a;
+}
+
+@media (max-width: 1279px) {
+  .metaBillingKpiGrid.metricGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 639px) {
+  .metaBillingKpiGrid.metricGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .metaBillingKpiCard.metricCard {
+    min-height: 96px;
+    padding: 14px;
+  }
+
+  .metaBillingSetupNotice,
+  .metaBillingMobileCard {
+    border-radius: 12px;
+  }
+}

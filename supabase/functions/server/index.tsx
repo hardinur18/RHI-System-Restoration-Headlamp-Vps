@@ -11,6 +11,10 @@ import metaMessagingRoute from "./meta_messaging.tsx";
 import googleAdsRoute, { syncGoogleAdsSnapshotRange } from "./google_ads.tsx";
 import tiktokAdsRoute, { syncTikTokSnapshotRange } from "./tiktok_ads.tsx";
 import {
+  registerMetaBillingRoutes,
+  type MetaBillingLiveAccount,
+} from "./meta_billing.tsx";
+import {
   getRequesterAccessContext,
   hasEffectivePermission,
   isOwnerRole,
@@ -1380,6 +1384,14 @@ type MetaAdAccountRecord = {
   } | null;
 };
 
+type MetaBillingAccountRecord = MetaAdAccountRecord & {
+  is_prepay_account?: boolean;
+  balance?: string | number | null;
+  amount_spent?: string | number | null;
+  spend_cap?: string | number | null;
+  funding_source_details?: Record<string, unknown> | null;
+};
+
 type MetaInsightsRow = {
   account_id?: string;
   account_name?: string;
@@ -1835,6 +1847,147 @@ async function resolveBestMetaRegistrySnapshot() {
   }
 
   return bestSnapshot;
+}
+
+function convertMetaMinorAmount(value: unknown, currency = "IDR") {
+  if (value === null || typeof value === "undefined" || value === "") return null;
+  const amount = Number(value);
+  if (!Number.isFinite(amount)) return null;
+  const zeroDecimalCurrencies = new Set([
+    "BIF", "CLP", "DJF", "GNF", "IDR", "JPY", "KMF", "KRW", "PYG", "RWF", "UGX", "VND", "VUV", "XAF", "XOF", "XPF",
+  ]);
+  return amount / (zeroDecimalCurrencies.has(currency.toUpperCase()) ? 1 : 100);
+}
+
+function extractMetaStoredBalance(details: Record<string, unknown> | null | undefined, currency: string) {
+  if (!details) return null;
+  const type = Number(details.TYPE ?? details.type);
+  if (type !== 20) return null;
+  return convertMetaMinorAmount(details.AMOUNT ?? details.amount, currency);
+}
+
+function loadMetaBillingReadSnapshot() {
+  if (Deno.env.get("RHI_DEPLOYMENT_MODE") !== "staging") return null;
+  const raw = Deno.env.get("META_BILLING_READ_SNAPSHOT")?.trim();
+  if (!raw) return null;
+
+  try {
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed?.accounts)) return null;
+    return parsed.accounts.filter((account: unknown): account is MetaBillingLiveAccount => {
+      if (!account || typeof account !== "object") return false;
+      const candidate = account as Partial<MetaBillingLiveAccount>;
+      return Boolean(candidate.id && candidate.accountId && candidate.name && candidate.currency);
+    });
+  } catch (error) {
+    console.warn(
+      "Meta billing read snapshot invalid; falling back to Graph API.",
+      error instanceof Error ? error.message : error,
+    );
+    return null;
+  }
+}
+
+async function loadMetaBillingLiveAccounts(): Promise<MetaBillingLiveAccount[]> {
+  const [integrationConfigs, internalAccounts] = await Promise.all([
+    loadMetaIntegrationConfigs().catch(() => []),
+    loadInternalAdAccounts().catch(() => []),
+  ]);
+  const activeInternalAccountIds = new Set(
+    internalAccounts
+      .filter((account) => account.status === "active")
+      .map((account) => account.id),
+  );
+  const configuredAccountIds = new Set(
+    integrationConfigs
+      .filter(
+        (config) =>
+          config.enabled &&
+          config.liveMetaAccountId &&
+          activeInternalAccountIds.has(config.adAccountId),
+      )
+      .flatMap((config) => buildMetaExternalAccountIdVariants(config.liveMetaAccountId)),
+  );
+  const isConfiguredActiveMetaAccount = (account: {
+    id?: string | null;
+    account_id?: string | null;
+    accountId?: string | null;
+    account_status?: number | string | null;
+    accountStatus?: number | null;
+  }) => {
+    const metaStatus = account.accountStatus ?? account.account_status;
+    if (Number(metaStatus) !== 1) return false;
+    return buildMetaExternalAccountIdVariants(account.id)
+      .concat(buildMetaExternalAccountIdVariants(account.account_id))
+      .concat(buildMetaExternalAccountIdVariants(account.accountId))
+      .some((accountId) => configuredAccountIds.has(accountId));
+  };
+
+  const readSnapshot = loadMetaBillingReadSnapshot();
+  if (readSnapshot) return readSnapshot.filter(isConfiguredActiveMetaAccount);
+
+  const registry = await resolveBestMetaRegistrySnapshot();
+  let detailedAccounts: MetaBillingAccountRecord[];
+  let billingFieldError: string | null = null;
+
+  try {
+    detailedAccounts = await fetchMetaPaged<MetaBillingAccountRecord>(
+      "/me/adaccounts",
+      {
+        fields:
+          "id,account_id,name,account_status,currency,business{id,name},is_prepay_account,balance,amount_spent,spend_cap,funding_source_details",
+        limit: "500",
+      },
+      registry.accessToken,
+    );
+  } catch (error) {
+    detailedAccounts = registry.accounts;
+    billingFieldError = error instanceof Error ? error.message : "Field billing Meta tidak dapat dibaca.";
+  }
+
+  detailedAccounts = detailedAccounts.filter(isConfiguredActiveMetaAccount);
+
+  const until = new Date();
+  const since = new Date(until);
+  since.setUTCDate(since.getUTCDate() - 6);
+  const toDateKey = (value: Date) => value.toISOString().slice(0, 10);
+  const [insights, todayInsights] = await Promise.all([
+    fetchMetaInsightsBatch(
+      detailedAccounts,
+      toDateKey(since),
+      toDateKey(until),
+      registry.accessToken,
+    ),
+    fetchMetaInsightsBatch(
+      detailedAccounts,
+      toDateKey(until),
+      toDateKey(until),
+      registry.accessToken,
+    ),
+  ]);
+
+  return detailedAccounts.map((account) => {
+    const currency = account.currency || "IDR";
+    const insight = insights.get(account.id);
+    return {
+      id: account.id,
+      accountId: account.account_id || account.id.replace(/^act_/, ""),
+      name: account.name || account.id,
+      businessId: account.business?.id || null,
+      businessName: account.business?.name || "Tanpa BM",
+      accountStatus: account.account_status == null ? null : Number(account.account_status),
+      currency,
+      isPrepayAccount:
+        typeof account.is_prepay_account === "boolean" ? account.is_prepay_account : null,
+      apiBalance: convertMetaMinorAmount(account.balance, currency),
+      apiAmountSpent: convertMetaMinorAmount(account.amount_spent, currency),
+      apiSpendCap: convertMetaMinorAmount(account.spend_cap, currency),
+      apiStoredBalance: extractMetaStoredBalance(account.funding_source_details, currency),
+      spendLast7Days: toNumber(insight?.metrics?.spend),
+      spendToday: toNumber(todayInsights.get(account.id)?.metrics?.spend),
+      error: billingFieldError || insight?.error || null,
+    };
+  });
 }
 
 async function debugMetaToken() {
@@ -4384,6 +4537,12 @@ registerAppDataRoutes(app, {
   runBackgroundTask,
   assertNoBlockingLeadDuplicate,
   getHttpErrorStatus,
+});
+
+registerMetaBillingRoutes(app, {
+  supabase,
+  requireAuthorizedRequester,
+  loadLiveAccounts: loadMetaBillingLiveAccounts,
 });
 
 registerOrderMediaRoutes(app, {

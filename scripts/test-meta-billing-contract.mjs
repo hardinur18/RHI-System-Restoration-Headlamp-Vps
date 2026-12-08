@@ -1,0 +1,62 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const migration = readFileSync(
+  new URL('../supabase/migrations/202612071200_meta_billing_monitoring.sql', import.meta.url),
+  'utf8',
+);
+const backend = readFileSync(new URL('../supabase/functions/server/meta_billing.tsx', import.meta.url), 'utf8');
+const server = readFileSync(new URL('../supabase/functions/server/index.tsx', import.meta.url), 'utf8');
+const page = readFileSync(new URL('../src/app/pages/ads/MetaBillingMonitoringPage.tsx', import.meta.url), 'utf8');
+const service = readFileSync(new URL('../src/app/services/metaBillingService.ts', import.meta.url), 'utf8');
+const permissions = readFileSync(new URL('../src/app/data/permissions.ts', import.meta.url), 'utf8');
+const routes = readFileSync(new URL('../src/app/routing/appRouteRegistry.ts', import.meta.url), 'utf8');
+
+assert.match(migration, /billing_model in \('spend_cap', 'threshold', 'prepaid_third_party'\)/, 'all billing models must be explicit');
+assert.match(migration, /create table if not exists public\.meta_balance_topups/, 'top-up ledger must be persisted');
+assert.match(migration, /create table if not exists public\.meta_billing_snapshots/, 'monitoring snapshots must be persisted');
+assert.match(migration, /enable row level security/g, 'billing tables must use RLS');
+assert.match(migration, /revoke all on public\.meta_billing_configs from anon, authenticated/, 'clients must not bypass the server API');
+
+assert.match(server, /is_prepay_account,balance,amount_spent,spend_cap,funding_source_details/, 'billing fields must be read from Meta on the server');
+assert.match(server, /type !== 20/, 'only Meta STORED_BALANCE may be treated as direct prepaid balance');
+assert.match(server, /zeroDecimalCurrencies[\s\S]*"IDR"/, 'Meta minor currency amounts must preserve IDR units');
+assert.match(server, /fetchMetaInsightsBatch[\s\S]*todayInsights/, 'today spend must be read live');
+assert.match(server, /META_BILLING_READ_SNAPSHOT/, 'UAT must support a token-free read snapshot');
+assert.match(server, /configuredAccountIds[\s\S]*detailedAccounts\.filter/, 'billing must be limited to configured Meta accounts');
+assert.match(server, /activeInternalAccountIds[\s\S]*account\.status === "active"/, 'billing must exclude inactive internal accounts');
+assert.match(server, /Number\(metaStatus\) !== 1/, 'billing must exclude non-active Meta accounts');
+
+assert.match(backend, /config\.billingThreshold - live\.apiBalance/, 'threshold remaining must use threshold minus current bill');
+assert.match(backend, /live\.apiSpendCap - live\.apiAmountSpent/, 'whitelist remaining must use spend cap minus amount spent');
+assert.match(backend, /config\.openingBalance \+ topupTotal - spendSinceTracking/, 'prepaid remaining must use ledger arithmetic');
+assert.match(backend, /nextMonthlyBillingDate/, 'threshold monitoring must calculate the next monthly billing date');
+assert.match(backend, /row\.snapshot_date < today/, 'historical spend must not double count live today spend');
+assert.match(backend, /VIEW_PERMISSION: PermissionKey = "ads\.billing\.view"/, 'dashboard reads require billing permission');
+assert.match(backend, /MANAGE_PERMISSION: PermissionKey = "ads\.billing\.manage"/, 'config and top-up writes require manage permission');
+assert.match(backend, /meta\/billing\/history/, 'history endpoint must exist');
+
+assert.match(page, /Sistem tidak pernah menganggap account spend cap sebagai payment threshold/, 'UI must explain the safe threshold model');
+assert.match(page, /Ledger top-up internal/, 'prepaid fallback must be explicit');
+assert.match(page, /Owner & Finance/, 'sensitive billing scope must be visible');
+assert.match(page, /OperationalPageShell/, 'billing page must use the operational UI foundation');
+assert.match(page, /OperationalKpiGrid/, 'billing KPIs must use the operational UI foundation');
+assert.match(page, /OperationalTableCard/, 'billing account list must use the operational table foundation');
+assert.match(page, /Belum dihitung/, 'unconfigured accounts must not present the current bill as remaining balance');
+assert.doesNotMatch(page, /VITE_META_ACCESS_TOKEN|graph\.facebook\.com/, 'browser page must never call Meta directly');
+assert.match(service, /getSessionApiHeaders/, 'all billing API calls must be authenticated');
+assert.match(routes, /path: '\/ads\/monitoring\/billing'[\s\S]*permission: 'ads\.billing\.view'/, 'route must be permission protected');
+
+for (const permission of ['ads.billing.view', 'ads.billing.manage']) {
+  assert.ok(permissions.includes(permission), `${permission} must be declared`);
+}
+
+const thresholdRemaining = (threshold, currentBill) => Math.max(threshold - currentBill, 0);
+const spendCapRemaining = (spendCap, amountSpent) => Math.max(spendCap - amountSpent, 0);
+const prepaidRemaining = (opening, topups, spend) => Math.max(opening + topups - spend, 0);
+assert.equal(thresholdRemaining(5_000_000, 3_200_000), 1_800_000);
+assert.equal(spendCapRemaining(43_500_000, 42_546_994), 953_006);
+assert.equal(prepaidRemaining(2_000_000, 5_000_000, 4_250_000), 2_750_000);
+assert.equal(prepaidRemaining(0, 1_000_000, 1_500_000), 0, 'remaining balance may not become negative');
+
+console.log('Meta billing monitoring contract tests passed.');

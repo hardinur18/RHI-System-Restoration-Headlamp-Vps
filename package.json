@@ -12,6 +12,7 @@
     "test:schedule-resume": "node --no-warnings=ExperimentalWarning scripts/test-schedule-resume-contract.mjs",
     "test:internal-commission": "node --no-warnings=ExperimentalWarning scripts/test-internal-commission-contract.mjs",
     "test:operational-expense": "node scripts/test-operational-expense-accounting-contract.mjs",
+    "test:meta-billing": "node scripts/test-meta-billing-contract.mjs",
     "test:vps-boundaries": "node scripts/test-vps-boundaries.mjs",
     "test:order-media": "node scripts/test-order-media-contract.mjs",
     "dev": "vite",

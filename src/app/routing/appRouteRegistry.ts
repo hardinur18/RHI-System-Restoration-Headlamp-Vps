@@ -401,6 +401,14 @@ export const ADS_MONITORING_APP_ROUTES: AppRouteDefinition[] = [
     permission: 'monitoring.marketing.view',
   },
   {
+    id: 'ads-monitoring-billing',
+    tabId: 'ads-monitoring-billing',
+    path: '/ads/monitoring/billing',
+    title: 'Ads Monitoring / Saldo & Billing Meta',
+    access: 'permission',
+    permission: 'ads.billing.view',
+  },
+  {
     id: 'ads-monitoring-advertiser-matrix',
     tabId: 'ads-monitoring-advertiser-matrix',
     path: '/ads/monitoring/advertiser-matrix',

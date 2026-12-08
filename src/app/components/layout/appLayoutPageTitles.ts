@@ -13,6 +13,7 @@ const APP_LAYOUT_PAGE_TITLES: Partial<Record<string, string>> = {
   'ads-monitoring': 'Monitoring Performance',
   'ads-monitoring-workspace': 'Ads Monitoring',
   'ads-monitoring-integrasi-iklan': 'Ads Monitoring / Integrasi Iklan',
+  'ads-monitoring-billing': 'Ads Monitoring / Saldo & Billing Meta',
   'ads-monitoring-overview': 'Ads Monitoring / Ringkasan',
   'ads-monitoring-advertiser-matrix': 'Ads Monitoring / Matriks Advertiser',
   'ads-monitoring-cs-matrix': 'Ads Monitoring / Matriks CS',

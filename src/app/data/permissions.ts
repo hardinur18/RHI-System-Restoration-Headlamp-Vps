@@ -61,6 +61,8 @@ export const PERMISSIONS = definePermissions([
   { key: 'ads.view_daily', label: 'Akses Iklan Harian', group: 'Iklan' },
   { key: 'ads.view_analytics', label: 'Akses Analitik Iklan', group: 'Iklan' },
   { key: 'ads.manage', label: 'Kelola Iklan (CRUD)', group: 'Iklan' },
+  { key: 'ads.billing.view', label: 'Lihat Saldo & Billing Meta', group: 'Iklan - Billing', description: 'Monitoring threshold, saldo top-up, dan estimasi hari tersisa' },
+  { key: 'ads.billing.manage', label: 'Kelola Saldo & Billing Meta', group: 'Iklan - Billing', description: 'Atur model billing dan catat top-up pihak ketiga' },
   { key: 'monitoring.marketing.view', label: 'Akses Monitoring Marketing', group: 'Monitoring Marketing', description: 'Dashboard Target vs Real Harian' },
   { key: 'cs_okr.view', label: 'Akses OKR CS', group: 'OKR CS', description: 'Buka laporan OKR CS dan ringkasan performa CS' },
   { key: 'cs_okr.manage', label: 'Kelola Target OKR CS', group: 'OKR CS', description: 'Tambah dan ubah target bulanan OKR CS' },
@@ -193,7 +195,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<Role, PermissionKey[]> = {
     'finance.view', 'operational_expenses.view', 'operational_expenses.create', 'operational_expenses.edit', 'operational_expenses.delete', 'operational_expenses.review', 'operational_expenses.export', 'debts.view', 'finance_report.view', 'finance.manage',
     'stock.valuation.view', 'stock.valuation.export',
     'recurring_expenses.view', 'recurring_expenses.create', 'recurring_expenses.edit', 'recurring_expenses.delete', 'recurring_expenses.pay',
-    'monitoring.marketing.view', 'cs_okr.view', 'cs_okr.manage', 'targets.manage'
+    'monitoring.marketing.view', 'ads.billing.view', 'ads.billing.manage', 'cs_okr.view', 'cs_okr.manage', 'targets.manage'
   ],
 
   'CS': [

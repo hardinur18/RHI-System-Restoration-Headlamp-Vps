@@ -1,6 +1,7 @@
 export type AdsMonitoringWorkspaceId =
   | 'ads-monitoring-overview'
   | 'ads-monitoring-integrasi-iklan'
+  | 'ads-monitoring-billing'
   | 'ads-monitoring-advertiser-matrix'
   | 'ads-monitoring-cs-matrix'
   | 'ads-monitoring-diagnostics'
@@ -30,6 +31,13 @@ export const ADS_MONITORING_WORKSPACES: AdsMonitoringWorkspaceDefinition[] = [
     title: 'Ads Monitoring • Integrasi Iklan',
     description:
       'Workspace breakdown per akun iklan untuk spend, burn, klik, order, dan CPL lintas platform.',
+  },
+  {
+    id: 'ads-monitoring-billing',
+    label: 'Saldo Iklan',
+    title: 'Ads Monitoring • Saldo & Billing Meta',
+    description:
+      'Monitoring threshold, saldo top-up pihak ketiga, estimasi hari tersisa, dan status kebutuhan top-up per akun Meta.',
   },
   {
     id: 'ads-monitoring-advertiser-matrix',
