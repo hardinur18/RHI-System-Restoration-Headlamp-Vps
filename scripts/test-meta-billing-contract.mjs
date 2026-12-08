@@ -37,6 +37,9 @@ assert.match(backend, /row\.snapshot_date < today/, 'historical spend must not d
 assert.match(backend, /VIEW_PERMISSION: PermissionKey = "ads\.billing\.view"/, 'dashboard reads require billing permission');
 assert.match(backend, /MANAGE_PERMISSION: PermissionKey = "ads\.billing\.manage"/, 'config and top-up writes require manage permission');
 assert.match(backend, /meta\/billing\/history/, 'history endpoint must exist');
+assert.match(backend, /CACHE_TTL_MS = 60 \* 1000/, 'provider cache must refresh at near-realtime cadence');
+assert.match(backend, /c\.req\.query\("fresh"\)/, 'dashboard must support an authenticated forced refresh');
+assert.match(backend, /Cache-Control[\s\S]*no-store/, 'billing responses must not be cached by browsers or proxies');
 
 assert.match(page, /Sistem tidak pernah menganggap account spend cap sebagai payment threshold/, 'UI must explain the safe threshold model');
 assert.match(page, /Ledger top-up internal/, 'prepaid fallback must be explicit');
@@ -45,6 +48,10 @@ assert.match(page, /OperationalPageShell/, 'billing page must use the operationa
 assert.match(page, /OperationalKpiGrid/, 'billing KPIs must use the operational UI foundation');
 assert.match(page, /OperationalTableCard/, 'billing account list must use the operational table foundation');
 assert.match(page, /Belum dihitung/, 'unconfigured accounts must not present the current bill as remaining balance');
+assert.match(page, /Threshold belum diatur/, 'unconfigured threshold accounts must explain the missing calculation basis');
+assert.match(page, /Saldo tertunggak tetap dibaca realtime dari Meta/, 'live balance must remain visible before threshold setup');
+assert.match(page, /setInterval\(refreshVisiblePage, 60_000\)/, 'visible billing page must refresh every minute');
+assert.match(page, /visibilitychange/, 'billing must refresh after returning from background');
 assert.match(page, /Tagihan belum diselesaikan/, 'unsettled Meta accounts must be visibly actionable');
 assert.match(page, /Akun Meta dipantau/, 'billing copy must not describe unsettled accounts as active');
 assert.match(page, /businessManagerGroups/, 'accounts must be grouped by their real Meta Business Manager');
@@ -53,6 +60,8 @@ assert.match(page, /group\.name/, 'Business Manager labels must come from provid
 assert.doesNotMatch(page, /BM Whitelist|BM Internal/, 'synthetic Business Manager names must not replace the real provider names');
 assert.doesNotMatch(page, /VITE_META_ACCESS_TOKEN|graph\.facebook\.com/, 'browser page must never call Meta directly');
 assert.match(service, /getSessionApiHeaders/, 'all billing API calls must be authenticated');
+assert.match(service, /\?fresh=1/, 'the client must be able to bypass the shared cache after focus or initial load');
+assert.match(service, /cache: 'no-store'/, 'the browser must not reuse a stale billing response');
 assert.match(routes, /path: '\/ads\/monitoring\/billing'[\s\S]*permission: 'ads\.billing\.view'/, 'route must be permission protected');
 
 for (const permission of ['ads.billing.view', 'ads.billing.manage']) {

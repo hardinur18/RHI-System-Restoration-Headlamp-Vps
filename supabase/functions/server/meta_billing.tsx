@@ -3,7 +3,11 @@ import type { PermissionKey } from "../../../src/app/data/permissions.ts";
 
 const VIEW_PERMISSION: PermissionKey = "ads.billing.view";
 const MANAGE_PERMISSION: PermissionKey = "ads.billing.manage";
-const CACHE_TTL_MS = 5 * 60 * 1000;
+// Billing changes are operationally time-sensitive (for example after a card
+// payment), so keep the shared provider cache short. The browser polls once a
+// minute while the page is visible; this shared cache prevents every open tab
+// from multiplying Meta Graph calls.
+const CACHE_TTL_MS = 60 * 1000;
 
 type AuthResult = {
   requester: {
@@ -363,7 +367,9 @@ export function registerMetaBillingRoutes(app: Hono, deps: Dependencies) {
     try {
       const auth = await deps.requireAuthorizedRequester(c, [VIEW_PERMISSION]);
       if (auth.response) return auth.response;
-      return c.json(await buildDashboard(deps));
+      const force = ["1", "true"].includes(String(c.req.query("fresh") || "").toLowerCase());
+      c.header("Cache-Control", "private, no-store, max-age=0");
+      return c.json(await buildDashboard(deps, force));
     } catch (error) {
       console.error("Meta billing dashboard error:", error);
       return c.json({ error: error instanceof Error ? error.message : "Gagal membaca saldo Meta." }, 500);

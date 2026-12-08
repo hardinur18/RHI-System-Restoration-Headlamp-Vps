@@ -150,8 +150,13 @@ const normalizeDashboard = (dashboard: MetaBillingDashboard): MetaBillingDashboa
   return { ...dashboard, accounts, summary };
 };
 
-export const fetchMetaBillingDashboard = async () =>
-  normalizeDashboard(await request<MetaBillingDashboard>('/meta/billing/dashboard'));
+export const fetchMetaBillingDashboard = async (options: { fresh?: boolean } = {}) =>
+  normalizeDashboard(
+    await request<MetaBillingDashboard>(
+      `/meta/billing/dashboard${options.fresh ? '?fresh=1' : ''}`,
+      { cache: 'no-store' },
+    ),
+  );
 
 export const syncMetaBillingDashboard = async () =>
   normalizeDashboard(await request<MetaBillingDashboard>('/meta/billing/sync', { method: 'POST' }));

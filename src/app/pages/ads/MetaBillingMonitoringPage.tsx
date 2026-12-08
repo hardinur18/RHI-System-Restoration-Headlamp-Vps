@@ -7,6 +7,7 @@ import {
   History,
   Pencil,
   Plus,
+  Radio,
   Settings2,
   WalletCards,
 } from 'lucide-react';
@@ -211,22 +212,51 @@ export function MetaBillingMonitoringPage() {
     reference: '',
     notes: '',
   });
+  const refreshInFlightRef = React.useRef(false);
 
-  const load = React.useCallback(async () => {
-    setLoading(true);
+  const load = React.useCallback(async ({
+    fresh = false,
+    initial = false,
+    notifyOnError = false,
+  }: {
+    fresh?: boolean;
+    initial?: boolean;
+    notifyOnError?: boolean;
+  } = {}) => {
+    if (refreshInFlightRef.current) return;
+    refreshInFlightRef.current = true;
+    if (initial) setLoading(true);
     try {
-      setDashboard(await fetchMetaBillingDashboard());
+      setDashboard(await fetchMetaBillingDashboard({ fresh }));
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Gagal memuat saldo Meta.');
+      if (notifyOnError || initial) {
+        toast.error(error instanceof Error ? error.message : 'Gagal memuat saldo Meta.');
+      }
     } finally {
-      setLoading(false);
+      refreshInFlightRef.current = false;
+      if (initial) setLoading(false);
     }
   }, []);
 
   React.useEffect(() => {
-    void load();
-    const interval = window.setInterval(() => void load(), 5 * 60_000);
-    return () => window.clearInterval(interval);
+    void load({ fresh: true, initial: true });
+
+    const refreshVisiblePage = () => {
+      if (document.visibilityState === 'visible') void load();
+    };
+    const refreshFocusedPage = () => {
+      if (document.visibilityState === 'visible') void load({ fresh: true });
+    };
+    const interval = window.setInterval(refreshVisiblePage, 60_000);
+    document.addEventListener('visibilitychange', refreshFocusedPage);
+    window.addEventListener('focus', refreshFocusedPage);
+    window.addEventListener('online', refreshFocusedPage);
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener('visibilitychange', refreshFocusedPage);
+      window.removeEventListener('focus', refreshFocusedPage);
+      window.removeEventListener('online', refreshFocusedPage);
+    };
   }, [load]);
 
   const handleSync = async () => {
@@ -482,9 +512,12 @@ export function MetaBillingMonitoringPage() {
                   : `${visibleAccounts.length} dari ${activeAccounts.length} akun`}
               </Badge>
             </div>
-            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-              Data Meta terakhir diperbarui {lastUpdatedLabel} WIB
-            </p>
+            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
+              <span>Data Meta terakhir diperbarui {lastUpdatedLabel} WIB</span>
+              <span className="inline-flex items-center gap-1.5 font-medium text-emerald-700 dark:text-emerald-300">
+                <Radio className="h-3 w-3" /> Otomatis 60 detik
+              </span>
+            </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {summary?.unconfigured ? (
@@ -538,7 +571,7 @@ export function MetaBillingMonitoringPage() {
                   <div>
                     <p className="text-xs text-slate-500">{metrics.remainingLabel}</p>
                     <p className="mt-1 font-semibold text-slate-900 dark:text-slate-100">
-                      {account.monitoringReady ? formatCurrency(account.remainingAmount, account.currency) : 'Belum dihitung'}
+                      {account.monitoringReady ? formatCurrency(account.remainingAmount, account.currency) : 'Threshold belum diatur'}
                     </p>
                   </div>
                   <div>
@@ -631,10 +664,10 @@ export function MetaBillingMonitoringPage() {
                     </TableCell>
                     <TableCell className="text-right">
                       <div className="font-semibold text-slate-950 dark:text-white">
-                        {account.monitoringReady ? formatCurrency(account.remainingAmount, account.currency) : 'Belum dihitung'}
+                        {account.monitoringReady ? formatCurrency(account.remainingAmount, account.currency) : 'Threshold belum diatur'}
                       </div>
                       <div className="mt-1 text-xs text-slate-500">
-                        {account.monitoringReady ? metrics.remainingLabel : 'Isi threshold dan tanggal billing'}
+                        {account.monitoringReady ? metrics.remainingLabel : 'Saldo tertunggak tetap dibaca realtime dari Meta'}
                       </div>
                     </TableCell>
                     <TableCell>

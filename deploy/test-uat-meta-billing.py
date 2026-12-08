@@ -93,6 +93,16 @@ try:
     dashboard = call('GET', prefix + '/dashboard', owner)
     check('Owner dashboard loads a normalized Meta account registry',
           isinstance(dashboard.get('accounts'), list) and isinstance(dashboard.get('summary'), dict))
+    fresh_response = requests.get(
+        base + prefix + '/dashboard?fresh=1',
+        headers=owner,
+        timeout=180,
+    )
+    fresh_dashboard = fresh_response.json()
+    check('forced realtime refresh bypasses provider cache and disables HTTP caching',
+          fresh_response.status_code == 200
+          and fresh_response.headers.get('Cache-Control') == 'private, no-store, max-age=0'
+          and fresh_dashboard.get('cacheStatus') == 'miss')
     rahmansha_10 = next(
         (row for row in dashboard['accounts'] if row.get('accountId') == '1665402543989611'),
         None,
