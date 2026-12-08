@@ -202,6 +202,7 @@ export function MetaBillingMonitoringPage() {
   const [saving, setSaving] = React.useState(false);
   const [history, setHistory] = React.useState<MetaBillingHistory | null>(null);
   const [historyLoading, setHistoryLoading] = React.useState(false);
+  const [selectedBusinessManager, setSelectedBusinessManager] = React.useState('all');
   const [configForm, setConfigForm] = React.useState<ConfigForm | null>(null);
   const [topupForm, setTopupForm] = React.useState({
     topupDate: todayKey(),
@@ -346,6 +347,38 @@ export function MetaBillingMonitoringPage() {
     );
   }, [dashboard?.accounts]);
   const configuredAccountCount = activeAccounts.filter((account) => account.monitoringReady).length;
+  const businessManagerGroups = React.useMemo(() => {
+    const groups = new Map<string, { id: string; name: string; accountCount: number }>();
+    for (const account of activeAccounts) {
+      const id = account.businessManagerId || `name:${account.businessManagerName || 'Tanpa BM'}`;
+      const current = groups.get(id);
+      groups.set(id, {
+        id,
+        name: account.businessManagerName || 'Tanpa BM',
+        accountCount: (current?.accountCount || 0) + 1,
+      });
+    }
+    return Array.from(groups.values()).sort((left, right) => left.name.localeCompare(right.name, 'id'));
+  }, [activeAccounts]);
+  const visibleAccounts = React.useMemo(
+    () => selectedBusinessManager === 'all'
+      ? activeAccounts
+      : activeAccounts.filter(
+          (account) =>
+            (account.businessManagerId || `name:${account.businessManagerName || 'Tanpa BM'}`) === selectedBusinessManager,
+        ),
+    [activeAccounts, selectedBusinessManager],
+  );
+
+  React.useEffect(() => {
+    if (
+      selectedBusinessManager !== 'all' &&
+      !businessManagerGroups.some((group) => group.id === selectedBusinessManager)
+    ) {
+      setSelectedBusinessManager('all');
+    }
+  }, [businessManagerGroups, selectedBusinessManager]);
+
   const totalRunningBill = activeAccounts
     .filter((account) => account.billingModel === 'threshold')
     .reduce((total, account) => total + (account.apiBalance || 0), 0);
@@ -444,26 +477,43 @@ export function MetaBillingMonitoringPage() {
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-base font-semibold text-slate-950 dark:text-white">Akun Meta dipantau</h2>
               <Badge variant="outline" className="metaBillingCountBadge">
-                {activeAccounts.length} akun
+                {visibleAccounts.length === activeAccounts.length
+                  ? `${activeAccounts.length} akun`
+                  : `${visibleAccounts.length} dari ${activeAccounts.length} akun`}
               </Badge>
             </div>
             <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
               Data Meta terakhir diperbarui {lastUpdatedLabel} WIB
             </p>
           </div>
-          {summary?.unconfigured ? (
-            <Badge variant="outline" className={healthMeta.unconfigured.className}>
-              {summary.unconfigured} perlu konfigurasi
-            </Badge>
-          ) : null}
+          <div className="flex flex-wrap items-center gap-2">
+            {summary?.unconfigured ? (
+              <Badge variant="outline" className={healthMeta.unconfigured.className}>
+                {summary.unconfigured} perlu konfigurasi
+              </Badge>
+            ) : null}
+            <Select value={selectedBusinessManager} onValueChange={setSelectedBusinessManager}>
+              <SelectTrigger className="h-9 min-w-[240px] bg-white text-sm dark:bg-slate-950" aria-label="Filter Business Manager">
+                <SelectValue placeholder="Semua Business Manager" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Semua Business Manager ({activeAccounts.length})</SelectItem>
+                {businessManagerGroups.map((group) => (
+                  <SelectItem key={group.id} value={group.id}>
+                    {group.name} ({group.accountCount})
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
         </div>
 
         <div className="grid gap-3 p-4 md:hidden">
           {loading ? (
             <div className="py-12 text-center text-sm text-slate-500">Memuat billing Meta…</div>
-          ) : !activeAccounts.length ? (
+          ) : !visibleAccounts.length ? (
             <OperationalEmptyState title="Belum ada akun dipantau" description="Tidak ada akun Meta yang terhubung ke monitoring billing RHI." />
-          ) : activeAccounts.map((account) => {
+          ) : visibleAccounts.map((account) => {
             const health = healthMeta[account.healthStatus];
             const accountStatus = account.accountStatus == null ? null : billingAccountStatusMeta[account.accountStatus];
             const metrics = getAccountMetricLabels(account);
@@ -472,7 +522,7 @@ export function MetaBillingMonitoringPage() {
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <p className="truncate font-semibold text-slate-950 dark:text-white">{account.accountName}</p>
-                    <p className="mt-0.5 truncate text-xs text-slate-500">{account.businessManagerName}</p>
+                    <p className="mt-0.5 truncate text-xs text-slate-500">BM · {account.businessManagerName}</p>
                     <p className="mt-1 text-xs font-medium text-slate-600 dark:text-slate-300">{metrics.model}</p>
                   </div>
                   <div className="flex shrink-0 flex-col items-end gap-1.5">
@@ -549,9 +599,9 @@ export function MetaBillingMonitoringPage() {
             <TableBody>
               {loading ? (
                 <TableRow><TableCell colSpan={6} className="h-32 text-center text-slate-500">Memuat billing Meta…</TableCell></TableRow>
-              ) : !activeAccounts.length ? (
+              ) : !visibleAccounts.length ? (
                 <TableRow><TableCell colSpan={6}><OperationalEmptyState title="Belum ada akun dipantau" description="Tidak ada akun Meta yang terhubung ke monitoring billing RHI." /></TableCell></TableRow>
-              ) : activeAccounts.map((account) => {
+              ) : visibleAccounts.map((account) => {
                 const health = healthMeta[account.healthStatus];
                 const accountStatus = account.accountStatus == null ? null : billingAccountStatusMeta[account.accountStatus];
                 const metrics = getAccountMetricLabels(account);
@@ -559,7 +609,7 @@ export function MetaBillingMonitoringPage() {
                   <TableRow key={account.accountId} className="hover:bg-slate-50/70 dark:hover:bg-slate-950/40">
                     <TableCell className="py-4">
                       <div className="font-semibold text-slate-950 dark:text-white">{account.accountName}</div>
-                      <div className="mt-1 text-xs text-slate-500">{account.businessManagerName}</div>
+                      <div className="mt-1 text-xs text-slate-500">BM · {account.businessManagerName}</div>
                       <div className="mt-2 text-xs font-medium text-slate-600 dark:text-slate-300">{metrics.model}</div>
                       {accountStatus ? <Badge variant="outline" className={`mt-2 ${accountStatus.className}`}>{accountStatus.label}</Badge> : null}
                       <div className="mt-0.5 font-mono text-[11px] text-slate-400">ID {account.accountId}</div>

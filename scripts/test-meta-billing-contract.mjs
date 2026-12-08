@@ -47,6 +47,10 @@ assert.match(page, /OperationalTableCard/, 'billing account list must use the op
 assert.match(page, /Belum dihitung/, 'unconfigured accounts must not present the current bill as remaining balance');
 assert.match(page, /Tagihan belum diselesaikan/, 'unsettled Meta accounts must be visibly actionable');
 assert.match(page, /Akun Meta dipantau/, 'billing copy must not describe unsettled accounts as active');
+assert.match(page, /businessManagerGroups/, 'accounts must be grouped by their real Meta Business Manager');
+assert.match(page, /Filter Business Manager/, 'the real Business Manager grouping must be user-filterable');
+assert.match(page, /group\.name/, 'Business Manager labels must come from provider data, not hard-coded aliases');
+assert.doesNotMatch(page, /BM Whitelist|BM Internal/, 'synthetic Business Manager names must not replace the real provider names');
 assert.doesNotMatch(page, /VITE_META_ACCESS_TOKEN|graph\.facebook\.com/, 'browser page must never call Meta directly');
 assert.match(service, /getSessionApiHeaders/, 'all billing API calls must be authenticated');
 assert.match(routes, /path: '\/ads\/monitoring\/billing'[\s\S]*permission: 'ads\.billing\.view'/, 'route must be permission protected');
