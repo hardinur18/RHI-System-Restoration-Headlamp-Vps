@@ -107,11 +107,11 @@ const getAccountMetricLabels = (account: MetaBillingAccount) => {
   }
   return {
     model: 'Threshold · Tagihan otomatis',
-    currentLabel: 'Saldo tertunggak',
+    currentLabel: 'Tagihan berjalan',
     currentValue: account.apiBalance,
     limitLabel: 'Threshold pembayaran',
     limitValue: account.config?.billingThreshold ?? null,
-    remainingLabel: 'Sisa menuju payment',
+    remainingLabel: 'Sisa ke threshold',
   };
 };
 
@@ -424,7 +424,7 @@ export function MetaBillingMonitoringPage() {
         eyebrow="AKUISISI & IKLAN"
         icon={WalletCards}
         title="Saldo & Billing Meta"
-        subtitle="Khusus Owner & Finance: sisa limit akun whitelist serta saldo tertunggak dan jadwal bayar akun threshold."
+        subtitle="Khusus Owner & Finance: sisa limit akun whitelist serta tagihan berjalan dan jadwal bayar akun threshold."
         onRefresh={handleSync}
         isRefreshing={syncing || loading}
         refreshLabel="Perbarui saldo"
@@ -477,9 +477,9 @@ export function MetaBillingMonitoringPage() {
         />
         <OperationalKpiCard
           icon={CircleDollarSign}
-          label="Saldo tertunggak threshold"
+          label="Total tagihan berjalan"
           value={formatCurrency(totalRunningBill)}
-          description="Khusus Rahmansha 9 dan 10 dari balance API Meta"
+          description="Saldo terbaru Rahmansha 9 dan 10 dari Meta"
           tone="amber"
           className="metaBillingKpiCard"
         />
@@ -571,8 +571,9 @@ export function MetaBillingMonitoringPage() {
                   <div>
                     <p className="text-xs text-slate-500">{metrics.remainingLabel}</p>
                     <p className="mt-1 font-semibold text-slate-900 dark:text-slate-100">
-                      {account.monitoringReady ? formatCurrency(account.remainingAmount, account.currency) : 'Threshold belum diatur'}
+                      {account.monitoringReady ? formatCurrency(account.remainingAmount, account.currency) : 'Belum tersedia'}
                     </p>
+                    {!account.monitoringReady ? <p className="mt-0.5 text-xs text-slate-500">Threshold belum diatur</p> : null}
                   </div>
                   <div>
                     <p className="text-xs text-slate-500">{metrics.limitLabel}</p>
@@ -583,7 +584,11 @@ export function MetaBillingMonitoringPage() {
                   <div>
                     <p className="text-xs text-slate-500">{account.billingModel === 'threshold' ? 'Perkiraan payment' : 'Estimasi tersisa'}</p>
                     <p className="mt-1 font-medium text-slate-700 dark:text-slate-200">
-                      {account.billingModel === 'threshold' ? formatDateKey(account.projectedPaymentDate) : formatDays(account.estimatedDays)}
+                      {account.billingModel === 'threshold' && !account.monitoringReady
+                        ? 'Jadwal belum tersedia'
+                        : account.billingModel === 'threshold'
+                          ? formatDateKey(account.projectedPaymentDate)
+                          : formatDays(account.estimatedDays)}
                     </p>
                   </div>
                 </div>
@@ -594,7 +599,7 @@ export function MetaBillingMonitoringPage() {
                     {account.billingModel !== 'spend_cap' ? (
                       <Button variant={account.monitoringReady ? 'outline' : 'default'} size="sm" onClick={() => openConfig(account)}>
                         {account.config ? <Pencil className="h-4 w-4" /> : <Settings2 className="h-4 w-4" />}
-                        {account.monitoringReady ? 'Atur' : 'Lengkapi payment'}
+                        {account.monitoringReady ? 'Atur' : 'Atur threshold'}
                       </Button>
                     ) : null}
                   </div>
@@ -622,7 +627,7 @@ export function MetaBillingMonitoringPage() {
             <TableHeader>
               <TableRow className="bg-slate-50/80 dark:bg-slate-950/40">
                 <TableHead>Akun & metode</TableHead>
-                <TableHead className="text-right">Terpakai / tertunggak</TableHead>
+                <TableHead className="text-right">Terpakai / tagihan</TableHead>
                 <TableHead className="text-right">Limit / threshold</TableHead>
                 <TableHead className="text-right">Sisa</TableHead>
                 <TableHead>Spend & estimasi</TableHead>
@@ -662,24 +667,34 @@ export function MetaBillingMonitoringPage() {
                         {metrics.limitLabel}
                       </div>
                     </TableCell>
-                    <TableCell className="text-right">
-                      <div className="font-semibold text-slate-950 dark:text-white">
-                        {account.monitoringReady ? formatCurrency(account.remainingAmount, account.currency) : 'Threshold belum diatur'}
+                    <TableCell className="metaBillingRemainingCell text-right">
+                      <div className="metaBillingMetricValue font-semibold text-slate-950 dark:text-white">
+                        {account.monitoringReady ? formatCurrency(account.remainingAmount, account.currency) : 'Belum tersedia'}
                       </div>
                       <div className="mt-1 text-xs text-slate-500">
-                        {account.monitoringReady ? metrics.remainingLabel : 'Saldo tertunggak tetap dibaca realtime dari Meta'}
+                        {account.monitoringReady ? metrics.remainingLabel : 'Threshold belum diatur'}
                       </div>
                     </TableCell>
-                    <TableCell>
-                      <div className="font-medium text-slate-800 dark:text-slate-200">{formatCurrency(account.averageDailySpend, account.currency)}<span className="font-normal text-slate-400"> / hari</span></div>
-                      <div className="mt-2 text-sm font-medium text-slate-700 dark:text-slate-200">
-                        {account.billingModel === 'threshold' ? formatDateKey(account.projectedPaymentDate) : formatDays(account.estimatedDays)}
+                    <TableCell className="metaBillingSpendCell">
+                      <div className="metaBillingMetricValue font-medium text-slate-800 dark:text-slate-200">{formatCurrency(account.averageDailySpend, account.currency)}<span className="font-normal text-slate-400"> / hari</span></div>
+                      <div className="metaBillingEstimateValue mt-2 text-sm font-medium text-slate-700 dark:text-slate-200">
+                        {account.billingModel === 'threshold' && !account.monitoringReady
+                          ? 'Jadwal belum tersedia'
+                          : account.billingModel === 'threshold'
+                            ? formatDateKey(account.projectedPaymentDate)
+                            : formatDays(account.estimatedDays)}
                       </div>
                       {account.billingModel === 'threshold' && account.projectedPaymentDate ? (
                         <div className="mt-0.5 text-xs text-slate-500">
                           {account.projectedPaymentReason === 'threshold' ? 'Estimasi threshold tercapai' : 'Tanggal billing bulanan'}
                         </div>
-                      ) : <div className="mt-0.5 text-xs text-slate-500">Rata-rata 7 hari terakhir</div>}
+                      ) : (
+                        <div className="mt-0.5 text-xs text-slate-500">
+                          {account.billingModel === 'threshold' && !account.monitoringReady
+                            ? 'Menunggu threshold billing'
+                            : 'Rata-rata 7 hari terakhir'}
+                        </div>
+                      )}
                     </TableCell>
                     <TableCell>
                       <div className="flex flex-col items-end gap-3">
@@ -714,7 +729,7 @@ export function MetaBillingMonitoringPage() {
       <div className="metaBillingMethodNote">
         <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
         <p>
-          <span className="font-semibold text-slate-700 dark:text-slate-200">Dasar perhitungan:</span> Arifin 56/57 memakai spending limit dikurangi amount spent; Rahmansha 9/10 memakai saldo tertunggak dan payment threshold. Sistem tidak pernah menganggap account spend cap sebagai payment threshold.
+          <span className="font-semibold text-slate-700 dark:text-slate-200">Dasar perhitungan:</span> Arifin 56/57 memakai spending limit dikurangi amount spent; Rahmansha 9/10 memakai tagihan berjalan dan payment threshold. Sistem tidak pernah menganggap account spend cap sebagai payment threshold.
         </p>
       </div>
 

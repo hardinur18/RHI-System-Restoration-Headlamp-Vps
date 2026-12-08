@@ -49,7 +49,8 @@ assert.match(page, /OperationalKpiGrid/, 'billing KPIs must use the operational 
 assert.match(page, /OperationalTableCard/, 'billing account list must use the operational table foundation');
 assert.match(page, /Belum dihitung/, 'unconfigured accounts must not present the current bill as remaining balance');
 assert.match(page, /Threshold belum diatur/, 'unconfigured threshold accounts must explain the missing calculation basis');
-assert.match(page, /Saldo tertunggak tetap dibaca realtime dari Meta/, 'live balance must remain visible before threshold setup');
+assert.match(page, /Tagihan berjalan/, 'paid threshold accounts must not be mislabeled as overdue');
+assert.match(page, /Jadwal belum tersedia/, 'unconfigured threshold accounts must use a compact estimate fallback');
 assert.match(page, /setInterval\(refreshVisiblePage, 60_000\)/, 'visible billing page must refresh every minute');
 assert.match(page, /visibilitychange/, 'billing must refresh after returning from background');
 assert.match(page, /Tagihan belum diselesaikan/, 'unsettled Meta accounts must be visibly actionable');
