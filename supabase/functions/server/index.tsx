@@ -1768,6 +1768,11 @@ type MetaIntegrationConfigRecord = {
 type InternalAdAccountRecord = Awaited<ReturnType<typeof loadInternalAdAccounts>>[number];
 
 const META_CONFIG_LOAD_TIMEOUT_MS = 8_000;
+// Billing trouble must not make an account disappear from the monitor. Meta
+// uses 3/8/9 for unsettled, pending settlement, and grace-period accounts.
+// Those are actionable billing states; disabled and closed accounts remain
+// excluded by design.
+const META_BILLING_VISIBLE_ACCOUNT_STATUSES = new Set([1, 3, 8, 9]);
 
 function isNonNull<T>(value: T | null): value is T {
   return value !== null;
@@ -1916,7 +1921,7 @@ async function loadMetaBillingLiveAccounts(): Promise<MetaBillingLiveAccount[]> 
     accountStatus?: number | null;
   }) => {
     const metaStatus = account.accountStatus ?? account.account_status;
-    if (Number(metaStatus) !== 1) return false;
+    if (!META_BILLING_VISIBLE_ACCOUNT_STATUSES.has(Number(metaStatus))) return false;
     return buildMetaExternalAccountIdVariants(account.id)
       .concat(buildMetaExternalAccountIdVariants(account.account_id))
       .concat(buildMetaExternalAccountIdVariants(account.accountId))

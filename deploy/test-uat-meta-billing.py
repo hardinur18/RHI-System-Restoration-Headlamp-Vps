@@ -93,6 +93,13 @@ try:
     dashboard = call('GET', prefix + '/dashboard', owner)
     check('Owner dashboard loads a normalized Meta account registry',
           isinstance(dashboard.get('accounts'), list) and isinstance(dashboard.get('summary'), dict))
+    rahmansha_10 = next(
+        (row for row in dashboard['accounts'] if row.get('accountId') == '1665402543989611'),
+        None,
+    )
+    check('configured Rahmansha 10 remains visible in an actionable billing state',
+          rahmansha_10 is not None
+          and rahmansha_10.get('accountStatus') in (1, 3, 8, 9))
     live_accounts = [row for row in dashboard['accounts'] if row.get('liveError') is None]
     print('INFO live_accounts=' + str(len(live_accounts)) + ' total_accounts=' + str(len(dashboard['accounts'])))
     if dashboard.get('providerError'):

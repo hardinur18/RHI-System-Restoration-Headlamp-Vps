@@ -137,6 +137,21 @@ const healthMeta: Record<MetaBillingHealth, { label: string; className: string }
   },
 };
 
+const billingAccountStatusMeta: Partial<Record<number, { label: string; className: string }>> = {
+  3: {
+    label: 'Tagihan belum diselesaikan',
+    className: 'border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300',
+  },
+  8: {
+    label: 'Menunggu penyelesaian',
+    className: 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-300',
+  },
+  9: {
+    label: 'Masa tenggang pembayaran',
+    className: 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-300',
+  },
+};
+
 type ConfigForm = {
   billingModel: MetaBillingModel;
   balanceSource: MetaBalanceSource;
@@ -427,7 +442,7 @@ export function MetaBillingMonitoringPage() {
         <div className="flex flex-col gap-3 border-b border-slate-100 px-5 py-4 dark:border-slate-800 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-base font-semibold text-slate-950 dark:text-white">Akun Meta aktif</h2>
+              <h2 className="text-base font-semibold text-slate-950 dark:text-white">Akun Meta dipantau</h2>
               <Badge variant="outline" className="metaBillingCountBadge">
                 {activeAccounts.length} akun
               </Badge>
@@ -447,9 +462,10 @@ export function MetaBillingMonitoringPage() {
           {loading ? (
             <div className="py-12 text-center text-sm text-slate-500">Memuat billing Meta…</div>
           ) : !activeAccounts.length ? (
-            <OperationalEmptyState title="Belum ada akun aktif" description="Tidak ada akun Meta aktif yang terhubung ke RHI." />
+            <OperationalEmptyState title="Belum ada akun dipantau" description="Tidak ada akun Meta yang terhubung ke monitoring billing RHI." />
           ) : activeAccounts.map((account) => {
             const health = healthMeta[account.healthStatus];
+            const accountStatus = account.accountStatus == null ? null : billingAccountStatusMeta[account.accountStatus];
             const metrics = getAccountMetricLabels(account);
             return (
               <div key={account.accountId} className="metaBillingMobileCard">
@@ -459,7 +475,10 @@ export function MetaBillingMonitoringPage() {
                     <p className="mt-0.5 truncate text-xs text-slate-500">{account.businessManagerName}</p>
                     <p className="mt-1 text-xs font-medium text-slate-600 dark:text-slate-300">{metrics.model}</p>
                   </div>
-                  <Badge variant="outline" className={health.className}>{health.label}</Badge>
+                  <div className="flex shrink-0 flex-col items-end gap-1.5">
+                    <Badge variant="outline" className={health.className}>{health.label}</Badge>
+                    {accountStatus ? <Badge variant="outline" className={accountStatus.className}>{accountStatus.label}</Badge> : null}
+                  </div>
                 </div>
                 <div className="mt-4 grid grid-cols-2 gap-3 text-sm">
                   <div>
@@ -531,9 +550,10 @@ export function MetaBillingMonitoringPage() {
               {loading ? (
                 <TableRow><TableCell colSpan={6} className="h-32 text-center text-slate-500">Memuat billing Meta…</TableCell></TableRow>
               ) : !activeAccounts.length ? (
-                <TableRow><TableCell colSpan={6}><OperationalEmptyState title="Belum ada akun aktif" description="Tidak ada akun Meta aktif yang terhubung ke RHI." /></TableCell></TableRow>
+                <TableRow><TableCell colSpan={6}><OperationalEmptyState title="Belum ada akun dipantau" description="Tidak ada akun Meta yang terhubung ke monitoring billing RHI." /></TableCell></TableRow>
               ) : activeAccounts.map((account) => {
                 const health = healthMeta[account.healthStatus];
+                const accountStatus = account.accountStatus == null ? null : billingAccountStatusMeta[account.accountStatus];
                 const metrics = getAccountMetricLabels(account);
                 return (
                   <TableRow key={account.accountId} className="hover:bg-slate-50/70 dark:hover:bg-slate-950/40">
@@ -541,6 +561,7 @@ export function MetaBillingMonitoringPage() {
                       <div className="font-semibold text-slate-950 dark:text-white">{account.accountName}</div>
                       <div className="mt-1 text-xs text-slate-500">{account.businessManagerName}</div>
                       <div className="mt-2 text-xs font-medium text-slate-600 dark:text-slate-300">{metrics.model}</div>
+                      {accountStatus ? <Badge variant="outline" className={`mt-2 ${accountStatus.className}`}>{accountStatus.label}</Badge> : null}
                       <div className="mt-0.5 font-mono text-[11px] text-slate-400">ID {account.accountId}</div>
                       {account.liveError ? <div className="mt-1 text-xs text-rose-600">{account.liveError}</div> : null}
                     </TableCell>

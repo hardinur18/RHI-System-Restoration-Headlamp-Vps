@@ -25,7 +25,8 @@ assert.match(server, /fetchMetaInsightsBatch[\s\S]*todayInsights/, 'today spend 
 assert.match(server, /META_BILLING_READ_SNAPSHOT/, 'UAT must support a token-free read snapshot');
 assert.match(server, /configuredAccountIds[\s\S]*detailedAccounts\.filter/, 'billing must be limited to configured Meta accounts');
 assert.match(server, /activeInternalAccountIds[\s\S]*account\.status === "active"/, 'billing must exclude inactive internal accounts');
-assert.match(server, /Number\(metaStatus\) !== 1/, 'billing must exclude non-active Meta accounts');
+assert.match(server, /META_BILLING_VISIBLE_ACCOUNT_STATUSES = new Set\(\[1, 3, 8, 9\]\)/, 'billing must retain actionable settlement states');
+assert.match(server, /META_BILLING_VISIBLE_ACCOUNT_STATUSES\.has\(Number\(metaStatus\)\)/, 'billing account filtering must use the reviewed settlement-state allowlist');
 
 assert.match(backend, /config\.billingThreshold - live\.apiBalance/, 'threshold remaining must use threshold minus current bill');
 assert.match(backend, /live\.apiSpendCap - live\.apiAmountSpent/, 'whitelist remaining must use spend cap minus amount spent');
@@ -44,6 +45,8 @@ assert.match(page, /OperationalPageShell/, 'billing page must use the operationa
 assert.match(page, /OperationalKpiGrid/, 'billing KPIs must use the operational UI foundation');
 assert.match(page, /OperationalTableCard/, 'billing account list must use the operational table foundation');
 assert.match(page, /Belum dihitung/, 'unconfigured accounts must not present the current bill as remaining balance');
+assert.match(page, /Tagihan belum diselesaikan/, 'unsettled Meta accounts must be visibly actionable');
+assert.match(page, /Akun Meta dipantau/, 'billing copy must not describe unsettled accounts as active');
 assert.doesNotMatch(page, /VITE_META_ACCESS_TOKEN|graph\.facebook\.com/, 'browser page must never call Meta directly');
 assert.match(service, /getSessionApiHeaders/, 'all billing API calls must be authenticated');
 assert.match(routes, /path: '\/ads\/monitoring\/billing'[\s\S]*permission: 'ads\.billing\.view'/, 'route must be permission protected');
