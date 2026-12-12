@@ -114,18 +114,25 @@ try:
         (row for row in fresh_dashboard['accounts'] if row.get('accountId') == '197294383351924'),
         None,
     )
-    check('Rahmansha 9 keeps live Meta billing without an unverified copied threshold',
+    check('Rahmansha 9 uses its owner-verified threshold with live Meta billing',
           rahmansha_9 is not None
           and rahmansha_9.get('accountStatus') == 1
           and rahmansha_9.get('apiBalance') is not None
           and rahmansha_9.get('monitoringReady') is True
-          and rahmansha_9.get('projectionReady') is False
+          and rahmansha_9.get('projectionReady') is True
           and rahmansha_9.get('businessManagerName') == 'rahmanshafashion'
-          and (rahmansha_9.get('config') or {}).get('billingThreshold', 0) == 0
-          and (rahmansha_9.get('config') or {}).get('billingDay') is None
-          and rahmansha_9.get('remainingAmount') is None
+          and (rahmansha_9.get('config') or {}).get('billingThreshold') == 7_372_872
+          and (rahmansha_9.get('config') or {}).get('billingDay') == 14
+          and rahmansha_9.get('remainingAmount') == max(
+              7_372_872 - rahmansha_9.get('apiBalance'), 0,
+          )
           and rahmansha_9.get('healthStatus') == 'safe'
           and rahmansha_9.get('balanceSource') == 'meta_api')
+    check('threshold remaining balance equals verified threshold minus current Meta bill',
+          rahmansha_9 is not None
+          and rahmansha_9.get('remainingAmount') == max(
+              7_372_872 - rahmansha_9.get('apiBalance'), 0,
+          ))
     live_accounts = [row for row in fresh_dashboard['accounts'] if row.get('liveError') is None]
     print('INFO live_accounts=' + str(len(live_accounts)) + ' total_accounts=' + str(len(fresh_dashboard['accounts'])))
     if fresh_dashboard.get('providerError'):
@@ -168,29 +175,6 @@ try:
           and float(prepaid['remainingAmount']) == 3_000_000)
 
     threshold_candidates = [row for row in refreshed['accounts'] if row.get('apiBalance') is not None]
-    if threshold_candidates:
-        target = threshold_candidates[0]
-        target_id = target['accountId']
-        created_account_ids.append(target_id)
-        threshold = float(target['apiBalance']) + 5_000_000
-        call('POST', prefix + '/configs/' + target_id, owner, json={
-            'adAccountName': target['accountName'],
-            'businessManagerId': target.get('businessManagerId'),
-            'businessManagerName': target.get('businessManagerName'),
-            'billingModel': 'threshold',
-            'billingThreshold': threshold,
-            'trackingStartedAt': today,
-            'minimumBalance': 1_000_000,
-            'warningDays': 3,
-            'criticalDays': 1,
-            'notes': marker,
-        })
-        threshold_dashboard = call('GET', prefix + '/dashboard', owner)
-        threshold_row = next(row for row in threshold_dashboard['accounts'] if row['accountId'] == target_id)
-        check('threshold remaining balance equals manual threshold minus current Meta bill',
-              abs(float(threshold_row['remainingAmount']) - 5_000_000) < 0.01)
-    else:
-        print('SKIP live threshold formula: Meta did not expose current bill for any UAT-visible account')
 
     synced = call('POST', prefix + '/sync', owner)
     history = call('GET', prefix + '/history/' + synthetic_id, owner)

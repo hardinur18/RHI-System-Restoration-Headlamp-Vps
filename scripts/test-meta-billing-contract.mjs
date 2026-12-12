@@ -13,6 +13,10 @@ const rahmanshaProjectionReset = readFileSync(
   new URL('../supabase/migrations/202612121100_reset_unverified_rahmansha9_projection.sql', import.meta.url),
   'utf8',
 );
+const rahmanshaProjectionVerified = readFileSync(
+  new URL('../supabase/migrations/202612121200_verify_rahmansha9_projection.sql', import.meta.url),
+  'utf8',
+);
 const backend = readFileSync(new URL('../supabase/functions/server/meta_billing.tsx', import.meta.url), 'utf8');
 const server = readFileSync(new URL('../supabase/functions/server/index.tsx', import.meta.url), 'utf8');
 const page = readFileSync(new URL('../src/app/pages/ads/MetaBillingMonitoringPage.tsx', import.meta.url), 'utf8');
@@ -30,6 +34,9 @@ assert.match(rahmanshaProjectionMigration, /where source\.ad_account_id = '16654
 assert.match(rahmanshaProjectionMigration, /'rahmanshafashion'/, 'the shared projection template must be limited to the real rahmanshafashion BM');
 assert.match(rahmanshaProjectionReset, /billing_threshold = 0/, 'an unverified copied threshold must not remain active');
 assert.match(rahmanshaProjectionReset, /billing_day = null/, 'an unverified copied billing day must not remain active');
+assert.match(rahmanshaProjectionVerified, /billing_threshold = 7372872/, 'Rahmansha 9 must use its owner-verified payment threshold');
+assert.match(rahmanshaProjectionVerified, /billing_day = 14/, 'Rahmansha 9 must use its owner-verified billing date');
+assert.doesNotMatch(rahmanshaProjectionVerified, /billing_threshold = 4829350/, 'the Meta daily spending limit must never become the payment threshold');
 
 assert.match(server, /is_prepay_account,balance,amount_spent,spend_cap,funding_source_details/, 'billing fields must be read from Meta on the server');
 assert.match(server, /type !== 20/, 'only Meta STORED_BALANCE may be treated as direct prepaid balance');
