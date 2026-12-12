@@ -15,9 +15,16 @@ Targetnya adalah seluruh akses bisnis Meta yang benar-benar dipakai RHI Systemâ€
 - Webhook aktif untuk Page/Messenger, Instagram, dan WhatsApp Business.
 - RHI sudah memiliki inbox omnichannel, penyimpanan webhook, Ads/Lead/Catalog integration, CRM, dan event conversion.
 - Draft App Review `1629117441563625` baru memuat lima permission: `instagram_business_basic`, `instagram_business_manage_messages`, `business_management`, `ads_read`, dan `ads_management`.
-- URL legal lama di apex `polesheadlamp.id` gagal TLS. Dokumen legal publik baru disiapkan pada route statis `/privacy-policy`, `/terms-of-service`, dan `/data-deletion`.
+- URL legal lama di apex `polesheadlamp.id` gagal TLS. Dokumen legal publik baru disiapkan sebagai file statis di host produksi RHI.
 - Form Data Handling salah menyatakan tidak ada processor. Faktanya arsitektur menggunakan penyedia infrastruktur dan harus dideklarasikan dengan benar.
 - Branch ini menambahkan modul Creator Discovery Facebook + Instagram dan Creator Partnership Messaging. Shortlist, partnership-permission manager, partnership creative builder, serta content operations tetap menjadi gate sebelum seluruh Gelombang 2 diajukan.
+
+## Arsitektur produksi yang menjadi sumber kebenaran
+
+- Frontend, gateway API, PostgreSQL, Auth, Storage, Realtime, Edge Functions, webhook Meta, dan scheduler produksi berjalan pada VPS Hostinger RHI (`rhi.polesheadlamp.id` dan `api-rhi.polesheadlamp.id`).
+- Cutover operasional ke VPS selesai pada 10 November 2026. Project Supabase cloud lama dibekukan read-only dan hanya dipertahankan sebagai sumber pemulihan sementara; project lama tidak boleh menerima transaksi baru.
+- Modul Creator Marketplace memakai URL dan service-role runtime pada VPS. Catatan idempotensi serta audit pesan ditulis ke `kv_store_f781cd00` di PostgreSQL RHI Hostinger, bukan ke database cloud lama.
+- Perubahan produksi harus berbasis repo `RHI-System-Restoration-Headlamp-Vps`, branch `chore/vps-isolated-migration`. Repo aplikasi lama bukan target deploy produksi.
 
 ## Gelombang 1 â€” Core Ads, CRM, dan Omnichannel
 
@@ -150,7 +157,7 @@ Kontrol minimum:
 
 - Processor/service provider access: **Yes**.
 - Controller: nama bisnis legal/operasional yang benar; jangan menggunakan nama akun secara otomatis bila bukan nama badan/usaha.
-- Processor yang perlu dideklarasikan sesuai implementasi nyata: Meta; Supabase; Hostinger/VPS; Cloudflare; Kirimdev untuk koneksi WhatsApp; penyimpanan/backup yang aktif; dan penyedia AI hanya setelah fitur AI diaktifkan.
+- Processor yang perlu dideklarasikan sesuai implementasi nyata: Meta; Hostinger/VPS sebagai host utama; Supabase selama salinan cloud pemulihan masih menyimpan data; Kirimdev untuk koneksi WhatsApp; Google Drive/penyimpanan backup yang aktif; dan penyedia AI hanya setelah fitur AI diaktifkan. Cloudflare hanya dicantumkan jika proxy/CDN diaktifkan dan benar-benar memproses trafik aplikasi, bukan semata-mata DNS.
 - Tujuan: CRM, customer support, messaging, ads measurement/management, creator collaboration, security, dan operations.
 - Data minimization, access control, deletion, incident response, dan review permintaan pemerintah harus dijelaskan konsisten dengan kebijakan publik.
 
@@ -158,12 +165,12 @@ Kontrol minimum:
 
 Sesudah deploy, gunakan URL HTTPS publik tanpa login:
 
-- Privacy Policy: `https://polesheadlamp-id.pages.dev/privacy-policy`
-- Terms: `https://polesheadlamp-id.pages.dev/terms-of-service`
-- Data Deletion: `https://polesheadlamp-id.pages.dev/data-deletion`
-- Site URL sementara: `https://polesheadlamp-id.pages.dev/`
+- Privacy Policy: `https://rhi.polesheadlamp.id/legal/privacy.html`
+- Terms: `https://rhi.polesheadlamp.id/legal/terms.html`
+- Data Deletion: `https://rhi.polesheadlamp.id/legal/data-deletion.html`
+- Site URL: `https://rhi.polesheadlamp.id/`
 
-Custom domain `polesheadlamp.id` baru dipakai lagi setelah DNS dan TLS apex valid. Hapus domain Meta generik (`developers.facebook.com`, `facebook.com`, `www.facebook.com`, `web.facebook.com`) dari App Domains karena bukan domain milik RHI.
+Domain apex `polesheadlamp.id` baru dipakai setelah DNS dan TLS apex valid. Hapus domain Meta generik (`developers.facebook.com`, `facebook.com`, `www.facebook.com`, `web.facebook.com`) dari App Domains karena bukan domain milik RHI.
 
 ## Gate sebelum perubahan App Dashboard
 
