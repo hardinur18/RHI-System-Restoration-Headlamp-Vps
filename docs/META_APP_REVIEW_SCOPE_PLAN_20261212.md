@@ -85,10 +85,11 @@ Ini mencakup permintaan Facebook Creator Marketplace dan Instagram Creator Marke
 ### Discovery dan marketplace
 
 - `instagram_creator_marketplace_discovery`
+- `facebook_creator_marketplace_discovery`
 - `instagram_creator_marketplace_messaging`
 - Instagram Public Content Access
 
-Catatan: implementasi utama memakai Creator Discovery API terpadu dengan `platform=any`, sehingga scope `instagram_creator_marketplace_discovery` dapat mengembalikan creator Facebook dan Instagram. Scope lama `facebook_creator_marketplace_discovery` hanya diajukan bila dashboard aplikasi tetap mewajibkannya untuk endpoint Facebook Creator Discovery lama atau ada field bisnis yang tidak tersedia melalui endpoint terpadu. Ini menghindari permintaan scope duplikat tanpa menghilangkan pencarian creator Facebook.
+Catatan: implementasi utama memakai Creator Discovery API dengan `platform=any`, `facebook`, `instagram`, atau `both`. Karena App Dashboard aplikasi aktif menampilkan `facebook_creator_marketplace_discovery` dan `instagram_creator_marketplace_discovery` sebagai permission terpisah, keduanya diajukan dengan rekaman yang menunjukkan filter platform serta hasil Facebook dan Instagram. Hal ini menghindari ketidakjelasan bagi reviewer tentang akses discovery lintas platform.
 
 ### Branded content dan partnership ads
 

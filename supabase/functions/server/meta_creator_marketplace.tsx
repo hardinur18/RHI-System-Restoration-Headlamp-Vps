@@ -247,6 +247,7 @@ app.get("/readiness", async (c) => {
     tokenSource: credential.source,
     requiredScopes: [
       "instagram_creator_marketplace_discovery",
+      "facebook_creator_marketplace_discovery",
       "instagram_basic",
       "pages_manage_metadata",
       "pages_show_list",
