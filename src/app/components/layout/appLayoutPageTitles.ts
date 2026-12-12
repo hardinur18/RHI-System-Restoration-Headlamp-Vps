@@ -20,6 +20,7 @@ const APP_LAYOUT_PAGE_TITLES: Partial<Record<string, string>> = {
   'ads-monitoring-diagnostics': 'Ads Monitoring / Diagnostik',
   'ads-monitoring-openclaw': 'Ads Monitoring / OpenClaw',
   'ads-monitoring-action-sandbox': 'Ads Monitoring / Simulasi Aksi',
+  'creator-marketplace': 'Creator Marketplace',
   'conversation-center': 'Pusat Percakapan',
   'conversation-live-inbox': 'Pusat Percakapan / Kotak Masuk Live',
   'conversation-automation': 'Pusat Percakapan / Bot & Automasi',

@@ -448,6 +448,14 @@ export const ADS_MONITORING_APP_ROUTES: AppRouteDefinition[] = [
     access: 'permission',
     permission: 'monitoring.marketing.view',
   },
+  {
+    id: 'creator-marketplace',
+    tabId: 'creator-marketplace',
+    path: '/ads/creator-marketplace',
+    title: 'Creator Marketplace',
+    access: 'permission',
+    permission: 'monitoring.marketing.view',
+  },
 ];
 
 export const CONVERSATION_APP_ROUTES: AppRouteDefinition[] = [
