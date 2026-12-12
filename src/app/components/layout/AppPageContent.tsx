@@ -117,6 +117,10 @@ const AdsMonitoringActionSandboxPage = React.lazy(() =>
   import('../../pages/ads/AdsMonitoringActionSandboxPage').then((module) => ({ default: module.AdsMonitoringActionSandboxPage })),
 );
 
+const CreatorMarketplacePage = React.lazy(() =>
+  import('../../pages/ads/CreatorMarketplacePage').then((module) => ({ default: module.CreatorMarketplacePage })),
+);
+
 const ConversationLiveInboxPage = React.lazy(() =>
   import('../../pages/conversations/ConversationLiveInboxPage').then((module) => ({ default: module.ConversationLiveInboxPage })),
 );
@@ -217,6 +221,8 @@ export function AppPageContent({ activeTab, currentRole, resolvedDashboardViewMo
         return <AdsMonitoringOpenClawPage />;
       case 'ads-monitoring-action-sandbox':
         return <AdsMonitoringActionSandboxPage />;
+      case 'creator-marketplace':
+        return <CreatorMarketplacePage />;
       case 'conversation-center':
       case 'conversation-live-inbox':
         return <ConversationLiveInboxPage />;
