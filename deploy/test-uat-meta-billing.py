@@ -104,28 +104,34 @@ try:
           and fresh_response.headers.get('Cache-Control') == 'private, no-store, max-age=0'
           and fresh_dashboard.get('cacheStatus') == 'miss')
     rahmansha_10 = next(
-        (row for row in dashboard['accounts'] if row.get('accountId') == '1665402543989611'),
+        (row for row in fresh_dashboard['accounts'] if row.get('accountId') == '1665402543989611'),
         None,
     )
     check('configured Rahmansha 10 remains visible in an actionable billing state',
           rahmansha_10 is not None
           and rahmansha_10.get('accountStatus') in (1, 3, 8, 9))
     rahmansha_9 = next(
-        (row for row in dashboard['accounts'] if row.get('accountId') == '197294383351924'),
+        (row for row in fresh_dashboard['accounts'] if row.get('accountId') == '197294383351924'),
         None,
     )
-    check('active Rahmansha 9 uses live payment health without manual threshold',
+    check('Rahmansha 9 uses the rahmanshafashion projection template with live Meta billing',
           rahmansha_9 is not None
           and rahmansha_9.get('accountStatus') == 1
           and rahmansha_9.get('apiBalance') is not None
           and rahmansha_9.get('monitoringReady') is True
-          and rahmansha_9.get('projectionReady') is False
+          and rahmansha_9.get('projectionReady') is True
+          and rahmansha_9.get('businessManagerName') == 'rahmanshafashion'
+          and rahmansha_9.get('config', {}).get('billingThreshold') == 5_366_340
+          and rahmansha_9.get('config', {}).get('billingDay') == 31
+          and rahmansha_9.get('remainingAmount') == max(
+              5_366_340 - rahmansha_9.get('apiBalance'), 0,
+          )
           and rahmansha_9.get('healthStatus') == 'safe'
           and rahmansha_9.get('balanceSource') == 'meta_api')
-    live_accounts = [row for row in dashboard['accounts'] if row.get('liveError') is None]
-    print('INFO live_accounts=' + str(len(live_accounts)) + ' total_accounts=' + str(len(dashboard['accounts'])))
-    if dashboard.get('providerError'):
-        print('INFO provider_error=' + str(dashboard['providerError']))
+    live_accounts = [row for row in fresh_dashboard['accounts'] if row.get('liveError') is None]
+    print('INFO live_accounts=' + str(len(live_accounts)) + ' total_accounts=' + str(len(fresh_dashboard['accounts'])))
+    if fresh_dashboard.get('providerError'):
+        print('INFO provider_error=' + str(fresh_dashboard['providerError']))
 
     synthetic_id = '999' + ''.join(str(secrets.randbelow(10)) for _ in range(12))
     created_account_ids.append(synthetic_id)

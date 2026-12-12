@@ -5,6 +5,10 @@ const migration = readFileSync(
   new URL('../supabase/migrations/202612071200_meta_billing_monitoring.sql', import.meta.url),
   'utf8',
 );
+const rahmanshaProjectionMigration = readFileSync(
+  new URL('../supabase/migrations/202612121000_rahmansha_bm_projection_template.sql', import.meta.url),
+  'utf8',
+);
 const backend = readFileSync(new URL('../supabase/functions/server/meta_billing.tsx', import.meta.url), 'utf8');
 const server = readFileSync(new URL('../supabase/functions/server/index.tsx', import.meta.url), 'utf8');
 const page = readFileSync(new URL('../src/app/pages/ads/MetaBillingMonitoringPage.tsx', import.meta.url), 'utf8');
@@ -17,6 +21,9 @@ assert.match(migration, /create table if not exists public\.meta_balance_topups/
 assert.match(migration, /create table if not exists public\.meta_billing_snapshots/, 'monitoring snapshots must be persisted');
 assert.match(migration, /enable row level security/g, 'billing tables must use RLS');
 assert.match(migration, /revoke all on public\.meta_billing_configs from anon, authenticated/, 'clients must not bypass the server API');
+assert.match(rahmanshaProjectionMigration, /'197294383351924'/, 'Rahmansha 9 must have a durable projection configuration');
+assert.match(rahmanshaProjectionMigration, /where source\.ad_account_id = '1665402543989611'/, 'Rahmansha 9 must inherit the reviewed Rahmansha 10 projection template');
+assert.match(rahmanshaProjectionMigration, /'rahmanshafashion'/, 'the shared projection template must be limited to the real rahmanshafashion BM');
 
 assert.match(server, /is_prepay_account,balance,amount_spent,spend_cap,funding_source_details/, 'billing fields must be read from Meta on the server');
 assert.match(server, /type !== 20/, 'only Meta STORED_BALANCE may be treated as direct prepaid balance');
