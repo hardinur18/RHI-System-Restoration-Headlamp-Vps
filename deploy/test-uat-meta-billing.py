@@ -114,18 +114,16 @@ try:
         (row for row in fresh_dashboard['accounts'] if row.get('accountId') == '197294383351924'),
         None,
     )
-    check('Rahmansha 9 uses the rahmanshafashion projection template with live Meta billing',
+    check('Rahmansha 9 keeps live Meta billing without an unverified copied threshold',
           rahmansha_9 is not None
           and rahmansha_9.get('accountStatus') == 1
           and rahmansha_9.get('apiBalance') is not None
           and rahmansha_9.get('monitoringReady') is True
-          and rahmansha_9.get('projectionReady') is True
+          and rahmansha_9.get('projectionReady') is False
           and rahmansha_9.get('businessManagerName') == 'rahmanshafashion'
-          and rahmansha_9.get('config', {}).get('billingThreshold') == 5_366_340
-          and rahmansha_9.get('config', {}).get('billingDay') == 31
-          and rahmansha_9.get('remainingAmount') == max(
-              5_366_340 - rahmansha_9.get('apiBalance'), 0,
-          )
+          and (rahmansha_9.get('config') or {}).get('billingThreshold', 0) == 0
+          and (rahmansha_9.get('config') or {}).get('billingDay') is None
+          and rahmansha_9.get('remainingAmount') is None
           and rahmansha_9.get('healthStatus') == 'safe'
           and rahmansha_9.get('balanceSource') == 'meta_api')
     live_accounts = [row for row in fresh_dashboard['accounts'] if row.get('liveError') is None]
