@@ -69,6 +69,17 @@ type CreatorMarketplaceRecord = {
   };
 };
 
+type InstagramPublicContentRecord = {
+  id?: string;
+  caption?: string;
+  media_type?: string;
+  media_url?: string;
+  permalink?: string;
+  timestamp?: string;
+  like_count?: number;
+  comments_count?: number;
+};
+
 function resolveCreatorPageCredential() {
   if (META_CREATOR_PAGE_ACCESS_TOKEN) {
     return {
@@ -264,10 +275,116 @@ app.get("/readiness", async (c) => {
       pageId: credential.pageId,
       guardrail: "Pesan partnership hanya dikirim setelah tindakan eksplisit manusia; tidak ada bulk-send.",
     },
+    publicContent: {
+      ok: Boolean(credential.accessToken && igUserId),
+      requiredScopes: ["instagram_basic", "pages_read_engagement", "Instagram Public Content Access"],
+      guardrail: "Konten publik hanya dipakai untuk riset hashtag dan inspirasi kreatif internal; tidak ada profiling individu atau penjualan ulang data.",
+    },
     notes: credential.accessToken && igUserId
       ? "Credential server-side tersedia. Hasil nyata tetap memerlukan Advanced Access dan brand eligibility."
       : "Page access token atau Instagram business user ID Creator Marketplace belum lengkap.",
   });
+});
+
+app.get("/public-content/hashtag-search", async (c) => {
+  const access = await requireCreatorAccess(c);
+  if (access.error) return access.error;
+
+  const credential = resolveCreatorPageCredential();
+  const igUserId = META_IG_USER_ID || META_IG_ACCOUNT_ID;
+  if (!credential.accessToken || !igUserId) {
+    return c.json({
+      error: "Credential Instagram Public Content belum lengkap di server.",
+      code: "INSTAGRAM_PUBLIC_CONTENT_NOT_CONFIGURED",
+    }, 503);
+  }
+
+  const hashtag = normalizeText(c.req.query("hashtag"), 80)
+    .replace(/^#+/, "")
+    .replace(/[^\p{L}\p{N}_]/gu, "");
+  const limit = normalizeLimit(c.req.query("limit"));
+  if (!hashtag) {
+    return c.json({ error: "Hashtag wajib diisi tanpa spasi atau simbol lain." }, 400);
+  }
+
+  try {
+    const searchUrl = new URL(
+      `https://graph.facebook.com/${META_GRAPH_VERSION}/${encodeURIComponent(igUserId)}/ig_hashtag_search`,
+    );
+    searchUrl.searchParams.set("user_id", igUserId);
+    searchUrl.searchParams.set("q", hashtag);
+    searchUrl.searchParams.set("access_token", credential.accessToken);
+    const proof = await createAppSecretProof(credential.accessToken);
+    if (proof) searchUrl.searchParams.set("appsecret_proof", proof);
+
+    const searchPayload = await fetchMetaJson(searchUrl.toString());
+    const hashtagId = Array.isArray(searchPayload?.data) ? searchPayload.data[0]?.id : null;
+    if (!hashtagId) {
+      return c.json({
+        source: "instagram-public-content",
+        generatedAt: new Date().toISOString(),
+        hashtag,
+        hashtagId: null,
+        media: [],
+      });
+    }
+
+    const mediaUrl = new URL(
+      `https://graph.facebook.com/${META_GRAPH_VERSION}/${encodeURIComponent(hashtagId)}/recent_media`,
+    );
+    mediaUrl.searchParams.set("user_id", igUserId);
+    mediaUrl.searchParams.set(
+      "fields",
+      "id,caption,media_type,media_url,permalink,timestamp,like_count,comments_count",
+    );
+    mediaUrl.searchParams.set("limit", String(limit));
+    mediaUrl.searchParams.set("access_token", credential.accessToken);
+    if (proof) mediaUrl.searchParams.set("appsecret_proof", proof);
+
+    const mediaPayload = await fetchMetaJson(mediaUrl.toString());
+    const media = Array.isArray(mediaPayload?.data)
+      ? mediaPayload.data.map((item: InstagramPublicContentRecord) => ({
+          id: item.id || null,
+          caption: item.caption || "",
+          mediaType: item.media_type || null,
+          mediaUrl: item.media_url || null,
+          permalink: item.permalink || null,
+          timestamp: item.timestamp || null,
+          likeCount: Number.isFinite(Number(item.like_count)) ? Number(item.like_count) : null,
+          commentsCount: Number.isFinite(Number(item.comments_count)) ? Number(item.comments_count) : null,
+        }))
+      : [];
+
+    return c.json({
+      source: "instagram-public-content",
+      generatedAt: new Date().toISOString(),
+      hashtag,
+      hashtagId,
+      media,
+      paging: {
+        before: mediaPayload?.paging?.cursors?.before || null,
+        after: mediaPayload?.paging?.cursors?.after || null,
+        hasNext: Boolean(mediaPayload?.paging?.next),
+      },
+      metadata: {
+        purpose: "Riset hashtag untuk Creative Lab internal",
+        realDataRequiresAdvancedAccess: true,
+      },
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Instagram Public Content request gagal.";
+    const normalized = message.toLowerCase();
+    const permissionRelated = normalized.includes("permission") || normalized.includes("access");
+    return c.json({
+      error: message,
+      code: permissionRelated
+        ? "INSTAGRAM_PUBLIC_CONTENT_PERMISSION_REQUIRED"
+        : "INSTAGRAM_PUBLIC_CONTENT_UPSTREAM_ERROR",
+      nextAction: permissionRelated
+        ? "Selesaikan App Review untuk Instagram Public Content Access."
+        : "Periksa Instagram business account, token, dan hashtag.",
+    }, permissionRelated ? 403 : 502);
+  }
 });
 
 app.get("/creators", async (c) => {

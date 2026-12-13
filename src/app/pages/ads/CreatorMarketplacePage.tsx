@@ -20,9 +20,11 @@ import {
   CreatorMarketplaceReadiness,
   CreatorPartnershipConversation,
   CreatorPlatform,
+  InstagramPublicContentItem,
   fetchCreatorPartnershipConversations,
   fetchCreatorMarketplaceReadiness,
   searchCreatorMarketplace,
+  searchInstagramPublicContent,
   sendCreatorPartnershipMessage,
 } from '@/app/services/metaCreatorMarketplaceService';
 
@@ -147,6 +149,10 @@ export function CreatorMarketplacePage() {
   const [messageStatus, setMessageStatus] = useState<string | null>(null);
   const [conversations, setConversations] = useState<CreatorPartnershipConversation[]>([]);
   const [loadingConversations, setLoadingConversations] = useState(false);
+  const [hashtag, setHashtag] = useState('detailingmobil');
+  const [publicContent, setPublicContent] = useState<InstagramPublicContentItem[]>([]);
+  const [loadingPublicContent, setLoadingPublicContent] = useState(false);
+  const [publicContentStatus, setPublicContentStatus] = useState<string | null>(null);
 
   useEffect(() => {
     void fetchCreatorMarketplaceReadiness()
@@ -219,6 +225,30 @@ export function CreatorMarketplacePage() {
       setMessageStatus(requestError instanceof Error ? requestError.message : 'Percakapan partnership gagal dimuat.');
     } finally {
       setLoadingConversations(false);
+    }
+  };
+
+  const handlePublicContentSearch = async (event: FormEvent) => {
+    event.preventDefault();
+    const normalizedHashtag = hashtag.trim().replace(/^#+/, '');
+    if (!normalizedHashtag) return;
+    setLoadingPublicContent(true);
+    setPublicContentStatus(null);
+    try {
+      const response = await searchInstagramPublicContent({ hashtag: normalizedHashtag, limit: 9 });
+      setPublicContent(response.media);
+      setPublicContentStatus(
+        response.media.length > 0
+          ? `${response.media.length} konten publik terbaru dimuat untuk riset Creative Lab.`
+          : 'Hashtag valid, tetapi belum ada konten yang dapat ditampilkan untuk akun uji ini.',
+      );
+    } catch (requestError) {
+      setPublicContent([]);
+      setPublicContentStatus(
+        requestError instanceof Error ? requestError.message : 'Riset hashtag Instagram gagal.',
+      );
+    } finally {
+      setLoadingPublicContent(false);
     }
   };
 
@@ -312,8 +342,66 @@ export function CreatorMarketplacePage() {
                 {readiness.messaging.requiredScopes.map((scope) => <Badge key={scope} variant="outline">{scope}</Badge>)}
               </div>
             </div>
+            <div className="mt-3 border-t border-slate-200 pt-3 dark:border-slate-700">
+              <strong className="text-slate-900 dark:text-slate-100">Instagram Public Content:</strong>{' '}
+              {readiness.publicContent.ok ? 'credential server siap.' : 'Instagram user/token belum lengkap.'}{' '}
+              {readiness.publicContent.guardrail}
+              <div className="mt-2 flex flex-wrap gap-2">
+                {readiness.publicContent.requiredScopes.map((scope) => <Badge key={scope} variant="outline">{scope}</Badge>)}
+              </div>
+            </div>
           </div>
         ) : null}
+
+        <Card className="border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <form onSubmit={handlePublicContentSearch} className="p-5">
+            <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+              <div className="max-w-2xl">
+                <h2 className="font-semibold text-slate-950 dark:text-slate-100">Instagram Public Content Research</h2>
+                <p className="mt-1 text-sm leading-6 text-slate-500 dark:text-slate-400">
+                  Cari konten publik berdasarkan hashtag untuk inspirasi Creative Lab. Data hanya dipakai internal dan tidak untuk profiling individu.
+                </p>
+              </div>
+              <div className="flex w-full gap-2 lg:w-auto">
+                <label className="sr-only" htmlFor="public-hashtag">Hashtag Instagram</label>
+                <input
+                  id="public-hashtag"
+                  value={hashtag}
+                  onChange={(event) => setHashtag(event.target.value)}
+                  placeholder="detailingmobil"
+                  className="h-10 min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 text-sm outline-none ring-blue-500 transition focus:ring-2 dark:border-slate-700 dark:bg-slate-950 lg:w-64"
+                />
+                <Button type="submit" variant="outline" disabled={loadingPublicContent || readiness?.publicContent.ok === false}>
+                  {loadingPublicContent ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Search className="mr-2 h-4 w-4" />}
+                  Riset hashtag
+                </Button>
+              </div>
+            </div>
+            {publicContentStatus ? (
+              <p className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-600 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-300">
+                {publicContentStatus}
+              </p>
+            ) : null}
+            {publicContent.length > 0 ? (
+              <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {publicContent.map((item, index) => (
+                  <a
+                    key={item.id || index}
+                    href={item.permalink || '#'}
+                    target={item.permalink ? '_blank' : undefined}
+                    rel="noreferrer"
+                    className="rounded-xl border border-slate-200 p-3 text-sm text-slate-600 transition hover:border-blue-300 dark:border-slate-700 dark:text-slate-300"
+                  >
+                    <div className="line-clamp-3 min-h-16">{item.caption || '[Konten tanpa caption]'}</div>
+                    <div className="mt-3 text-xs text-slate-500">
+                      {item.mediaType || 'MEDIA'} · {item.likeCount ?? 0} suka · {item.commentsCount ?? 0} komentar
+                    </div>
+                  </a>
+                ))}
+              </div>
+            ) : null}
+          </form>
+        </Card>
 
         {selectedCreator ? (
           <Card className="border-blue-200 bg-white shadow-sm dark:border-blue-900 dark:bg-slate-900">

@@ -43,6 +43,39 @@ export type CreatorMarketplaceReadiness = {
     pageId: string | null;
     guardrail: string;
   };
+  publicContent: {
+    ok: boolean;
+    requiredScopes: string[];
+    guardrail: string;
+  };
+};
+
+export type InstagramPublicContentItem = {
+  id: string | null;
+  caption: string;
+  mediaType: string | null;
+  mediaUrl: string | null;
+  permalink: string | null;
+  timestamp: string | null;
+  likeCount: number | null;
+  commentsCount: number | null;
+};
+
+export type InstagramPublicContentResponse = {
+  source: 'instagram-public-content';
+  generatedAt: string;
+  hashtag: string;
+  hashtagId: string | null;
+  media: InstagramPublicContentItem[];
+  paging?: {
+    before: string | null;
+    after: string | null;
+    hasNext: boolean;
+  };
+  metadata?: {
+    purpose: string;
+    realDataRequiresAdvancedAccess: boolean;
+  };
 };
 
 export type CreatorMarketplaceSearchResponse = {
@@ -111,6 +144,17 @@ export function searchCreatorMarketplace(params: {
     timeoutMs: 20_000,
     timeoutMessage: 'Pencarian Creator Marketplace terlalu lama. Coba ulang.',
   });
+}
+
+export function searchInstagramPublicContent(params: { hashtag: string; limit?: number }) {
+  return makeServerApi.get<InstagramPublicContentResponse>(
+    '/meta/creator-marketplace/public-content/hashtag-search',
+    {
+      query: params,
+      timeoutMs: 20_000,
+      timeoutMessage: 'Riset hashtag Instagram terlalu lama. Coba ulang.',
+    },
+  );
 }
 
 export function fetchCreatorPartnershipConversations(params: {
