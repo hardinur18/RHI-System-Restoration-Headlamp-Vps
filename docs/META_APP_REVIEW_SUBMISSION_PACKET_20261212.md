@@ -8,7 +8,7 @@ Tanggal audit: 12 Desember 2026 (Asia/Jakarta)
 - Status aplikasi: diterbitkan
 - Verifikasi bisnis: terverifikasi
 - Tindakan wajib di App Dashboard: 0
-- Draft submission: `1629117441563625` (belum dikirim)
+- Submission: `1629117441563625` — **Sedang dalam proses peninjauan** (diverifikasi 14 Desember 2026)
 - Produksi: `https://rhi.polesheadlamp.id/`
 - API produksi: `https://api-rhi.polesheadlamp.id/`
 - Source of truth: PostgreSQL RHI di VPS Hostinger
@@ -16,6 +16,34 @@ Tanggal audit: 12 Desember 2026 (Asia/Jakarta)
 ## Prinsip pengajuan
 
 Jangan mengirim seluruh permission dalam satu submission spekulatif. Setiap permission harus memiliki fungsi yang hidup, akun/aset uji, instruksi reproduksi, serta rekaman layar yang memperlihatkan tindakan di RHI dan hasil di Meta. Pengajuan dibagi per gelombang agar kegagalan fitur eksperimen tidak menggagalkan fungsi operasional inti.
+
+Submission aktif tidak boleh diubah atau ditarik selama review hanya untuk menambahkan permission baru. Paket berikutnya disiapkan terpisah dan dikirim setelah Meta menyelesaikan submission `1629117441563625`.
+
+### Isi submission aktif (23 item)
+
+- `leads_retrieval`
+- `pages_user_timezone`
+- `pages_user_locale`
+- `pages_user_gender`
+- `facebook_creator_marketplace_discovery`
+- `instagram_creator_marketplace_discovery`
+- `instagram_basic`
+- `instagram_manage_messages`
+- `pages_manage_metadata`
+- `pages_show_list`
+- `pages_read_engagement`
+- `pages_manage_ads`
+- `whatsapp_business_messaging`
+- `whatsapp_business_management`
+- `whatsapp_business_manage_events`
+- `pages_messaging`
+- `instagram_business_basic`
+- `instagram_business_manage_messages`
+- `business_management`
+- `ads_read`
+- `ads_management`
+- Instagram Public Content Access
+- Marketing API Access Tier
 
 ## Gelombang 1 — Operasional inti
 

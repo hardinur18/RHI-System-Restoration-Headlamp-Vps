@@ -5,6 +5,8 @@ App: `polesheadlamp.id`
 App ID: `1629095461565823`
 Business: `rahmanshafashion` (`329276652382022`)
 
+Pembaruan 14 Desember 2026: submission `1629117441563625` sudah dikirim dan berstatus **Sedang dalam proses peninjauan**. Submission ini tidak dapat diedit selama review. Endpoint bukti owned-content Gelombang 2 sudah aktif di produksi pada `/ads/meta-content-review`; permission tambahan tetap menunggu submission aktif selesai agar paket yang sedang ditinjau tidak terganggu.
+
 ## Keputusan utama
 
 Targetnya adalah seluruh akses bisnis Meta yang benar-benar dipakai RHI System—bukan meminta setiap permission Meta tanpa fitur. Meta menilai setiap permission melalui fungsi yang hidup, langkah uji, dan rekaman layar. Permission yang belum memiliki fungsi reviewer-demonstrable dipisahkan ke gelombang berikutnya agar tidak menggagalkan paket inti.
@@ -14,7 +16,7 @@ Targetnya adalah seluruh akses bisnis Meta yang benar-benar dipakai RHI System�
 - App aktif dan business sudah verified.
 - Webhook aktif untuk Page/Messenger, Instagram, dan WhatsApp Business.
 - RHI sudah memiliki inbox omnichannel, penyimpanan webhook, Ads/Lead/Catalog integration, CRM, dan event conversion.
-- Draft App Review `1629117441563625` baru memuat lima permission: `instagram_business_basic`, `instagram_business_manage_messages`, `business_management`, `ads_read`, dan `ads_management`.
+- Submission App Review `1629117441563625` sudah dikirim dengan 23 permission/feature dan sedang ditinjau Meta.
 - URL legal lama di apex `polesheadlamp.id` gagal TLS. Dokumen legal publik baru disiapkan sebagai file statis di host produksi RHI.
 - Form Data Handling salah menyatakan tidak ada processor. Faktanya arsitektur menggunakan penyedia infrastruktur dan harus dideklarasikan dengan benar.
 - Branch ini menambahkan modul Creator Discovery Facebook + Instagram dan Creator Partnership Messaging. Shortlist, partnership-permission manager, partnership creative builder, serta content operations tetap menjadi gate sebelum seluruh Gelombang 2 diajukan.
@@ -81,6 +83,15 @@ Permission/feature yang akan diajukan bersama karena fungsi dan bukti sudah ters
 ## Gelombang 2 — Creator Marketplace, Partnership Ads, dan Content Operations
 
 Ini mencakup permintaan Facebook Creator Marketplace dan Instagram Creator Marketplace.
+
+### Paket bukti read-only yang sudah production-ready
+
+- `pages_read_user_content`
+- `read_insights`
+- `instagram_manage_insights`
+- `catalog_management`
+
+RHI menampilkan Page milik bisnis, post Page, insight Page, akun/media/komentar/insight Instagram, serta katalog dan produk pada `/ads/meta-content-review`. Endpoint dibatasi permission internal `monitoring.marketing.view`, menolak akses anonim, hanya membaca aset yang dikonfigurasi server, dan tidak mengirim token atau app secret ke browser. Detail verifikasi ada di `docs/META_APP_REVIEW_WAVE_2_EVIDENCE_20261214.md`.
 
 ### Discovery dan marketplace
 
