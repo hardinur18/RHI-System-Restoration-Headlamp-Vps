@@ -3,13 +3,11 @@ import { useRouteError } from 'react-router';
 import { AlertTriangle, Home, RefreshCw } from 'lucide-react';
 import { Button } from './ui/button';
 import {
-  DOM_MUTATION_RELOAD_MARKER,
-  STALE_CHUNK_RELOAD_MARKER,
   isReactDomRemovalError,
   isStaleChunkError,
-  reloadOnce,
 } from '@/app/errors/recoverableErrors';
 import { getFriendlyErrorMessage, reportClientError } from '@/app/services/errorTelemetry';
+import { pwaUpdates } from '@/app/services/pwaUpdateService';
 
 const getRouteErrorMessage = (error: unknown) => {
   if (error instanceof Error) return error.message;
@@ -22,6 +20,7 @@ const getRouteErrorMessage = (error: unknown) => {
 export function RouteErrorBoundary() {
   const error = useRouteError();
   const [incidentId, setIncidentId] = useState<string | null>(null);
+  const [recovering, setRecovering] = useState(false);
   const message = getRouteErrorMessage(error);
   const isDomRemovalError = isReactDomRemovalError(error);
   const isChunkError = isStaleChunkError(error);
@@ -29,15 +28,20 @@ export function RouteErrorBoundary() {
   const isMasterDataProviderError = /useMasterData must be used within a MasterDataProvider/i.test(message);
 
   useEffect(() => {
-    if (isChunkError) {
-      reloadOnce(STALE_CHUNK_RELOAD_MARKER);
+    if (isRecoverableReloadError) pwaUpdates.requestReload();
+  }, [isRecoverableReloadError]);
+
+  const handleReload = async () => {
+    if (!isRecoverableReloadError) {
+      window.location.reload();
       return;
     }
 
-    if (isDomRemovalError) {
-      reloadOnce(DOM_MUTATION_RELOAD_MARKER);
-    }
-  }, [isChunkError, isDomRemovalError]);
+    setRecovering(true);
+    pwaUpdates.requestReload();
+    await pwaUpdates.apply();
+    setRecovering(false);
+  };
 
   const title = isMasterDataProviderError
     ? 'Konteks aplikasi belum siap'
@@ -77,9 +81,13 @@ export function RouteErrorBoundary() {
           {incidentId ? `Ref: ${incidentId}\n` : ''}
           {import.meta.env.DEV ? message : 'Detail error tersimpan di sesi browser.'}
         </code>
-        <Button className="mt-5 w-full" onClick={() => window.location.reload()}>
+        <Button className="mt-5 w-full" disabled={recovering} onClick={() => void handleReload()}>
           <RefreshCw className="mr-2 h-4 w-4" />
-          Muat Ulang
+          {recovering
+            ? 'Menyiapkan versi terbaru…'
+            : isRecoverableReloadError
+              ? 'Perbarui & Muat Ulang'
+              : 'Muat Ulang'}
         </Button>
         {!isRecoverableReloadError ? (
           <Button className="mt-3 w-full" variant="outline" onClick={() => window.location.assign('/dashboard/')}>

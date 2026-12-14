@@ -4,11 +4,9 @@ import App from './app/App'
 import { ErrorBoundary } from './app/components/ErrorBoundary'
 import { pwaUpdates, registerPwaUpdateService } from './app/services/pwaUpdateService'
 import {
-  DOM_MUTATION_RELOAD_MARKER,
   installReactDomMutationGuard,
   isReactDomRemovalError,
   isStaleChunkError,
-  reloadOnce,
 } from './app/errors/recoverableErrors'
 import { installGlobalErrorReportingHandlers } from './app/services/errorTelemetry'
 import './styles/theme.css'
@@ -80,14 +78,14 @@ if (typeof window !== 'undefined') {
     if (!isReactDomRemovalError(event.error || event.message)) return
 
     event.preventDefault()
-    reloadOnce(DOM_MUTATION_RELOAD_MARKER)
+    pwaUpdates.requestReload()
   })
 
   window.addEventListener('unhandledrejection', (event) => {
     if (!isReactDomRemovalError(event.reason)) return
 
     event.preventDefault()
-    reloadOnce(DOM_MUTATION_RELOAD_MARKER)
+    pwaUpdates.requestReload()
   })
 
   if (!isLocalDev && import.meta.env.PROD) {

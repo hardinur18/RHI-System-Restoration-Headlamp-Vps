@@ -56,9 +56,18 @@ try {
   stale.requestReload(); assert.equal(staleReloaded, 0);
   await stale.apply(); assert.equal(staleReloaded, 1);
   const config = await fs.readFile('vite.config.ts', 'utf8');
+  const routeBoundary = await fs.readFile('src/app/components/RouteErrorBoundary.tsx', 'utf8');
+  const appBoundary = await fs.readFile('src/app/components/ErrorBoundary.tsx', 'utf8');
+  const main = await fs.readFile('src/main.tsx', 'utf8');
   assert.ok(config.includes("registerType: 'prompt'"));
   assert.ok(config.includes('skipWaiting: false'));
   assert.ok(config.includes('navigateFallbackDenylist'));
+  assert.match(routeBoundary, /pwaUpdates\.requestReload\(\)/);
+  assert.match(routeBoundary, /await pwaUpdates\.apply\(\)/);
+  assert.match(appBoundary, /await pwaUpdates\.apply\(\)/);
+  assert.doesNotMatch(routeBoundary, /reloadOnce\(/);
+  assert.doesNotMatch(appBoundary, /reloadOnce\(/);
+  assert.doesNotMatch(main, /reloadOnce\(/);
   console.log('PASS PWA: deferred discovery, offline refusal, per-tab consent, external activation, once-only reload, unsubscribe, activation failure, timeout, late activation, stale-chunk consent, prompt configuration');
 } finally {
   await fs.rm(temporary, { recursive: true, force: true });

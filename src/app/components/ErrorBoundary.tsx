@@ -2,13 +2,11 @@ import React, { Component, ErrorInfo, ReactNode } from 'react';
 import { Button } from '@/app/components/ui/button';
 import { AlertTriangle, RefreshCw } from 'lucide-react';
 import {
-  DOM_MUTATION_RELOAD_MARKER,
-  STALE_CHUNK_RELOAD_MARKER,
   isReactDomRemovalError,
   isStaleChunkError,
-  reloadOnce,
 } from '@/app/errors/recoverableErrors';
 import { getFriendlyErrorMessage, reportClientError } from '@/app/services/errorTelemetry';
+import { pwaUpdates } from '@/app/services/pwaUpdateService';
 
 interface Props {
   children: ReactNode;
@@ -18,6 +16,7 @@ interface State {
   hasError: boolean;
   error: Error | null;
   incidentId: string | null;
+  recovering: boolean;
 }
 
 export class ErrorBoundary extends Component<Props, State> {
@@ -25,10 +24,11 @@ export class ErrorBoundary extends Component<Props, State> {
     hasError: false,
     error: null,
     incidentId: null,
+    recovering: false,
   };
 
   public static getDerivedStateFromError(error: Error): State {
-    return { hasError: true, error, incidentId: null };
+    return { hasError: true, error, incidentId: null, recovering: false };
   }
 
   public componentDidCatch(error: Error, errorInfo: ErrorInfo) {
@@ -45,18 +45,21 @@ export class ErrorBoundary extends Component<Props, State> {
 
     this.setState({ incidentId: report.id });
 
-    if (isChunkError) {
-      reloadOnce(STALE_CHUNK_RELOAD_MARKER);
+    if (isChunkError || isDomRemovalError) pwaUpdates.requestReload();
+  }
+
+  private handleReload = async () => {
+    const error = this.state.error;
+    const recoverable = isStaleChunkError(error) || isReactDomRemovalError(error);
+    if (!recoverable) {
+      window.location.reload();
       return;
     }
 
-    if (isDomRemovalError) {
-      reloadOnce(DOM_MUTATION_RELOAD_MARKER);
-    }
-  }
-
-  private handleReload = () => {
-    window.location.reload();
+    this.setState({ recovering: true });
+    pwaUpdates.requestReload();
+    await pwaUpdates.apply();
+    this.setState({ recovering: false });
   };
 
   public render() {
@@ -90,11 +93,12 @@ export class ErrorBoundary extends Component<Props, State> {
             )}
 
             <Button 
-              onClick={this.handleReload} 
+              onClick={() => void this.handleReload()}
+              disabled={this.state.recovering}
               className="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium"
             >
               <RefreshCw className="w-4 h-4 mr-2" />
-              Muat Ulang Aplikasi
+              {this.state.recovering ? 'Menyiapkan versi terbaru…' : 'Perbarui & Muat Ulang'}
             </Button>
           </div>
         </div>
