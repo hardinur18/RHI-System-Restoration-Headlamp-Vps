@@ -194,7 +194,7 @@ env.update(SUPABASE_URL='http://rhi-uat-gateway:8080', SUPABASE_PUBLIC_URL='http
     SUPABASE_ANON_KEY=keys['ANON_KEY'], SUPABASE_SERVICE_ROLE_KEY=keys['SERVICE_ROLE_KEY'], JWT_SECRET=keys['JWT_SECRET'],
     SUPABASE_PUBLISHABLE_KEYS='{}', SUPABASE_SECRET_KEYS='{}', APP_ALLOWED_ORIGINS='http://127.0.0.1:18080',
     TIKTOK_REDIRECT_URI='http://127.0.0.1:18080/', RHI_DEPLOYMENT_MODE='staging',
-    RHI_STAGING_ALLOWED_NETWORKS='maps.app.goo.gl:443,www.google.com:443,maps.google.com:443,google.com:443,goo.gl:443',
+    RHI_STAGING_ALLOWED_NETWORKS='maps.app.goo.gl:443,www.google.com:443,maps.google.com:443,google.com:443,goo.gl:443,places.googleapis.com:443',
     SUPABASE_DB_URL=db_url(env['SUPABASE_DB_URL']))
 start('rhi-uat-functions', functions['Config']['Image'], env,
     ['-v', str(root / 'functions' if (root / 'functions').is_dir() else Path('/opt/rhi/supabase/volumes/functions')) + ':/home/deno/functions:ro',

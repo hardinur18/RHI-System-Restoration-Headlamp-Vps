@@ -38,10 +38,10 @@ assertCoordinate(
   'place pin wins over HTML map center',
 );
 
-assertCoordinate(
+assert.equal(
   extractMapCoordinates('https://maps.google.com/data=!2d106.9257115!3d-6.3295131'),
-  { lat: -6.3295131, lng: 106.9257115 },
-  'legacy protobuf longitude-latitude order',
+  null,
+  'legacy protobuf viewport must not be treated as an exact place pin',
 );
 
 assertCoordinate(
@@ -51,6 +51,8 @@ assertCoordinate(
 );
 
 assert.equal(extractMapCoordinates('https://maps.app.goo.gl/short-link'), null, 'short link must be expanded server-side');
+assert.equal(extractMapCoordinates('https://maps.google.com/@-5.7775775,106.6779755,11z'), null, 'viewport must not become a customer pin');
+assert.equal(extractMapCoordinates('https://maps.google.com/?center=-5.7775775,106.6779755'), null, 'map center must not become a customer pin');
 assert.equal(isValidMapCoordinate(0, 0), false, 'zero coordinate must not be accepted');
 assert.equal(
   toGoogleMapsCoordinateUrl('viewport=@-6.1,106.8 data=!3d-6.3!4d106.9'),
@@ -65,9 +67,22 @@ assertCoordinate(
     storedLng: 106.8284305,
     resolvedUrl: 'https://maps.app.goo.gl/customer-pin',
     resolvedCoordinate: { lat: -6.3295131, lng: 106.9257115 },
+    resolvedConfidence: 'exact',
   }),
   { lat: -6.3295131, lng: 106.9257115 },
   'resolved short-link pin wins over stale stored coordinate',
+);
+assert.equal(
+  selectVerifiedMapCoordinate({
+    mapsUrl: 'https://maps.app.goo.gl/customer-pin',
+    storedLat: -5.7775775,
+    storedLng: 106.6779755,
+    resolvedUrl: 'https://maps.app.goo.gl/customer-pin',
+    resolvedCoordinate: { lat: -5.7775775, lng: 106.6779755 },
+    resolvedConfidence: 'unverified',
+  }),
+  null,
+  'an unverified viewport response must never be rendered',
 );
 assert.equal(
   selectVerifiedMapCoordinate({
@@ -77,6 +92,30 @@ assert.equal(
   }),
   null,
   'an unresolved link must not fall back to a stale stored coordinate',
+);
+assertCoordinate(
+  selectVerifiedMapCoordinate({
+    mapsUrl: 'https://maps.app.goo.gl/audited-customer-pin',
+    storedLat: -6.2155532,
+    storedLng: 107.0254664,
+    storedConfidence: 'exact',
+    storedSource: 'verified_backfill',
+    storedVerifiedUrl: 'https://maps.app.goo.gl/audited-customer-pin',
+  }),
+  { lat: -6.2155532, lng: 107.0254664 },
+  'a persisted exact coordinate remains usable when its verified URL is unchanged',
+);
+assert.equal(
+  selectVerifiedMapCoordinate({
+    mapsUrl: 'https://maps.app.goo.gl/replaced-customer-pin',
+    storedLat: -6.2155532,
+    storedLng: 107.0254664,
+    storedConfidence: 'exact',
+    storedSource: 'verified_backfill',
+    storedVerifiedUrl: 'https://maps.app.goo.gl/old-customer-pin',
+  }),
+  null,
+  'a saved coordinate must be invalidated when its Maps URL changes',
 );
 
 const orderFormSource = await readFile(new URL('../src/app/pages/orders/OrderForm.tsx', import.meta.url), 'utf8');
@@ -96,6 +135,7 @@ assert.match(ordersPageSource, /useVerifiedOrderMapCoordinates/, 'the order map 
 const masterDataSource = await readFile(new URL('../src/app/pages/master-data/context/MasterDataCtx.tsx', import.meta.url), 'utf8');
 assert.match(masterDataSource, /normalizeOrderLocationForSave/, 'the order persistence boundary must normalize location data');
 assert.match(masterDataSource, /lat: normalizedOrder\.lat,[\s\S]*lng: normalizedOrder\.lng,/, 'Maps URL patches must persist matching coordinates');
+assert.match(masterDataSource, /mapsCoordinateVerifiedUrl: normalizedOrder\.mapsCoordinateVerifiedUrl/, 'Maps URL patches must persist verification provenance');
 assert.match(masterDataSource, /previous && !previous\.mapsUrl\?\.trim\(\)/, 'legacy orders without a Maps URL must remain operationally editable');
 
 const edgeServerSource = await readFile(new URL('../supabase/functions/server/index.tsx', import.meta.url), 'utf8');
@@ -104,9 +144,46 @@ assert.doesNotMatch(
   /from\s+["'][^"']*src\/utils\/mapCoordinates/,
   'the Edge resolver must stay self-contained for the pinned production bundle',
 );
-assert.ok(
-  edgeServerSource.indexOf('!3d${coordinate}!4d${coordinate}') < edgeServerSource.indexOf('@${coordinate}'),
-  'the Edge resolver must prefer an exact place pin over viewport coordinates',
+assert.match(edgeServerSource, /!3d\$\{coordinate\}!4d\$\{coordinate\}/, 'the Edge resolver must recognize exact place pins');
+assert.doesNotMatch(edgeServerSource, /new RegExp\(`@\$\{coordinate\}/, 'the Edge resolver must reject viewport coordinates');
+assert.doesNotMatch(edgeServerSource, /new RegExp\(`!2d\$\{coordinate\}!3d/, 'the Edge resolver must reject protobuf viewport coordinates');
+assert.doesNotMatch(edgeServerSource, /\(\?:ll\|saddr\|center\)/, 'the Edge resolver must reject map center coordinates');
+assert.match(edgeServerSource, /places\.googleapis\.com\/v1\/places:searchText/, 'text-only place links must use the exact place provider');
+assert.match(edgeServerSource, /confidence: "unverified"/, 'unresolved links must be returned as unverified');
+
+const backfillSource = await readFile(
+  new URL('../supabase/migrations/202612141000_backfill_verified_order_map_coordinates.sql', import.meta.url),
+  'utf8',
 );
+const correctedOrderIds = backfillSource.match(/'OP-[A-Z0-9]+'/g) || [];
+assert.equal(correctedOrderIds.length, 17, 'all 17 known sea-coordinate orders must be included in the guarded backfill');
+const correctedCoordinateRows = [...backfillSource.matchAll(
+  /\('(?<id>OP-[A-Z0-9]+)',\s*'(?<url>https:\/\/maps\.app\.goo\.gl\/[^']+)',\s*(?<lat>-?\d+(?:\.\d+)?)(?:::[^,]+)?,\s*(?<lng>-?\d+(?:\.\d+)?)(?:::[^)]+)?\)/g,
+)];
+assert.equal(correctedCoordinateRows.length, 17, 'all backfill rows must contain a Maps URL and exact coordinate');
+for (const row of correctedCoordinateRows) {
+  const lat = Number(row.groups.lat);
+  const lng = Number(row.groups.lng);
+  assert.equal(isValidMapCoordinate(lat, lng), true, `${row.groups.id}: replacement coordinate must be valid`);
+  assert.ok(
+    Math.abs(lat - (-5.7775775)) > 0.1 || Math.abs(lng - 106.6779755) > 0.1,
+    `${row.groups.id}: replacement coordinate must not remain on the audited sea viewport`,
+  );
+}
+const currentDayCorrections = new Map(
+  correctedCoordinateRows.map((row) => [row.groups.id, {
+    lat: Number(row.groups.lat),
+    lng: Number(row.groups.lng),
+  }]),
+);
+assert.deepEqual(currentDayCorrections.get('OP-062E5'), { lat: -6.1105539, lng: 106.911073 });
+assert.deepEqual(currentDayCorrections.get('OP-JY5NI'), { lat: -6.3351518, lng: 107.0158944 });
+assert.deepEqual(currentDayCorrections.get('OP-R3FMG'), { lat: -6.3825903, lng: 106.9156542 });
+assert.deepEqual(currentDayCorrections.get('OP-RJT6E'), { lat: -6.4017355, lng: 106.7091893 });
+assert.deepEqual(currentDayCorrections.get('OP-U1S8I'), { lat: -6.2155532, lng: 107.0254664 });
+assert.match(backfillSource, /orders\.maps_url = verified\.maps_url/, 'backfill must preserve admin corrections by guarding the original Maps URL');
+assert.match(backfillSource, /orders\.lat between -5\.778 and -5\.777/, 'backfill must only replace the audited sea viewport coordinate');
+assert.match(backfillSource, /maps_coordinate_source = 'verified_backfill'/, 'backfilled coordinates must be marked as independently verified');
+assert.match(backfillSource, /add column if not exists maps_coordinate_confidence/, 'coordinate provenance schema must be installed safely');
 
 console.log('Order Maps location tests passed.');

@@ -70,15 +70,27 @@ try {
     globalThis.__vpsTestSession = { access_token: 'test-session-token' };
     globalThis.fetch = async (url, init) => {
       requests.push({ url, init });
-      return Response.json({ expandedUrl: 'https://maps.example.test/expanded' });
+      return Response.json({
+        expandedUrl: 'https://maps.example.test/expanded',
+        coordinate: { lat: -6.3, lng: 106.9 },
+        confidence: 'exact',
+        source: 'google_places',
+      });
     };
     assert.equal(await maps.expandShortUrl('https://maps.app.goo.gl/example'), 'https://maps.example.test/expanded');
+    assert.deepEqual(await maps.resolveMapsLocation('https://maps.app.goo.gl/example'), {
+      expandedUrl: 'https://maps.example.test/expanded',
+      coordinate: { lat: -6.3, lng: 106.9 },
+      confidence: 'exact',
+      source: 'google_places',
+      reason: null,
+    });
     assert.equal(requests[0].url, expected);
     assert.equal(requests[0].init.headers.Authorization, 'Bearer test-session-token');
     assert.deepEqual(JSON.parse(requests[0].init.body), { url: 'https://maps.app.goo.gl/example' });
     globalThis.__vpsTestSession = null;
     assert.equal(await maps.expandShortUrl('original'), 'original');
-    assert.equal(requests.length, 1, 'Signed-out users must not trigger backend requests');
+    assert.equal(requests.length, 2, 'Signed-out users must not trigger backend requests');
     globalThis.__vpsTestSession = { access_token: 'test-session-token' };
     globalThis.fetch = async () => new Response('', { status: 503 });
     assert.equal(await maps.expandShortUrl('original'), 'original');

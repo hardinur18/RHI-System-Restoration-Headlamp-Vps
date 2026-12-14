@@ -52,7 +52,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "../../components/ui/alert-dialog";
-import { getCoordinatesFromUrl, getDistance, resolveCoordinatesFromMapsUrl } from '@/utils/mapUtils';
+import { getCoordinatesFromUrl, getDistance, resolveMapsLocation } from '@/utils/mapUtils';
 import { OrderStatusReasonFields } from './OrderStatusReasonFields';
 import { isReasonRequiredStatus } from './cancelReasonOptions';
 import { getOrderCrudErrorMessage } from './orderCrudErrors';
@@ -898,7 +898,14 @@ export const OrderForm: React.FC<OrderFormProps> = ({ isOpen, onClose, initialDa
     }
   }, [currentUser, filteredCS, formData.csId, isCsUser]);
 
-  const validateMapsUrl = async (url: string, silent = false): Promise<{ lat: number, lng: number } | null> => {
+  const validateMapsUrl = async (url: string, silent = false): Promise<{
+    lat: number;
+    lng: number;
+    mapsCoordinateConfidence: 'exact';
+    mapsCoordinateSource: NonNullable<Order['mapsCoordinateSource']>;
+    mapsCoordinateVerifiedUrl: string;
+    mapsCoordinateVerifiedAt: string;
+  } | null> => {
       let targetUrl = url || '';
       if (!targetUrl) return null;
       targetUrl = targetUrl.trim().replace(/[.,;]+$/, '');
@@ -906,7 +913,8 @@ export const OrderForm: React.FC<OrderFormProps> = ({ isOpen, onClose, initialDa
       if (!silent && requiresExpansion) {
         toast.info("Mengambil titik lokasi dari link Maps...", { duration: 2000 });
       }
-      const coords = await resolveCoordinatesFromMapsUrl(targetUrl);
+      const resolution = await resolveMapsLocation(targetUrl);
+      const coords = resolution.confidence === 'exact' ? resolution.coordinate : null;
 
       if (!coords) {
          if (!silent) {
@@ -915,12 +923,22 @@ export const OrderForm: React.FC<OrderFormProps> = ({ isOpen, onClose, initialDa
              if (targetUrl.includes('/search/')) {
                  setMapsUrlError("Link ini adalah hasil pencarian, bukan lokasi spesifik. Mohon pilih satu lokasi lalu klik 'Bagikan' > 'Salin Link'.");
              } else {
-                 setMapsUrlError("Pastikan link mengandung koordinat atau gunakan tombol 'Bagikan' di Google Maps.");
+             setMapsUrlError(
+               resolution.reason === 'places_provider_not_configured'
+                 ? 'Resolver lokasi belum dikonfigurasi. Hubungi admin sebelum menyimpan pesanan.'
+                 : "Link belum menghasilkan pin lokasi yang dapat diverifikasi. Gunakan tombol 'Bagikan' pada pin tujuan.",
+             );
              }
          }
          return null;
       }
-      return coords;
+      return {
+        ...coords,
+        mapsCoordinateConfidence: 'exact',
+        mapsCoordinateSource: resolution.source,
+        mapsCoordinateVerifiedUrl: targetUrl,
+        mapsCoordinateVerifiedAt: new Date().toISOString(),
+      };
   };
 
   const resolveMapsUrlForDraft = async (url: string, silent = true) => {
@@ -936,7 +954,15 @@ export const OrderForm: React.FC<OrderFormProps> = ({ isOpen, onClose, initialDa
     if (!coords) {
       setFormData((current) => {
         if ((current.mapsUrl || '').trim() !== normalizedUrl) return current;
-        return { ...current, lat: undefined, lng: undefined };
+        return {
+          ...current,
+          lat: undefined,
+          lng: undefined,
+          mapsCoordinateConfidence: undefined,
+          mapsCoordinateSource: undefined,
+          mapsCoordinateVerifiedUrl: undefined,
+          mapsCoordinateVerifiedAt: undefined,
+        };
       });
       setMapsResolutionStatus('error');
       setMapsUrlError((current) => current || 'Lokasi belum berhasil dibaca dari link Maps.');
@@ -945,7 +971,7 @@ export const OrderForm: React.FC<OrderFormProps> = ({ isOpen, onClose, initialDa
 
     setFormData((current) => {
       if ((current.mapsUrl || '').trim() !== normalizedUrl) return current;
-      return { ...current, lat: coords.lat, lng: coords.lng };
+      return { ...current, ...coords };
     });
     setMapsResolutionStatus('verified');
     setMapsUrlError(null);
@@ -1197,6 +1223,10 @@ export const OrderForm: React.FC<OrderFormProps> = ({ isOpen, onClose, initialDa
       // A changed link invalidates any coordinate previously stored for this order.
       lat: undefined,
       lng: undefined,
+      mapsCoordinateConfidence: undefined,
+      mapsCoordinateSource: undefined,
+      mapsCoordinateVerifiedUrl: undefined,
+      mapsCoordinateVerifiedAt: undefined,
     }));
     setIsDirty(true);
   };
@@ -1527,6 +1557,10 @@ export const OrderForm: React.FC<OrderFormProps> = ({ isOpen, onClose, initialDa
        }
        sanitizedData.lat = coords.lat;
        sanitizedData.lng = coords.lng;
+       sanitizedData.mapsCoordinateConfidence = coords.mapsCoordinateConfidence;
+       sanitizedData.mapsCoordinateSource = coords.mapsCoordinateSource;
+       sanitizedData.mapsCoordinateVerifiedUrl = coords.mapsCoordinateVerifiedUrl;
+       sanitizedData.mapsCoordinateVerifiedAt = coords.mapsCoordinateVerifiedAt;
        setMapsResolutionStatus('verified');
        setMapsUrlError(null);
     }

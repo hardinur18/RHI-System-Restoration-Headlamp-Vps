@@ -201,6 +201,10 @@ export interface Order {
   affiliateName?: string; // Affiliate
   lat?: number;
   lng?: number;
+  mapsCoordinateConfidence?: 'exact' | 'unverified';
+  mapsCoordinateSource?: 'direct_url' | 'redirect_url' | 'google_places' | 'verified_backfill' | 'unresolved';
+  mapsCoordinateVerifiedUrl?: string;
+  mapsCoordinateVerifiedAt?: string;
   leadId?: string;
   templateHistory?: TemplateHistory[];
   created_at?: string; // Added field for creation timestamp

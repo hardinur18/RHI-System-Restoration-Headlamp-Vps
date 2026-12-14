@@ -1,12 +1,19 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Order } from '@/app/pages/master-data/data';
-import { getCoordinatesFromUrl, resolveCoordinatesFromMapsUrl } from '@/utils/mapUtils';
-import { selectVerifiedMapCoordinate, type MapCoordinate } from '@/utils/mapCoordinates';
+import { getCoordinatesFromUrl, isValidMapCoordinate, resolveMapsLocation } from '@/utils/mapUtils';
+import {
+  selectVerifiedMapCoordinate,
+  type MapCoordinate,
+  type MapCoordinateConfidence,
+  type MapCoordinateSource,
+} from '@/utils/mapCoordinates';
 
 interface MapCoordinateResolution {
   url: string;
   status: 'resolving' | 'resolved' | 'failed';
   coordinate: MapCoordinate | null;
+  confidence: MapCoordinateConfidence;
+  source: MapCoordinateSource;
 }
 
 export const useVerifiedOrderMapCoordinates = (orders: Order[]) => {
@@ -26,6 +33,12 @@ export const useVerifiedOrderMapCoordinates = (orders: Order[]) => {
       const ordersToResolve = orders.filter((order) => (
         order.mapsUrl &&
         !getCoordinatesFromUrl(order.mapsUrl) &&
+        !(
+          order.mapsCoordinateConfidence === 'exact' &&
+          order.mapsCoordinateSource !== 'unresolved' &&
+          order.mapsCoordinateVerifiedUrl?.trim() === order.mapsUrl.trim() &&
+          isValidMapCoordinate(order.lat, order.lng)
+        ) &&
         !attemptedResolution.current.has(`${order.id}:${order.mapsUrl.trim()}`)
       ));
       if (ordersToResolve.length === 0) return;
@@ -38,7 +51,13 @@ export const useVerifiedOrderMapCoordinates = (orders: Order[]) => {
           const next = { ...current };
           ordersToResolve.forEach((order) => {
             const url = order.mapsUrl!.trim();
-            next[order.id] = { url, status: 'resolving', coordinate: null };
+            next[order.id] = {
+              url,
+              status: 'resolving',
+              coordinate: null,
+              confidence: 'unverified',
+              source: 'unresolved',
+            };
           });
           return next;
         });
@@ -50,9 +69,14 @@ export const useVerifiedOrderMapCoordinates = (orders: Order[]) => {
           const order = ordersToResolve[cursor++];
           const originalUrl = order.mapsUrl!.trim();
           let coordinate: MapCoordinate | null = null;
+          let confidence: MapCoordinateConfidence = 'unverified';
+          let source: MapCoordinateSource = 'unresolved';
 
           try {
-            coordinate = await resolveCoordinatesFromMapsUrl(originalUrl);
+            const resolution = await resolveMapsLocation(originalUrl);
+            coordinate = resolution.confidence === 'exact' ? resolution.coordinate : null;
+            confidence = resolution.confidence;
+            source = resolution.source;
           } catch (error) {
             if (import.meta.env.DEV) {
               console.warn('[Order Maps] Failed to verify order coordinates', order.id, error);
@@ -66,6 +90,8 @@ export const useVerifiedOrderMapCoordinates = (orders: Order[]) => {
               url: originalUrl,
               status: coordinate ? 'resolved' : 'failed',
               coordinate,
+              confidence,
+              source,
             },
           }));
         }
@@ -83,8 +109,12 @@ export const useVerifiedOrderMapCoordinates = (orders: Order[]) => {
       mapsUrl: order.mapsUrl,
       storedLat: order.lat,
       storedLng: order.lng,
+      storedConfidence: order.mapsCoordinateConfidence,
+      storedSource: order.mapsCoordinateSource,
+      storedVerifiedUrl: order.mapsCoordinateVerifiedUrl,
       resolvedUrl: resolution?.status === 'resolved' ? resolution.url : null,
       resolvedCoordinate: resolution?.status === 'resolved' ? resolution.coordinate : null,
+      resolvedConfidence: resolution?.status === 'resolved' ? resolution.confidence : null,
     });
   }, [resolutions]);
 

@@ -56,7 +56,7 @@ import {
   validateProspectBookingScheduleFromDB,
 } from '@/app/services/orderScheduleValidation';
 import { normalizeOrderTime } from '@/app/services/orderTime';
-import { isValidMapCoordinate, resolveCoordinatesFromMapsUrl } from '@/utils/mapUtils';
+import { isValidMapCoordinate, resolveMapsLocation } from '@/utils/mapUtils';
 import {
   mapBranchFromDB,
   mapBranchToDB,
@@ -192,26 +192,44 @@ const normalizeOrderLocationForSave = async (item: Order, previous?: Order) => {
     // Preserve operational updates on legacy orders which never had a Maps
     // link. New orders, and attempts to remove an existing link, stay blocked.
     if (previous && !previous.mapsUrl?.trim()) {
-      return { ...item, mapsUrl: undefined, lat: undefined, lng: undefined };
+      return {
+        ...item,
+        mapsUrl: undefined,
+        lat: undefined,
+        lng: undefined,
+        mapsCoordinateConfidence: undefined,
+        mapsCoordinateSource: undefined,
+        mapsCoordinateVerifiedUrl: undefined,
+        mapsCoordinateVerifiedAt: undefined,
+      };
     }
     throw new Error('Maps URL wajib diisi agar lokasi pesanan dapat diverifikasi.');
   }
 
   const urlUnchanged = previous?.mapsUrl?.trim() === mapsUrl;
-  if (urlUnchanged && isValidMapCoordinate(item.lat, item.lng)) {
+  const carriesMatchingVerification =
+    item.mapsCoordinateConfidence === 'exact' &&
+    item.mapsCoordinateSource !== 'unresolved' &&
+    item.mapsCoordinateVerifiedUrl?.trim() === mapsUrl &&
+    isValidMapCoordinate(item.lat, item.lng);
+  if (carriesMatchingVerification || (urlUnchanged && isValidMapCoordinate(item.lat, item.lng))) {
     return { ...item, mapsUrl };
   }
 
-  const coordinate = await resolveCoordinatesFromMapsUrl(mapsUrl);
-  if (!coordinate) {
+  const resolution = await resolveMapsLocation(mapsUrl);
+  if (resolution.confidence !== 'exact' || !resolution.coordinate) {
     throw new Error('Titik lokasi tidak berhasil dibaca dari Maps URL. Gunakan link Bagikan dari pin lokasi pelanggan.');
   }
 
   return {
     ...item,
     mapsUrl,
-    lat: coordinate.lat,
-    lng: coordinate.lng,
+    lat: resolution.coordinate.lat,
+    lng: resolution.coordinate.lng,
+    mapsCoordinateConfidence: resolution.confidence,
+    mapsCoordinateSource: resolution.source,
+    mapsCoordinateVerifiedUrl: mapsUrl,
+    mapsCoordinateVerifiedAt: new Date().toISOString(),
   };
 };
 
@@ -3270,6 +3288,10 @@ export const MasterDataProvider: React.FC<{
         mapsUrl: normalizedOrder.mapsUrl,
         lat: normalizedOrder.lat,
         lng: normalizedOrder.lng,
+        mapsCoordinateConfidence: normalizedOrder.mapsCoordinateConfidence,
+        mapsCoordinateSource: normalizedOrder.mapsCoordinateSource,
+        mapsCoordinateVerifiedUrl: normalizedOrder.mapsCoordinateVerifiedUrl,
+        mapsCoordinateVerifiedAt: normalizedOrder.mapsCoordinateVerifiedAt,
       };
     }
 

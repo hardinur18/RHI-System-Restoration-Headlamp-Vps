@@ -19,6 +19,7 @@ ALLOWED = ','.join((
     'maps.google.com:443',
     'google.com:443',
     'goo.gl:443',
+    'places.googleapis.com:443',
 ))
 
 

@@ -3,6 +3,14 @@ export interface MapCoordinate {
   lng: number;
 }
 
+export type MapCoordinateConfidence = 'exact' | 'unverified';
+export type MapCoordinateSource =
+  | 'direct_url'
+  | 'redirect_url'
+  | 'google_places'
+  | 'verified_backfill'
+  | 'unresolved';
+
 export const isValidMapCoordinate = (lat?: number | null, lng?: number | null) => {
   const numericLat = Number(lat);
   const numericLng = Number(lng);
@@ -29,9 +37,11 @@ const decodeMapSource = (value: string) => {
 };
 
 /**
- * Extract the destination pin from a Google Maps URL or response body.
- * Exact place-pin formats intentionally take priority over viewport formats
- * such as `@lat,lng` and `center=lat,lng`.
+ * Extract only an explicit destination pin from a Google Maps URL.
+ *
+ * `@lat,lng`, `center=lat,lng`, and the older `!2d...!3d...` pair are
+ * intentionally rejected: Google also uses those formats for a viewport,
+ * which may be tens of kilometres away from the shared place.
  */
 export const extractMapCoordinates = (value?: string | null): MapCoordinate | null => {
   if (!value) return null;
@@ -43,13 +53,6 @@ export const extractMapCoordinates = (value?: string | null): MapCoordinate | nu
   const placePinMatch = source.match(new RegExp(`!3d${coordinate}!4d${coordinate}`));
   if (placePinMatch) {
     const parsed = toCoordinateResult(placePinMatch[1], placePinMatch[2]);
-    if (parsed) return parsed;
-  }
-
-  // Older Google protobuf format: longitude then latitude.
-  const legacyPlacePinMatch = source.match(new RegExp(`!2d${coordinate}!3d${coordinate}`));
-  if (legacyPlacePinMatch) {
-    const parsed = toCoordinateResult(legacyPlacePinMatch[2], legacyPlacePinMatch[1]);
     if (parsed) return parsed;
   }
 
@@ -79,21 +82,6 @@ export const extractMapCoordinates = (value?: string | null): MapCoordinate | nu
     if (parsed) return parsed;
   }
 
-  // Viewport coordinates are a fallback only: they can differ from the pin.
-  const viewportMatch = source.match(new RegExp(`@${coordinate}(?:,|%2C)${coordinate}`));
-  if (viewportMatch) {
-    const parsed = toCoordinateResult(viewportMatch[1], viewportMatch[2]);
-    if (parsed) return parsed;
-  }
-
-  const fallbackQueryMatch = source.match(
-    new RegExp(`[?&](?:ll|saddr|center)=${coordinate}(?:,|%2C)${coordinate}`),
-  );
-  if (fallbackQueryMatch) {
-    const parsed = toCoordinateResult(fallbackQueryMatch[1], fallbackQueryMatch[2]);
-    if (parsed) return parsed;
-  }
-
   return null;
 };
 
@@ -107,14 +95,22 @@ export const selectVerifiedMapCoordinate = ({
   mapsUrl,
   storedLat,
   storedLng,
+  storedConfidence,
+  storedSource,
+  storedVerifiedUrl,
   resolvedUrl,
   resolvedCoordinate,
+  resolvedConfidence,
 }: {
   mapsUrl?: string | null;
   storedLat?: number | null;
   storedLng?: number | null;
+  storedConfidence?: MapCoordinateConfidence | null;
+  storedSource?: MapCoordinateSource | null;
+  storedVerifiedUrl?: string | null;
   resolvedUrl?: string | null;
   resolvedCoordinate?: MapCoordinate | null;
+  resolvedConfidence?: MapCoordinateConfidence | null;
 }): MapCoordinate | null => {
   const normalizedMapsUrl = mapsUrl?.trim();
   if (normalizedMapsUrl) {
@@ -122,7 +118,17 @@ export const selectVerifiedMapCoordinate = ({
     if (directCoordinate) return directCoordinate;
 
     if (
+      storedConfidence === 'exact' &&
+      storedSource !== 'unresolved' &&
+      storedVerifiedUrl?.trim() === normalizedMapsUrl &&
+      isValidMapCoordinate(storedLat, storedLng)
+    ) {
+      return { lat: Number(storedLat), lng: Number(storedLng) };
+    }
+
+    if (
       resolvedUrl?.trim() === normalizedMapsUrl &&
+      resolvedConfidence === 'exact' &&
       resolvedCoordinate &&
       isValidMapCoordinate(resolvedCoordinate.lat, resolvedCoordinate.lng)
     ) {

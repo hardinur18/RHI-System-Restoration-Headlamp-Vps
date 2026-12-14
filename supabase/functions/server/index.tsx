@@ -294,10 +294,10 @@ const resolveCorsOrigin = (origin: string) => {
   return allowedCorsOrigins.has(normalizedOrigin) ? normalizedOrigin : "";
 };
 
-// Keep the resolver self-contained in the Edge Function bundle. The frontend
-// has the same precedence rules in src/utils/mapCoordinates.ts: an exact place
-// pin must win over the map viewport or center shown around that pin.
-const toGoogleMapsCoordinateUrl = (value: string) => {
+// Keep the resolver self-contained in the Edge Function bundle. A Google Maps
+// viewport (`@`, `center`, or `!2d...!3d...`) is not a customer pin and must
+// never be persisted as an exact coordinate.
+const extractExactGoogleMapsCoordinate = (value: string) => {
   const normalized = value.trim().replace(/[.,;]+$/, "").replace(/&amp;/g, "&");
   let source = normalized;
   try {
@@ -307,22 +307,18 @@ const toGoogleMapsCoordinateUrl = (value: string) => {
   }
 
   const coordinate = "(-?\\d+(?:\\.\\d+)?)";
-  const candidates: Array<{ pattern: RegExp; reverse?: boolean }> = [
-    { pattern: new RegExp(`!3d${coordinate}!4d${coordinate}`) },
-    { pattern: new RegExp(`!2d${coordinate}!3d${coordinate}`), reverse: true },
-    { pattern: new RegExp(`[?&](?:q|query|destination|daddr)=${coordinate}(?:,|%2C)${coordinate}`) },
-    { pattern: new RegExp(`/place/${coordinate}(?:,|%2C)${coordinate}`) },
-    { pattern: new RegExp(`/search/${coordinate}(?:,|%2C)${coordinate}`) },
-    { pattern: new RegExp(`@${coordinate}(?:,|%2C)${coordinate}`) },
-    { pattern: new RegExp(`[?&](?:ll|saddr|center)=${coordinate}(?:,|%2C)${coordinate}`) },
+  const candidates: RegExp[] = [
+    new RegExp(`!3d${coordinate}!4d${coordinate}`),
+    new RegExp(`[?&](?:q|query|destination|daddr)=${coordinate}(?:,|%2C)${coordinate}`),
+    new RegExp(`/place/${coordinate}(?:,|%2C)${coordinate}`),
+    new RegExp(`/search/${coordinate}(?:,|%2C)${coordinate}`),
   ];
 
   for (const candidate of candidates) {
-    const match = source.match(candidate.pattern);
+    const match = source.match(candidate);
     if (!match) continue;
-    const first = Number(match[1]);
-    const second = Number(match[2]);
-    const [lat, lng] = candidate.reverse ? [second, first] : [first, second];
+    const lat = Number(match[1]);
+    const lng = Number(match[2]);
     if (
       Number.isFinite(lat) &&
       Number.isFinite(lng) &&
@@ -330,11 +326,60 @@ const toGoogleMapsCoordinateUrl = (value: string) => {
       Math.abs(lng) <= 180 &&
       !(lat === 0 && lng === 0)
     ) {
-      return `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`;
+      return { lat, lng };
     }
   }
 
   return null;
+};
+
+const extractGoogleMapsTextQuery = (value: string) => {
+  try {
+    const parsed = new URL(value);
+    const query = parsed.searchParams.get("q") || parsed.searchParams.get("query");
+    if (query?.trim() && !extractExactGoogleMapsCoordinate(`?q=${query}`)) {
+      return query.trim();
+    }
+
+    const placeMatch = decodeURIComponent(parsed.pathname).match(/\/maps\/place\/([^/]+)/i);
+    if (placeMatch?.[1]) {
+      return placeMatch[1].replace(/\+/g, " ").trim();
+    }
+  } catch {
+    return null;
+  }
+  return null;
+};
+
+const resolveGooglePlacesCoordinate = async (textQuery: string) => {
+  const apiKey = (Deno.env.get("GOOGLE_PLACES_API_KEY") || Deno.env.get("GOOGLE_MAPS_API_KEY") || "").trim();
+  if (!apiKey || !textQuery.trim()) return null;
+
+  const response = await fetch("https://places.googleapis.com/v1/places:searchText", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "X-Goog-Api-Key": apiKey,
+      // Request only the field used by the application. Besides reducing the
+      // payload, the Places API field mask also controls processing/billing.
+      "X-Goog-FieldMask": "places.location",
+    },
+    body: JSON.stringify({
+      textQuery: textQuery.trim(),
+      languageCode: "id",
+      regionCode: "ID",
+      maxResultCount: 1,
+    }),
+  });
+  if (!response.ok) return null;
+
+  const payload = await response.json();
+  const location = payload?.places?.[0]?.location;
+  const lat = Number(location?.latitude);
+  const lng = Number(location?.longitude);
+  return Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180
+    ? { lat, lng }
+    : null;
 };
 
 const normalizeCsAssignmentStatusValue = (value: unknown) => {
@@ -4123,21 +4168,23 @@ app.post("/make-server-f781cd00/expand-url", async (c) => {
       "maps.google.com",
     ]);
     const normalizedHost = parsedUrl.hostname.toLowerCase();
-    const isAllowed = allowedHosts.has(normalizedHost);
+    const isAllowed =
+      allowedHosts.has(normalizedHost) ||
+      (normalizedHost.endsWith(".google.com") && parsedUrl.pathname.includes("/maps"));
     
     if (!isAllowed) {
-       // If it's just a raw google maps link that isn't short, just return it
-       if (normalizedHost.endsWith(".google.com") && parsedUrl.pathname.includes('/maps')) {
-         return c.json({ expandedUrl: url });
-       }
-       // Otherwise reject generic URLs to prevent abuse
+       // Reject generic URLs to prevent the resolver becoming an SSRF proxy.
        return c.json({ error: "Only Google Maps URLs are supported" }, 400);
     }
 
-    // Optimization: If it's already a full maps URL, return immediately without fetching
-    // This prevents connection errors on long URLs and saves resources
-    if (parsedUrl.pathname.includes('/maps/')) {
-        return c.json({ expandedUrl: url });
+    const directCoordinate = extractExactGoogleMapsCoordinate(url);
+    if (directCoordinate) {
+      return c.json({
+        expandedUrl: url,
+        coordinate: directCoordinate,
+        confidence: "exact",
+        source: "direct_url",
+      });
     }
 
     // Use a browser User-Agent to avoid blocking and ensure redirects work
@@ -4154,9 +4201,9 @@ app.post("/make-server-f781cd00/expand-url", async (c) => {
             redirect: 'follow', // Follow all redirects automatically
         });
         
-        // If successful, return the final destination URL
-        if (resp.url && resp.url !== url) {
-             const finalUrl = new URL(resp.url);
+        const expandedUrl = resp.url || url;
+        if (expandedUrl) {
+             const finalUrl = new URL(expandedUrl);
              const finalHost = finalUrl.hostname.toLowerCase();
              const isFinalGoogleMapsUrl =
                allowedHosts.has(finalHost) ||
@@ -4165,20 +4212,50 @@ app.post("/make-server-f781cd00/expand-url", async (c) => {
                return c.json({ error: "Redirect URL tidak diizinkan." }, 400);
              }
 
-             // Google Maps short links often resolve to a place URL without coordinates.
-             // Its HTML still exposes a map center, which lets downstream route features work.
-             const coordinatesFromUrl = toGoogleMapsCoordinateUrl(resp.url);
-             if (coordinatesFromUrl) {
-               return c.json({ expandedUrl: coordinatesFromUrl });
+             const coordinateFromUrl = extractExactGoogleMapsCoordinate(expandedUrl);
+             if (coordinateFromUrl) {
+               return c.json({
+                 expandedUrl,
+                 coordinate: coordinateFromUrl,
+                 confidence: "exact",
+                 source: "redirect_url",
+               });
              }
 
              const responseBody = await resp.text();
-             const coordinatesFromPage = toGoogleMapsCoordinateUrl(responseBody);
-             if (coordinatesFromPage) {
-               return c.json({ expandedUrl: coordinatesFromPage });
+             const coordinateFromPage = extractExactGoogleMapsCoordinate(responseBody);
+             if (coordinateFromPage) {
+               return c.json({
+                 expandedUrl,
+                 coordinate: coordinateFromPage,
+                 confidence: "exact",
+                 source: "redirect_url",
+               });
              }
 
-             return c.json({ expandedUrl: resp.url });
+             const textQuery = extractGoogleMapsTextQuery(expandedUrl) || extractGoogleMapsTextQuery(url);
+             if (textQuery) {
+               const placesCoordinate = await resolveGooglePlacesCoordinate(textQuery);
+               if (placesCoordinate) {
+                 return c.json({
+                   expandedUrl,
+                   coordinate: placesCoordinate,
+                   confidence: "exact",
+                   source: "google_places",
+                 });
+               }
+             }
+
+             const providerConfigured = Boolean(
+               (Deno.env.get("GOOGLE_PLACES_API_KEY") || Deno.env.get("GOOGLE_MAPS_API_KEY") || "").trim(),
+             );
+             return c.json({
+               expandedUrl,
+               coordinate: null,
+               confidence: "unverified",
+               source: "unresolved",
+               reason: providerConfigured ? "place_not_resolved" : "places_provider_not_configured",
+             });
         }
 
     } catch (e: any) {
@@ -4190,13 +4267,23 @@ app.post("/make-server-f781cd00/expand-url", async (c) => {
         }
     }
 
-    // Force return original if nothing changed
-    return c.json({ expandedUrl: url });
+    return c.json({
+      expandedUrl: url,
+      coordinate: null,
+      confidence: "unverified",
+      source: "unresolved",
+      reason: "exact_coordinate_not_found",
+    });
 
   } catch (err: any) {
     console.error("Expand URL error:", err);
-    // Graceful fallback: return original
-    return c.json({ expandedUrl: url });
+    return c.json({
+      expandedUrl: url,
+      coordinate: null,
+      confidence: "unverified",
+      source: "unresolved",
+      reason: "resolver_failed",
+    });
   }
 });
 
