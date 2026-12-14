@@ -55,6 +55,9 @@ export const META_APP_SECRET = Deno.env.get("META_APP_SECRET")?.trim() || "";
 export const META_MESSAGING_VERIFY_TOKEN =
   Deno.env.get("META_MESSAGING_VERIFY_TOKEN")?.trim() || "";
 export const META_DM_PAGE_TOKEN_MAP = readSeedPageTokenMap();
+export const META_CREATOR_PAGE_ID = Deno.env.get("META_CREATOR_PAGE_ID")?.trim() || "";
+export const META_CREATOR_PAGE_ACCESS_TOKEN =
+  Deno.env.get("META_CREATOR_PAGE_ACCESS_TOKEN")?.trim() || "";
 
 // --- Kirimdev WhatsApp provider configuration ---------------------------------
 // Kirimdev forwards WhatsApp webhooks (and exposes a List Messages API) so the

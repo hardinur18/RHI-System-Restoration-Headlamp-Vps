@@ -1,5 +1,11 @@
 /booking /booking/ 308
 /booking/ /index.html 200
+/privacy-policy /legal/privacy.html 200
+/privacy-policy/ /legal/privacy.html 200
+/terms-of-service /legal/terms.html 200
+/terms-of-service/ /legal/terms.html 200
+/data-deletion /legal/data-deletion.html 200
+/data-deletion/ /legal/data-deletion.html 200
 /payment-gateway-preview /payment-gateway-preview/ 308
 /payment-gateway-preview/ /index.html 200
 /login /login/ 308
