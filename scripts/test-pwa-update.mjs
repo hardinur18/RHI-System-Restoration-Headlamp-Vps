@@ -70,6 +70,7 @@ try {
   assert.match(recovery, /\/backup\/pwa-repair\.html/);
   assert.match(repairPage, /getRegistrations\(\)/);
   assert.match(repairPage, /caches\.keys\(\)/);
+  assert.match(repairPage, /cache: 'reload'/);
   assert.match(repairPage, /location\.reload\(\)/);
   assert.doesNotMatch(routeBoundary, /reloadOnce\(/);
   assert.doesNotMatch(appBoundary, /reloadOnce\(/);

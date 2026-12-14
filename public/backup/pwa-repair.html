@@ -40,6 +40,18 @@
           window.location.replace(`${returnTo}${separator}pwa_repaired=${Date.now()}`);
         };
 
+        const refreshApplicationShell = async () => {
+          const indexResponse = await window.fetch(`/index.html?repair=${Date.now()}`, {
+            cache: 'no-store',
+          });
+          const indexHtml = await indexResponse.text();
+          const mainAsset = indexHtml.match(/<script[^>]+src="([^"]+\.js)"/i)?.[1];
+
+          if (mainAsset) {
+            await window.fetch(mainAsset, { cache: 'reload' });
+          }
+        };
+
         if (window.sessionStorage.getItem(marker) === 'yes') {
           status.textContent = 'Versi terbaru siap. Membuka aplikasi…';
           redirectToApp();
@@ -58,6 +70,8 @@
             const cacheNames = await window.caches.keys();
             await Promise.all(cacheNames.map((cacheName) => window.caches.delete(cacheName)));
           }
+
+          await refreshApplicationShell();
 
           status.textContent = 'Cache lama sudah dilepas. Menyegarkan aplikasi…';
           window.location.reload();
