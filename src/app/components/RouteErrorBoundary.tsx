@@ -8,6 +8,7 @@ import {
 } from '@/app/errors/recoverableErrors';
 import { getFriendlyErrorMessage, reportClientError } from '@/app/services/errorTelemetry';
 import { pwaUpdates } from '@/app/services/pwaUpdateService';
+import { openPwaRecovery } from '@/app/services/pwaRecovery';
 
 const getRouteErrorMessage = (error: unknown) => {
   if (error instanceof Error) return error.message;
@@ -20,7 +21,6 @@ const getRouteErrorMessage = (error: unknown) => {
 export function RouteErrorBoundary() {
   const error = useRouteError();
   const [incidentId, setIncidentId] = useState<string | null>(null);
-  const [recovering, setRecovering] = useState(false);
   const message = getRouteErrorMessage(error);
   const isDomRemovalError = isReactDomRemovalError(error);
   const isChunkError = isStaleChunkError(error);
@@ -31,16 +31,14 @@ export function RouteErrorBoundary() {
     if (isRecoverableReloadError) pwaUpdates.requestReload();
   }, [isRecoverableReloadError]);
 
-  const handleReload = async () => {
+  const handleReload = () => {
     if (!isRecoverableReloadError) {
       window.location.reload();
       return;
     }
 
-    setRecovering(true);
     pwaUpdates.requestReload();
-    await pwaUpdates.apply();
-    setRecovering(false);
+    openPwaRecovery();
   };
 
   const title = isMasterDataProviderError
@@ -81,13 +79,9 @@ export function RouteErrorBoundary() {
           {incidentId ? `Ref: ${incidentId}\n` : ''}
           {import.meta.env.DEV ? message : 'Detail error tersimpan di sesi browser.'}
         </code>
-        <Button className="mt-5 w-full" disabled={recovering} onClick={() => void handleReload()}>
+        <Button className="mt-5 w-full" onClick={handleReload}>
           <RefreshCw className="mr-2 h-4 w-4" />
-          {recovering
-            ? 'Menyiapkan versi terbaru…'
-            : isRecoverableReloadError
-              ? 'Perbarui & Muat Ulang'
-              : 'Muat Ulang'}
+          {isRecoverableReloadError ? 'Pulihkan & Muat Ulang' : 'Muat Ulang'}
         </Button>
         {!isRecoverableReloadError ? (
           <Button className="mt-3 w-full" variant="outline" onClick={() => window.location.assign('/dashboard/')}>

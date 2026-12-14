@@ -7,6 +7,7 @@ import {
 } from '@/app/errors/recoverableErrors';
 import { getFriendlyErrorMessage, reportClientError } from '@/app/services/errorTelemetry';
 import { pwaUpdates } from '@/app/services/pwaUpdateService';
+import { openPwaRecovery } from '@/app/services/pwaRecovery';
 
 interface Props {
   children: ReactNode;
@@ -16,7 +17,6 @@ interface State {
   hasError: boolean;
   error: Error | null;
   incidentId: string | null;
-  recovering: boolean;
 }
 
 export class ErrorBoundary extends Component<Props, State> {
@@ -24,11 +24,10 @@ export class ErrorBoundary extends Component<Props, State> {
     hasError: false,
     error: null,
     incidentId: null,
-    recovering: false,
   };
 
   public static getDerivedStateFromError(error: Error): State {
-    return { hasError: true, error, incidentId: null, recovering: false };
+    return { hasError: true, error, incidentId: null };
   }
 
   public componentDidCatch(error: Error, errorInfo: ErrorInfo) {
@@ -48,7 +47,7 @@ export class ErrorBoundary extends Component<Props, State> {
     if (isChunkError || isDomRemovalError) pwaUpdates.requestReload();
   }
 
-  private handleReload = async () => {
+  private handleReload = () => {
     const error = this.state.error;
     const recoverable = isStaleChunkError(error) || isReactDomRemovalError(error);
     if (!recoverable) {
@@ -56,10 +55,8 @@ export class ErrorBoundary extends Component<Props, State> {
       return;
     }
 
-    this.setState({ recovering: true });
     pwaUpdates.requestReload();
-    await pwaUpdates.apply();
-    this.setState({ recovering: false });
+    openPwaRecovery();
   };
 
   public render() {
@@ -93,12 +90,11 @@ export class ErrorBoundary extends Component<Props, State> {
             )}
 
             <Button 
-              onClick={() => void this.handleReload()}
-              disabled={this.state.recovering}
+              onClick={this.handleReload}
               className="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium"
             >
               <RefreshCw className="w-4 h-4 mr-2" />
-              {this.state.recovering ? 'Menyiapkan versi terbaru…' : 'Perbarui & Muat Ulang'}
+              Pulihkan & Muat Ulang
             </Button>
           </div>
         </div>
