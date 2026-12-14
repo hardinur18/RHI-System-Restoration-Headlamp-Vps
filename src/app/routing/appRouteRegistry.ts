@@ -456,6 +456,14 @@ export const ADS_MONITORING_APP_ROUTES: AppRouteDefinition[] = [
     access: 'permission',
     permission: 'monitoring.marketing.view',
   },
+  {
+    id: 'meta-content-review',
+    tabId: 'meta-content-review',
+    path: '/ads/meta-content-review',
+    title: 'Meta Content & Insights',
+    access: 'permission',
+    permission: 'monitoring.marketing.view',
+  },
 ];
 
 export const CONVERSATION_APP_ROUTES: AppRouteDefinition[] = [

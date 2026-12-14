@@ -22,3 +22,4 @@ docs/generated/
 
 # Migration exports, reports and credentials stay outside version control.
 .migration-local/
+.migration-local-*

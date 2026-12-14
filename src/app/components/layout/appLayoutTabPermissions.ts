@@ -30,6 +30,7 @@ export const APP_LAYOUT_TAB_PERMISSIONS: Partial<Record<string, AppLayoutTabPerm
   'ads-monitoring-openclaw': 'monitoring.marketing.view',
   'ads-monitoring-action-sandbox': 'monitoring.marketing.view',
   'creator-marketplace': 'monitoring.marketing.view',
+  'meta-content-review': 'monitoring.marketing.view',
   'conversation-center': 'whatsapp.view',
   'conversation-live-inbox': 'whatsapp.view',
   'conversation-automation': 'whatsapp.view',
