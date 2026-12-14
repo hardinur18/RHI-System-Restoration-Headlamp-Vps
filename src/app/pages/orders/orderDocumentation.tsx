@@ -50,7 +50,18 @@ export function getInitialPhotoTab(order: Order): OrderDocumentationKey {
   return ORDER_DOCUMENTATION_ITEMS.find((item) => getOrderPhotoUrls(order, item.key).length > 0)?.key || 'before';
 }
 
-function getOrderPhotoPreviewUrl(src: string) {
+const ORDER_STORAGE_IMAGE_TRANSFORM_ENABLED =
+  import.meta.env.VITE_STORAGE_IMAGE_TRANSFORM_ENABLED === 'true';
+
+export function getOrderPhotoPreviewUrl(
+  src: string,
+  imageTransformEnabled = ORDER_STORAGE_IMAGE_TRANSFORM_ENABLED,
+) {
+  // The native VPS storage currently serves public objects directly and does
+  // not run Supabase's optional image transformation service. Trying the
+  // transform endpoint first adds a failed request before every image.
+  if (!imageTransformEnabled) return src;
+
   try {
     const url = new URL(src);
     const publicObjectMarker = '/storage/v1/object/public/';

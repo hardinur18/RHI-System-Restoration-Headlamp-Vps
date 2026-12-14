@@ -9,7 +9,14 @@ const root = process.cwd();
 const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'rhi-order-media-'));
 const entry = path.join(tempDir, 'order-media.ts');
 const output = path.join(tempDir, 'order-media.mjs');
+const photoEntry = path.join(tempDir, 'order-photo-preview.ts');
+const photoOutput = path.join(tempDir, 'order-photo-preview.mjs');
 const serverSource = fs.readFileSync(path.join(root, 'supabase/functions/server/index.tsx'), 'utf8');
+const photoViewerSource = fs.readFileSync(
+  path.join(root, 'src/app/pages/orders/OrderPhotoViewerDialog.tsx'),
+  'utf8',
+);
+const modalSource = fs.readFileSync(path.join(root, 'src/app/components/ui/Modal.tsx'), 'utf8');
 const routeSource = serverSource.match(
   /\/\/ ORDER_MEDIA_ROUTE_START\n([\s\S]*?)\n\/\/ ORDER_MEDIA_ROUTE_END/,
 )?.[1];
@@ -25,7 +32,42 @@ await build({
   logLevel: 'silent',
 });
 
+fs.writeFileSync(
+  photoEntry,
+  `export { getOrderPhotoPreviewUrl } from ${JSON.stringify(path.join(root, 'src/app/pages/orders/orderDocumentation.tsx'))};\n`,
+);
+await build({
+  entryPoints: [photoEntry],
+  outfile: photoOutput,
+  bundle: true,
+  platform: 'node',
+  format: 'esm',
+  define: {
+    'import.meta.env.VITE_STORAGE_IMAGE_TRANSFORM_ENABLED': '"false"',
+  },
+  logLevel: 'silent',
+});
+
 const { registerOrderMediaRoutes } = await import(`${pathToFileURL(output).href}?v=${Date.now()}`);
+const { getOrderPhotoPreviewUrl } = await import(`${pathToFileURL(photoOutput).href}?v=${Date.now()}`);
+
+const originalPhotoUrl = 'https://api-rhi.polesheadlamp.id/storage/v1/object/public/orders/OP-TEST/payment/proof.jpg';
+assert.equal(
+  getOrderPhotoPreviewUrl(originalPhotoUrl, false),
+  originalPhotoUrl,
+  'VPS storage must skip the unavailable image transform endpoint',
+);
+assert.equal(
+  getOrderPhotoPreviewUrl(originalPhotoUrl, true),
+  'https://api-rhi.polesheadlamp.id/storage/v1/render/image/public/orders/OP-TEST/payment/proof.jpg?width=1200&quality=76&resize=contain',
+  'the optional transform path must remain available when a provider is configured',
+);
+assert.match(
+  photoViewerSource,
+  /preventOutsideClose=\{isUploading\}/,
+  'the photo viewer should only lock outside-close while an upload is running',
+);
+assert.match(modalSource, /event\.key !== 'Escape'/, 'standard modals should support Escape');
 
 function createHarness(requester) {
   const routes = new Map();

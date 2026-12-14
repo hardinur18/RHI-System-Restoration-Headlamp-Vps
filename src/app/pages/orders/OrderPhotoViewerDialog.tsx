@@ -57,7 +57,7 @@ export function OrderPhotoViewerDialog({
       title="Dokumentasi Pekerjaan"
       size="lg"
       className="orderPhotoDialog"
-      preventOutsideClose
+      preventOutsideClose={isUploading}
     >
       {order && (
         <div className="orderPhotoViewer flex flex-col">

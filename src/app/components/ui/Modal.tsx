@@ -50,6 +50,21 @@ export function Modal({
       }
     };
   }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen || preventOutsideClose || typeof document === 'undefined') {
+      return undefined;
+    }
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      onClose();
+    };
+
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, onClose, preventOutsideClose]);
   
   if (!isOpen) return null;
   
@@ -63,6 +78,8 @@ export function Modal({
   
   const modal = (
     <div
+      role="dialog"
+      aria-modal="true"
       className={cn(
         'appModalLayer fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto overscroll-contain p-3 sm:p-4',
         scope === 'workspace' && 'workspaceModalLayer',
