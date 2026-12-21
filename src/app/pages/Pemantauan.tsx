@@ -23,6 +23,11 @@ import { Label } from '../components/ui/label';
 import { isAdvertiserRole, isCsRole, isTechnicianRole } from '@/app/data/roleHelpers';
 import { getCoordinatesFromUrl, getDistance, isValidMapCoordinate } from '@/utils/mapUtils';
 import { useVerifiedOrderMapCoordinates } from '@/app/hooks/useVerifiedOrderMapCoordinates';
+import {
+  getOrderPaymentChannel,
+  ORDER_PAYMENT_CHANNEL_LABELS,
+  type OrderPaymentChannel,
+} from './orders/orderPaymentChannel';
 
 const FIELD_MONITOR_STATUS_OPTIONS = [
   { id: 'pending', label: 'Terjadwal' },
@@ -227,7 +232,8 @@ export function Pemantauan() {
        const matchesServiceCategory = serviceCategoryFilter === 'all' || order.serviceCategory === serviceCategoryFilter;
        
        const matchesArea = areaFilter === 'all' || order.areaId === areaFilter;
-       const matchesPaymentType = paymentTypeFilter === 'all' || order.paymentType === paymentTypeFilter;
+       const matchesPaymentType = paymentTypeFilter === 'all'
+         || getOrderPaymentChannel(order, payments) === paymentTypeFilter;
        const matchesPaymentMethod = paymentMethodFilter === 'all' || order.paymentMethodId === paymentMethodFilter;
        const matchesPaymentStatus = paymentStatusFilter === 'all' || order.paymentStatus === paymentStatusFilter;
        const matchesPaymentValidation = paymentValidationFilter === 'all' || order.paymentValidation === paymentValidationFilter;
@@ -246,7 +252,7 @@ export function Pemantauan() {
 
        return matchesSearch && matchesTechnician && matchesService && matchesAdvertiser && matchesBranch && matchesDate && matchesPlatform && matchesVehicle && matchesServiceCategory && matchesArea && matchesPaymentType && matchesPaymentMethod && matchesPaymentStatus && matchesPaymentValidation && matchesAffiliate;
     });
-  }, [orders, search, technicianFilter, serviceFilter, advertiserFilter, branchFilter, dateRange, platformFilter, vehicleFilter, serviceCategoryFilter, areaFilter, paymentTypeFilter, paymentMethodFilter, paymentStatusFilter, paymentValidationFilter, affiliateFilter]);
+  }, [orders, search, technicianFilter, serviceFilter, advertiserFilter, branchFilter, dateRange, platformFilter, vehicleFilter, serviceCategoryFilter, areaFilter, paymentTypeFilter, paymentMethodFilter, paymentStatusFilter, paymentValidationFilter, affiliateFilter, payments]);
 
   // 2. Status Counts (based on filtered base)
   const statusCounts = useMemo(() => {
@@ -699,7 +705,7 @@ export function Pemantauan() {
       entries.push({
         key: 'payment-type',
         label: 'Metode',
-        value: paymentTypeFilter,
+        value: ORDER_PAYMENT_CHANNEL_LABELS[paymentTypeFilter as OrderPaymentChannel] || paymentTypeFilter,
       });
     }
 
@@ -1085,8 +1091,9 @@ export function Pemantauan() {
                                                                 <SelectTrigger className="bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 h-10"><SelectValue placeholder="Semua Metode" /></SelectTrigger>
                                                                 <SelectContent className="z-[200] border-slate-200 dark:border-slate-700">
                                                                     <SelectItem value="all">Semua Metode</SelectItem>
-                                                                    <SelectItem value="Transfer">Transfer</SelectItem>
-                                                                    <SelectItem value="Cash">Cash</SelectItem>
+                                                                    <SelectItem value="bank_transfer">Transfer Bank</SelectItem>
+                                                                    <SelectItem value="qris">QRIS</SelectItem>
+                                                                    <SelectItem value="cash">Cash</SelectItem>
                                                                 </SelectContent>
                                                             </Select>
                                                         </div>
@@ -1273,8 +1280,9 @@ export function Pemantauan() {
                                                             <SelectTrigger className="bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 h-10"><SelectValue placeholder="Semua Metode" /></SelectTrigger>
                                                             <SelectContent className="z-[200] border-slate-200 dark:border-slate-700">
                                                                 <SelectItem value="all">Semua Metode</SelectItem>
-                                                                <SelectItem value="Transfer">Transfer</SelectItem>
-                                                                <SelectItem value="Cash">Cash</SelectItem>
+                                                                <SelectItem value="bank_transfer">Transfer Bank</SelectItem>
+                                                                <SelectItem value="qris">QRIS</SelectItem>
+                                                                <SelectItem value="cash">Cash</SelectItem>
                                                             </SelectContent>
                                                         </Select>
                                                     </div>

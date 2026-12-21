@@ -103,6 +103,12 @@ import { useOrderBulkActions } from './orders/hooks/useOrderBulkActions';
 import { useOrderStatusActions } from './orders/hooks/useOrderStatusActions';
 import { getOrderCrudErrorMessage } from './orders/orderCrudErrors';
 import {
+  buildOrderPaymentChannelPatch,
+  getOrderPaymentChannel,
+  ORDER_PAYMENT_CHANNEL_LABELS,
+  type OrderPaymentChannel,
+} from './orders/orderPaymentChannel';
+import {
   getInitialPhotoTab,
   getOrderDocumentationSummary,
   type OrderDocumentationKey,
@@ -265,7 +271,7 @@ export function Pesanan() {
     useOrderLookupMaps({ users, branches: allBranches, areas, services, platforms, subChannels, payments, vehicles });
 
   const filters = useOrderFilters({
-    orders, users, services, vehicles, branches, platforms, subChannels, cancelReasons, currentUser, currentRole,
+    orders, users, services, vehicles, branches, platforms, subChannels, payments, cancelReasons, currentUser, currentRole,
     conflictOrderIds,
   });
 
@@ -2074,8 +2080,9 @@ export function Pesanan() {
                                     <SelectTrigger className="bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 h-10"><SelectValue placeholder="Semua Metode" /></SelectTrigger>
                                     <SelectContent className="z-[200]">
                                        <SelectItem value="all">Semua Metode</SelectItem>
-                                       <SelectItem value="Transfer">Transfer</SelectItem>
-                                       <SelectItem value="Cash">Cash</SelectItem>
+                                       <SelectItem value="bank_transfer">Transfer Bank</SelectItem>
+                                       <SelectItem value="qris">QRIS</SelectItem>
+                                       <SelectItem value="cash">Cash</SelectItem>
                                     </SelectContent>
                                  </Select>
                               </div>
@@ -2851,11 +2858,9 @@ export function Pesanan() {
                       <TableCell className="py-6 text-center align-top">
                         <div className="flex items-center justify-center gap-1">
                            {(() => {
-                             const payment = order.paymentType === 'Transfer' && order.paymentMethodId
-                               ? payments.find(p => p.id === order.paymentMethodId)
-                               : null;
-                             const isQrisPayment = payment?.accountType === 'qris';
-                             const paymentLabel = `${order.paymentType || '-'}${payment ? ` - ${isQrisPayment ? 'QRIS' : payment.bankName}` : ''}`;
+                             const paymentChannel = getOrderPaymentChannel(order, payments);
+                             const isQrisPayment = paymentChannel === 'qris';
+                             const paymentLabel = ORDER_PAYMENT_CHANNEL_LABELS[paymentChannel];
 
                              if (isQrisPayment && canViewOrderPayments) {
                                return (
@@ -2888,18 +2893,25 @@ export function Pesanan() {
                                </Button>
                              </DropdownMenuTrigger>
                              <DropdownMenuContent align="center" className="bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 min-w-[160px] p-1">
-                                {['Transfer', 'Cash'].map((type) => (
+                                {(['bank_transfer', 'qris', 'cash'] as OrderPaymentChannel[]).map((channel) => (
                                   <DropdownMenuItem 
-                                    key={type}
+                                    key={channel}
                                     disabled={savingOrderActionKey === `${order.id}:paymentType`}
                                     onClick={async () => {
-                                       const updates: Partial<Order> = { paymentType: type as Order['paymentType'] };
-                                       if (type === 'Cash') updates.paymentMethodId = undefined;
+                                       const updates = buildOrderPaymentChannelPatch(
+                                         channel,
+                                         payments,
+                                         order.paymentMethodId,
+                                       );
+                                       if (!updates) {
+                                         toast.error('Akun QRIS aktif belum tersedia. Hubungi administrator.');
+                                         return;
+                                       }
                                        try {
                                          await saveOrderPatch(
                                            order,
                                            updates,
-                                           `Jenis pembayaran diperbarui: ${type}`,
+                                           `Metode pembayaran diperbarui: ${ORDER_PAYMENT_CHANNEL_LABELS[channel]}`,
                                            'paymentType',
                                          );
                                        } catch {
@@ -2909,8 +2921,10 @@ export function Pesanan() {
                                     className="text-sm cursor-pointer py-2 px-3 rounded-sm focus:bg-slate-50 dark:focus:bg-slate-700"
                                   >
                                      <div className="flex items-center justify-between w-full">
-                                        <span className={order.paymentType === type ? 'font-medium' : ''}>{type.toUpperCase()}</span>
-                                        {order.paymentType === type && <CheckCircle2 className="w-4 h-4 text-slate-600 dark:text-slate-400" />}
+                                        <span className={getOrderPaymentChannel(order, payments) === channel ? 'font-medium' : ''}>
+                                          {ORDER_PAYMENT_CHANNEL_LABELS[channel]}
+                                        </span>
+                                        {getOrderPaymentChannel(order, payments) === channel && <CheckCircle2 className="w-4 h-4 text-slate-600 dark:text-slate-400" />}
                                      </div>
                                   </DropdownMenuItem>
                                 ))}

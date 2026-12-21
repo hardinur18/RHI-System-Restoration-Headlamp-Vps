@@ -1,7 +1,7 @@
 import { useState, useMemo, useEffect, useCallback } from 'react';
 import { DateRange } from 'react-day-picker';
 import { isWithinInterval, startOfDay, endOfDay } from 'date-fns';
-import { Branch, CancelReason, Order, Platform, ServiceType, SubChannel, User, VehicleType } from '../../master-data/data';
+import { Branch, CancelReason, Order, PaymentMethod, Platform, ServiceType, SubChannel, User, VehicleType } from '../../master-data/data';
 import { normalizeReasonFilterValue } from '../orderHelpers';
 import { getCancelReasonOptions } from '../cancelReasonOptions';
 import {
@@ -11,6 +11,7 @@ import {
   isFinanceRole,
   isTechnicianRole,
 } from '@/app/data/roleHelpers';
+import { getOrderPaymentChannel } from '../orderPaymentChannel';
 
 interface UseOrderFiltersParams {
   orders: Order[];
@@ -20,6 +21,7 @@ interface UseOrderFiltersParams {
   branches: Branch[];
   platforms: Platform[];
   subChannels: SubChannel[];
+  payments: PaymentMethod[];
   cancelReasons: CancelReason[];
   currentUser: User | null;
   currentRole: string;
@@ -34,6 +36,7 @@ export function useOrderFilters({
   branches,
   platforms,
   subChannels,
+  payments,
   cancelReasons,
   currentUser,
   currentRole,
@@ -168,7 +171,8 @@ export function useOrderFilters({
       const matchesVehicle = vehicleFilter === 'all' || order.vehicleId === vehicleFilter;
       const matchesPlatform = platformFilter === 'all' || order.platformId === platformFilter;
       const matchesArea = areaFilter === 'all' || order.areaId === areaFilter;
-      const matchesPaymentType = paymentTypeFilter === 'all' || order.paymentType === paymentTypeFilter;
+      const matchesPaymentType = paymentTypeFilter === 'all'
+        || getOrderPaymentChannel(order, payments) === paymentTypeFilter;
       const matchesPaymentMethod = paymentMethodFilter === 'all' || order.paymentMethodId === paymentMethodFilter;
       const matchesPaymentStatus = paymentStatusFilter === 'all' || order.paymentStatus === paymentStatusFilter;
       const matchesPaymentValidation = paymentValidationFilter === 'all' || order.paymentValidation === paymentValidationFilter;
@@ -202,7 +206,7 @@ export function useOrderFilters({
   }, [advertiserFilter, affiliateFilter, areaFilter, branchFilter, canAccessAllOrders, csFilter, currentUser,
       conflictOrderIds,
       dateRange, dateFilterMode, isAdvertiserUser, isCsUser, isTechnicianUser, orders, paymentMethodFilter,
-      paymentStatusFilter, paymentTypeFilter, paymentValidationFilter, platformFilter, search, serviceCategoryFilter,
+      paymentStatusFilter, paymentTypeFilter, paymentValidationFilter, payments, platformFilter, search, serviceCategoryFilter,
       scheduleConflictFilter, serviceFilter, subChannelFilter, technicianFilter, users, vehicleFilter
   ]);
 

@@ -22,7 +22,7 @@ export const PERMISSIONS = definePermissions([
   { key: 'order.status.mark_done', label: 'Ubah Status ke Selesai', group: 'Pesanan Status', description: 'Izin untuk menandai pesanan sebagai Selesai/Done' },
   { key: 'order.status.edit_completed', label: 'Ubah Status (Jika Selesai)', group: 'Pesanan Status', description: 'Izin mengubah status pada pesanan yang sudah Selesai/Done' },
   { key: 'order.payment.view', label: 'Lihat Kolom Pembayaran', group: 'Pesanan Pembayaran' },
-  { key: 'order.payment.edit_type', label: 'Ubah Metode Bayar', group: 'Pesanan Pembayaran', description: 'Transfer / Cash' },
+  { key: 'order.payment.edit_type', label: 'Ubah Metode Bayar', group: 'Pesanan Pembayaran', description: 'Transfer Bank / QRIS / Cash' },
   { key: 'order.payment.edit_status', label: 'Ubah Status Bayar', group: 'Pesanan Pembayaran', description: 'Paid / Unpaid (Khusus Finance)' },
   
   // --- KONTAK & PETA (PESANAN) ---

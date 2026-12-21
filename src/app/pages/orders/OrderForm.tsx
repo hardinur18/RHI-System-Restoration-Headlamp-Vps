@@ -77,6 +77,12 @@ import {
   validateOrderScheduleFromDB,
 } from '@/app/services/orderScheduleValidation';
 import { normalizeOrderTime } from '@/app/services/orderTime';
+import {
+  buildOrderPaymentChannelPatch,
+  getActivePaymentMethods,
+  getOrderPaymentChannel,
+  isOrderPaymentChannel,
+} from './orderPaymentChannel';
 
 const FormSection = ({
   title,
@@ -106,13 +112,9 @@ interface OrderFormProps {
   onSuccess?: (order: Order) => Promise<void> | void;
 }
 
-const ORDER_PAYMENT_TYPES: NonNullable<Order['paymentType']>[] = ['Transfer', 'Cash'];
 const ORDER_PAYMENT_STATUSES: Order['paymentStatus'][] = ['Unpaid', 'Down Payment', 'Paid'];
 const ORDER_PAYMENT_VALIDATIONS: Order['paymentValidation'][] = ['Pending', 'Valid', 'Invalid'];
 type MapsResolutionStatus = 'idle' | 'resolving' | 'verified' | 'error';
-
-const isOrderPaymentType = (value: string): value is NonNullable<Order['paymentType']> =>
-  ORDER_PAYMENT_TYPES.includes(value as NonNullable<Order['paymentType']>);
 
 const isOrderPaymentStatus = (value: string): value is Order['paymentStatus'] =>
   ORDER_PAYMENT_STATUSES.includes(value as Order['paymentStatus']);
@@ -150,6 +152,9 @@ export const OrderForm: React.FC<OrderFormProps> = ({ isOpen, onClose, initialDa
     hasPermission('finance.manage');
 
   const [formData, setFormData] = useState<Partial<Order>>({});
+  const paymentChannel = getOrderPaymentChannel(formData, payments);
+  const bankPaymentMethods = getActivePaymentMethods(payments, 'bank_transfer');
+  const qrisPaymentMethods = getActivePaymentMethods(payments, 'qris');
   const [selectedAdAccountId, setSelectedAdAccountId] = useState('');
   const [orderSourceMode, setOrderSourceMode] = useState<OrderSourceMode>('organic');
   const [openVehicle, setOpenVehicle] = useState(false);
@@ -2305,29 +2310,37 @@ export const OrderForm: React.FC<OrderFormProps> = ({ isOpen, onClose, initialDa
             <FormSection title="Pembayaran" description="Metode pembayaran, uang masuk, validasi, dan affiliate.">
                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-2">
-                    <Label>Jenis Pembayaran</Label>
-	                    <Select
-	                      value={formData.paymentType || 'Transfer'}
-	                      onValueChange={(val) => {
-	                         if (!isOrderPaymentType(val)) return;
-	                         handleChange('paymentType', val);
-	                         if (val === 'Cash') {
-	                            handleChange('paymentMethodId', undefined);
-	                         }
+                    <Label>Metode Pembayaran</Label>
+                    <Select
+                      value={paymentChannel}
+                      onValueChange={(value) => {
+                        if (!isOrderPaymentChannel(value)) return;
+                        const patch = buildOrderPaymentChannelPatch(
+                          value,
+                          payments,
+                          formData.paymentMethodId,
+                        );
+                        if (!patch) {
+                          toast.error('Akun QRIS aktif belum tersedia. Hubungi administrator.');
+                          return;
+                        }
+                        handleChange('paymentType', patch.paymentType);
+                        handleChange('paymentMethodId', patch.paymentMethodId);
                       }}
                       disabled={!canEdit('paymentMethodId')}
                     >
-                      <SelectTrigger><SelectValue placeholder="Pilih Jenis" /></SelectTrigger>
+                      <SelectTrigger><SelectValue placeholder="Pilih metode pembayaran" /></SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="Transfer">Transfer</SelectItem>
-                        <SelectItem value="Cash">Cash</SelectItem>
+                        <SelectItem value="bank_transfer">Transfer Bank</SelectItem>
+                        <SelectItem value="qris" disabled={qrisPaymentMethods.length === 0}>QRIS</SelectItem>
+                        <SelectItem value="cash">Cash</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
 
-                  {(formData.paymentType === 'Transfer' || !formData.paymentType) && (
+                  {paymentChannel === 'bank_transfer' && (
                   <div className="space-y-2">
-                    <Label>Metode Pembayaran</Label>
+                    <Label>Rekening Tujuan</Label>
                     <Select 
                       value={formData.paymentMethodId} 
                       onValueChange={(val) => handleChange('paymentMethodId', val)}
@@ -2335,11 +2348,29 @@ export const OrderForm: React.FC<OrderFormProps> = ({ isOpen, onClose, initialDa
                     >
                       <SelectTrigger><SelectValue placeholder="Pilih Metode" /></SelectTrigger>
                       <SelectContent>
-                        {payments.map(p => (
+                        {bankPaymentMethods.map(p => (
                           <SelectItem key={p.id} value={p.id}>
-                            {p.accountType === 'qris'
-                              ? `${p.bankName} - ${p.accountHolder || 'QRIS'}`
-                              : `${p.bankName} - ${p.accountNumber}`}
+                            {p.bankName} - {p.accountNumber}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  )}
+
+                  {paymentChannel === 'qris' && (
+                  <div className="space-y-2">
+                    <Label>Akun QRIS</Label>
+                    <Select
+                      value={formData.paymentMethodId}
+                      onValueChange={(val) => handleChange('paymentMethodId', val)}
+                      disabled={!canEdit('paymentMethodId') || qrisPaymentMethods.length <= 1}
+                    >
+                      <SelectTrigger><SelectValue placeholder="Pilih akun QRIS" /></SelectTrigger>
+                      <SelectContent>
+                        {qrisPaymentMethods.map((payment) => (
+                          <SelectItem key={payment.id} value={payment.id}>
+                            {payment.bankName} - {payment.accountHolder || 'QRIS'}
                           </SelectItem>
                         ))}
                       </SelectContent>
