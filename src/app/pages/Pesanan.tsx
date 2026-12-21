@@ -104,6 +104,7 @@ import { useOrderStatusActions } from './orders/hooks/useOrderStatusActions';
 import { getOrderCrudErrorMessage } from './orders/orderCrudErrors';
 import {
   buildOrderPaymentChannelPatch,
+  getOrderPaymentAccountCaption,
   getOrderPaymentChannel,
   ORDER_PAYMENT_CHANNEL_LABELS,
   type OrderPaymentChannel,
@@ -2440,6 +2441,8 @@ export function Pesanan() {
                     const scheduleConflictInfo = scheduleConflictByItemKey.get(
                       getScheduleConflictItemKey('order', order.id)
                     );
+                    const paymentChannel = getOrderPaymentChannel(order, payments);
+                    const paymentAccountCaption = getOrderPaymentAccountCaption(order, payments);
 
                     return (
                     <TableRow
@@ -2857,9 +2860,9 @@ export function Pesanan() {
                       </TableCell>
 
                       <TableCell className="py-6 text-center align-top">
-                        <div className="flex justify-center">
+                        <div className="flex flex-col items-center justify-center gap-1">
                           <OrderPaymentChannelControl
-                            channel={getOrderPaymentChannel(order, payments)}
+                            channel={paymentChannel}
                             canEdit={hasPermission('order.payment.edit_type') && !isOrderLocked(order.status)}
                             canViewQris={canViewOrderPayments}
                             disabled={savingOrderActionKey === `${order.id}:paymentType`}
@@ -2886,6 +2889,14 @@ export function Pesanan() {
                               }
                             }}
                           />
+                          {paymentAccountCaption && (
+                            <span
+                              className="block w-[116px] max-w-full truncate text-center text-[9px] font-medium leading-3 text-slate-400 dark:text-slate-500"
+                              title={paymentAccountCaption}
+                            >
+                              {paymentAccountCaption}
+                            </span>
+                          )}
                         </div>
                       </TableCell>
                       <TableCell className="py-6 text-center align-top">

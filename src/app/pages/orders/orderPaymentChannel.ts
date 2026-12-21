@@ -33,6 +33,25 @@ export function getOrderPaymentChannel(
     : 'bank_transfer';
 }
 
+export function getOrderPaymentAccountCaption(
+  order: Partial<Pick<Order, 'paymentType' | 'paymentMethodId'>>,
+  payments: PaymentMethod[],
+): string | null {
+  const channel = getOrderPaymentChannel(order, payments);
+  if (channel === 'cash') return null;
+
+  const paymentMethod = getOrderPaymentMethod(order, payments);
+  if (!paymentMethod) return null;
+
+  if (channel === 'qris') {
+    return paymentMethod.bankName || paymentMethod.accountHolder || 'Akun QRIS';
+  }
+
+  const accountDigits = paymentMethod.accountNumber.replace(/\D/g, '');
+  const accountSuffix = accountDigits ? ` • ${accountDigits.slice(-4)}` : '';
+  return `${paymentMethod.bankName}${accountSuffix}`;
+}
+
 export function getActivePaymentMethods(
   payments: PaymentMethod[],
   channel: Exclude<OrderPaymentChannel, 'cash'>,
