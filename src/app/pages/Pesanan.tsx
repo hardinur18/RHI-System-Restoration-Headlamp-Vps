@@ -4,7 +4,7 @@ import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import {
   Search, Plus, MapPin, Calendar, Clock, Map as MapIcon, Eye, MoreVertical,
   CheckCircle2, XCircle, Timer, Truck, Edit, Trash2, Package, RefreshCw, Banknote, Loader2, MessageCircle, Camera, CreditCard,
-  User as UserIcon, Building2, ChevronDown, Settings, Megaphone, Filter, FileSpreadsheet, FileDown, FileUp, FileText, Ruler, Lock, AlertTriangle, Phone, ArrowUpDown, ArrowUp, ArrowDown, ClipboardList, QrCode
+  User as UserIcon, Building2, ChevronDown, Settings, Megaphone, Filter, FileSpreadsheet, FileDown, FileUp, FileText, Ruler, Lock, AlertTriangle, Phone, ArrowUpDown, ArrowUp, ArrowDown, ClipboardList
 } from 'lucide-react';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
@@ -108,6 +108,7 @@ import {
   ORDER_PAYMENT_CHANNEL_LABELS,
   type OrderPaymentChannel,
 } from './orders/orderPaymentChannel';
+import { OrderPaymentChannelControl } from './orders/OrderPaymentChannelControl';
 import {
   getInitialPhotoTab,
   getOrderDocumentationSummary,
@@ -2856,81 +2857,35 @@ export function Pesanan() {
                       </TableCell>
 
                       <TableCell className="py-6 text-center align-top">
-                        <div className="flex items-center justify-center gap-1">
-                           {(() => {
-                             const paymentChannel = getOrderPaymentChannel(order, payments);
-                             const isQrisPayment = paymentChannel === 'qris';
-                             const paymentLabel = ORDER_PAYMENT_CHANNEL_LABELS[paymentChannel];
-
-                             if (isQrisPayment && canViewOrderPayments) {
-                               return (
-                                 <button
-                                   type="button"
-                                   onClick={(event) => {
-                                     event.stopPropagation();
-                                     handleViewPayment(order);
-                                   }}
-                                   className="inline-flex items-center gap-1.5 rounded border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-700 transition hover:border-emerald-300 hover:bg-emerald-100 dark:border-emerald-900/70 dark:bg-emerald-950/30 dark:text-emerald-300"
-                                   title="Lihat gambar QRIS"
-                                 >
-                                   <QrCode className="h-3.5 w-3.5" />
-                                   {paymentLabel}
-                                 </button>
-                               );
-                             }
-
-                             return (
-                               <div className="inline-flex items-center px-2.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider border bg-slate-50 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700">
-                                 {paymentLabel}
-                               </div>
-                             );
-                           })()}
-                           {hasPermission('order.payment.edit_type') && !isOrderLocked(order.status) && (
-                           <DropdownMenu>
-                             <DropdownMenuTrigger asChild>
-                               <Button variant="ghost" size="icon" className="h-6 w-6 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-slate-600">
-                                 <ChevronDown className="w-3.5 h-3.5" />
-                               </Button>
-                             </DropdownMenuTrigger>
-                             <DropdownMenuContent align="center" className="bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 min-w-[160px] p-1">
-                                {(['bank_transfer', 'qris', 'cash'] as OrderPaymentChannel[]).map((channel) => (
-                                  <DropdownMenuItem 
-                                    key={channel}
-                                    disabled={savingOrderActionKey === `${order.id}:paymentType`}
-                                    onClick={async () => {
-                                       const updates = buildOrderPaymentChannelPatch(
-                                         channel,
-                                         payments,
-                                         order.paymentMethodId,
-                                       );
-                                       if (!updates) {
-                                         toast.error('Akun QRIS aktif belum tersedia. Hubungi administrator.');
-                                         return;
-                                       }
-                                       try {
-                                         await saveOrderPatch(
-                                           order,
-                                           updates,
-                                           `Metode pembayaran diperbarui: ${ORDER_PAYMENT_CHANNEL_LABELS[channel]}`,
-                                           'paymentType',
-                                         );
-                                       } catch {
-                                         // Error toast is handled by saveOrderPatch.
-                                       }
-                                    }}
-                                    className="text-sm cursor-pointer py-2 px-3 rounded-sm focus:bg-slate-50 dark:focus:bg-slate-700"
-                                  >
-                                     <div className="flex items-center justify-between w-full">
-                                        <span className={getOrderPaymentChannel(order, payments) === channel ? 'font-medium' : ''}>
-                                          {ORDER_PAYMENT_CHANNEL_LABELS[channel]}
-                                        </span>
-                                        {getOrderPaymentChannel(order, payments) === channel && <CheckCircle2 className="w-4 h-4 text-slate-600 dark:text-slate-400" />}
-                                     </div>
-                                  </DropdownMenuItem>
-                                ))}
-                             </DropdownMenuContent>
-                           </DropdownMenu>
-                           )}
+                        <div className="flex justify-center">
+                          <OrderPaymentChannelControl
+                            channel={getOrderPaymentChannel(order, payments)}
+                            canEdit={hasPermission('order.payment.edit_type') && !isOrderLocked(order.status)}
+                            canViewQris={canViewOrderPayments}
+                            disabled={savingOrderActionKey === `${order.id}:paymentType`}
+                            onViewQris={() => handleViewPayment(order)}
+                            onChange={async (channel: OrderPaymentChannel) => {
+                              const updates = buildOrderPaymentChannelPatch(
+                                channel,
+                                payments,
+                                order.paymentMethodId,
+                              );
+                              if (!updates) {
+                                toast.error('Akun QRIS aktif belum tersedia. Hubungi administrator.');
+                                return;
+                              }
+                              try {
+                                await saveOrderPatch(
+                                  order,
+                                  updates,
+                                  `Metode pembayaran diperbarui: ${ORDER_PAYMENT_CHANNEL_LABELS[channel]}`,
+                                  'paymentType',
+                                );
+                              } catch {
+                                // Error toast is handled by saveOrderPatch.
+                              }
+                            }}
+                          />
                         </div>
                       </TableCell>
                       <TableCell className="py-6 text-center align-top">
