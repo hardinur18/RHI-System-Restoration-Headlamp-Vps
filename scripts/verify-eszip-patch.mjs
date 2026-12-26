@@ -15,11 +15,14 @@ await a.load(); await b.load();
 // Opaque npm assets are not UTF-8; patch-lead-bundle.py verifies all of their
 // raw bytes. The official parser is used for structure and application source.
 const changed = [], changedMaps = [];
-for (const name of names.filter(n => n.startsWith('source/'))) {
+for (const name of names.filter(n => n.startsWith('source/') || n.startsWith('src/'))) {
   if (await a.getModuleSource(name) !== await b.getModuleSource(name)) changed.push(name);
   if (await a.getModuleSourceMap(name) !== await b.getModuleSourceMap(name)) changedMaps.push(name);
 }
-assert.deepEqual(changed, ['source/supabase/functions/server/index.tsx']);
+const expectedIndexSpecifier = names.includes('source/supabase/functions/server/index.tsx')
+  ? 'source/supabase/functions/server/index.tsx'
+  : 'src/supabase/functions/server/index.tsx';
+assert.deepEqual(changed, [expectedIndexSpecifier]);
 // A second scoped patch may start from an already-patched module whose stale
 // source map was removed by the first patch.
 assert(changedMaps.length === 0 || JSON.stringify(changedMaps) === JSON.stringify(changed));

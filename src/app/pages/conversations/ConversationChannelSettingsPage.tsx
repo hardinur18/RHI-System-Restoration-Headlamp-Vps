@@ -31,23 +31,35 @@ export function ConversationChannelSettingsPage() {
     ReturnType<typeof fetchConversationInboxOverview>
   > | null>(null);
   const [loading, setLoading] = React.useState(true);
+  const [overviewLoading, setOverviewLoading] = React.useState(true);
   const [syncing, setSyncing] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
   const loadData = React.useCallback(async () => {
     setLoading(true);
+    setOverviewLoading(true);
     try {
-      const [readinessPayload, overviewPayload] = await Promise.all([
-        fetchConversationReadiness(),
-        fetchConversationInboxOverview(),
-      ]);
+      // Readiness is intentionally loaded first. Inbox discovery can take longer
+      // because Meta conversations are fetched across every connected channel.
+      // Do not hide healthy token/scope/channel status while that slower request
+      // is still in flight.
+      const readinessPayload = await fetchConversationReadiness();
       setReadiness(readinessPayload);
-      setOverview(overviewPayload);
       setError(null);
+      setLoading(false);
+
+      try {
+        const overviewPayload = await fetchConversationInboxOverview();
+        setOverview(overviewPayload);
+      } catch (err: any) {
+        setError(err?.message || 'Gagal memuat detail inbox live.');
+      } finally {
+        setOverviewLoading(false);
+      }
     } catch (err: any) {
       setError(err?.message || 'Gagal memuat pengaturan channel.');
-    } finally {
       setLoading(false);
+      setOverviewLoading(false);
     }
   }, []);
 
@@ -76,7 +88,7 @@ export function ConversationChannelSettingsPage() {
       stats={[
         {
           label: 'Channel Tersimpan',
-          value: formatNumber(overview?.channels.length || 0),
+          value: formatNumber(readiness?.channelCount || 0),
         },
         {
           label: 'Messenger',
@@ -216,7 +228,7 @@ export function ConversationChannelSettingsPage() {
             </div>
 
             <div className="mt-4 space-y-3">
-              {loading ? (
+              {overviewLoading ? (
                 <>
                   <div className="h-20 animate-pulse rounded-2xl bg-slate-100 dark:bg-slate-800" />
                   <div className="h-20 animate-pulse rounded-2xl bg-slate-100 dark:bg-slate-800" />
