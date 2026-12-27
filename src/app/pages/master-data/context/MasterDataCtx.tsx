@@ -391,6 +391,7 @@ interface MasterDataContextType {
   isOperationalDataLoading: boolean;
   isOrdersLoading: boolean;
   isLeadsLoading: boolean;
+  loadRescheduledOrder: (id: string) => Promise<Order | undefined>;
   ensureOrdersForDateRange: (range: OrderDateRequest) => Promise<void>;
   ensureLeadsForDateRange: (range: { from: string; to: string }) => Promise<void>;
   ensureProspectBookingsForDateRange: (range: { from: string; to: string }) => Promise<void>;
@@ -4046,7 +4047,20 @@ export const MasterDataProvider: React.FC<{
     currentUser?.id,
   ]);
 
-  // Use useMemo to prevent unnecessary re-renders
+  // The follow-up queue spans dates. Hydrate only the chosen order before
+  // handing it to the existing editor, which builds patches from local state.
+  const loadRescheduledOrder = React.useCallback(async (id: string): Promise<Order | undefined> => {
+    if (!currentUser) return;
+    const generation = orderLoadGenerationRef.current;
+    const [row] = await fetchDirectAppDataPage('orders', 0, 0, {
+      eq: { id, status: 'reschedule', ...(currentRole === 'CS' ? { cs_id: currentUser.id } : {}) },
+    });
+    if (!row || generation !== orderLoadGenerationRef.current) return;
+    const order = mapOrderFromDB(row);
+    setOrders(previous => mergeRowsById([order], previous));
+    return order;
+  }, [currentUser, currentRole]);
+
   const value = React.useMemo(() => ({
     areas, branches, activeBranches, services, vehicles, platforms, subChannels, 
     adAccounts, adAccountAssignments, adAccountOwnerAssignments, sources, payments, roles, users,
@@ -4085,7 +4099,7 @@ export const MasterDataProvider: React.FC<{
     setAreas,
     currentRole, currentUser, isCurrentUserResolved, currentUserIssue, setCurrentRole, setCurrentUser,
     isMasterDataLoading, isOperationalDataLoading, isOrdersLoading, isLeadsLoading,
-    ensureOrdersForDateRange, ensureLeadsForDateRange, ensureProspectBookingsForDateRange, ensureTechnicianSchedulesForDateRange,
+    loadRescheduledOrder, ensureOrdersForDateRange, ensureLeadsForDateRange, ensureProspectBookingsForDateRange, ensureTechnicianSchedulesForDateRange,
     refreshScheduleForDateRange, ensureAdPerformanceInputsForDateRange, refreshAdPerformanceInputsForDateRange,
   }), [
     areas, branches, activeBranches, services, vehicles, platforms, subChannels, 
@@ -4094,7 +4108,7 @@ export const MasterDataProvider: React.FC<{
     technicianSchedules,
     auditLogs, currentRole, currentUser, isCurrentUserResolved, currentUserIssue, refreshTrigger,
     isMasterDataLoading, isOperationalDataLoading, isOrdersLoading, isLeadsLoading,
-    ensureOrdersForDateRange, ensureLeadsForDateRange, ensureProspectBookingsForDateRange, ensureTechnicianSchedulesForDateRange,
+    loadRescheduledOrder, ensureOrdersForDateRange, ensureLeadsForDateRange, ensureProspectBookingsForDateRange, ensureTechnicianSchedulesForDateRange,
     refreshScheduleForDateRange, ensureAdPerformanceInputsForDateRange, refreshAdPerformanceInputsForDateRange
   ]);
 

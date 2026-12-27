@@ -7,7 +7,8 @@ import { copyToClipboard } from '@/lib/clipboard';
 import { getReasonSectionLabel, isReasonRequiredStatus } from './cancelReasonOptions';
 import { getStatusBadgeVariant, getStatusLabel, getStatusReasonSummary } from './orderHelpers';
 import { usePermissions } from '@/app/hooks/usePermissions';
-import { isTechnicianRole } from '@/app/data/roleHelpers';
+import { RescheduleHistory } from './RescheduleHistory';
+import { isAdminManagementRole, isCsRole, isTechnicianRole } from '@/app/data/roleHelpers';
 import {
   FoundationDetailField,
   FoundationDetailFieldGrid,
@@ -54,7 +55,7 @@ interface OrderDetailDialogProps {
 }
 
 export function OrderDetailDialog({ isOpen, onClose, order }: OrderDetailDialogProps) {
-  const { users, services, vehicles, branches, areas, payments, platforms, subChannels, waTemplates, currentRole } = useMasterData();
+  const { users, services, vehicles, branches, areas, payments, platforms, subChannels, waTemplates, currentRole, currentUser } = useMasterData();
   const { hasPermission } = usePermissions();
   const [isInvoicePreviewOpen, setIsInvoicePreviewOpen] = React.useState(false);
   const canViewCustomerContact = hasPermission('customer.contact.view');
@@ -397,6 +398,10 @@ export function OrderDetailDialog({ isOpen, onClose, order }: OrderDetailDialogP
             {order.notes || 'Tidak ada catatan.'}
           </div>
         </FoundationDetailSection>
+          {isOpen && hasPermission('order.view') && (isAdminManagementRole(currentRole) ||
+            (isCsRole(currentRole) && currentUser?.id === order.csId)) && (
+            <RescheduleHistory key={order.id} orderId={order.id} />
+          )}
           </FoundationDetailShell>
         </MasterDataDialogBody>
 

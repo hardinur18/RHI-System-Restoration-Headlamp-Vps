@@ -5,6 +5,7 @@ import { build } from 'esbuild';
 
 const source = await fs.readFile('src/app/pages/master-data/context/MasterDataCtx.tsx', 'utf8');
 const fetchAndEnsure = source.slice(source.indexOf('  const fetchRangeRows ='), source.indexOf('  const ensureLeadsForDateRange ='));
+const followUpLoader = source.slice(source.indexOf('  const loadRescheduledOrder ='), source.indexOf('  const value = React.useMemo'));
 const priorityHelper = source.slice(source.indexOf('  const fetchTodayOrdersDirectly ='), source.indexOf('  const fetchTodayLeadsDirectly ='));
 const priorityLoader = source.slice(source.indexOf('      const fetchPriorityOrders ='), source.indexOf('      fetchPriorityOrders().catch'));
 if (!fetchAndEnsure.includes('const ensureOrdersForDateRange')) throw new Error('Loader extraction failed');
@@ -47,13 +48,15 @@ try {
       const orderFetch = {setter:setOrders,mapper:rows=>rows};
       const getTodayDateKey = ()=>'2026-11-10';
       const shouldUseTechnicianLightBootstrap=false,shouldUseTechnicianScopedOrdersBootstrap=false,shouldFetchFullOperationalHistory=false;
-      const currentUser=null,currentRole='Owner',normalizedActivePath='/orders',isCancelled=false;
+      const currentUser={id:'cs-fixture'},currentRole='CS',normalizedActivePath='/orders',isCancelled=false;
+      const isScheduleOperationalPath=false;
+      ${followUpLoader}
       const recordPerfMetric=()=>{},setIsOrdersLoading=()=>{};
       ${priorityLoader}
       bootstrap=fetchPriorityOrders;
       api=ensureOrdersForDateRange;
       reset=()=>{orderLoadGenerationRef.current+=1;fetchedOrderDateRangesRef.current.clear();setOrders(dataset.slice(0,17));};
-      view={orders,...useOrderDateLoading(range,'service',ensureOrdersForDateRange,ready)};
+      view={orders,loadRescheduledOrder,...useOrderDateLoading(range,'service',ensureOrdersForDateRange,ready)};
       return null;
     }
     let root;
@@ -84,6 +87,14 @@ try {
     await act(async()=>root.update(<Probe range={today} ready={true}/>));
     assert.equal(requests.length,1,'Opening today must reuse the completed bootstrap');
     assert.equal(view.loading,false);
+    dataset.push({id:'backlog',status:'reschedule',service_date:'2026-08-10',cs_id:'cs-fixture'});
+    dataset.push({id:'elsewhere',status:'reschedule',service_date:'2026-08-10',cs_id:'other'});
+    await act(async()=>{
+      assert.equal((await view.loadRescheduledOrder('backlog')).id,'backlog');
+      assert.equal(await view.loadRescheduledOrder('elsewhere'),undefined);
+    });
+    assert.equal(view.orders.length,18,'Hydrate just the selected order without fetching the entire history');
+    assert.equal(view.orders.filter(r=>r.service_date==='2026-11-10').length,17);
     // More than the old 250-row cap must be completely fetched before caching.
     dataset=Array.from({length:301},(_,i)=>({id:String(i),service_date:'2026-11-10',technician_id:'a'}));
     await act(async()=>{root.update(<Probe range={today} ready={false}/>);reset();});

@@ -1,4 +1,6 @@
 import './orders/order-filters.css';
+import { useRescheduleQueue } from './orders/useRescheduleQueue';
+import { FollowUpIndicator, RescheduleMonitor } from './orders/RescheduleMonitor';
 import { useOrderDateLoading } from './orders/hooks/useOrderDateLoading';
 import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import {
@@ -201,7 +203,7 @@ export function Pesanan() {
     adAccountAssignments = [],
     adAccountOwnerAssignments = [],
     isOrdersLoading,
-    ensureOrdersForDateRange,
+    ensureOrdersForDateRange, loadRescheduledOrder,
   } = useMasterData();
   const { hasPermission, isOrderLocked } = usePermissions();
   const ordersInitialLoading = isOrdersLoading && orders.length === 0;
@@ -639,6 +641,11 @@ export function Pesanan() {
     hasPermission('order.view_details') ||
     hasPermission('order.view');
   const canEditOrders = hasPermission('order.edit');
+  const followUps = useRescheduleQueue(
+    (isCsUser || isAdminManagementUser) && hasPermission('order.view') ? currentUser?.id : undefined,
+    isAdminManagementUser,
+    orders,
+  );
   const canDeleteOrders = hasPermission('order.delete');
   const canViewOrderPayments = hasPermission('order.payment.view');
   const canViewCustomerContact = hasPermission('customer.contact.view');
@@ -1680,6 +1687,20 @@ export function Pesanan() {
           isAdvertiserUser={isAdvertiserUser}
         />
 
+        <RescheduleMonitor
+          key={followUps.scope}
+          queue={followUps}
+          canEdit={canEditOrders}
+          canCancel={hasPermission('order.status.edit')}
+          canView={canViewOrderDetails}
+          loadOrder={loadRescheduledOrder}
+          onAction={(order, action) => {
+            if (action === 'edit') handleEdit(order);
+            else if (action === 'cancel') openQuickStatusChange(order, 'cancelled');
+            else handleViewDetail(order);
+          }}
+        />
+
         <OperationalKpiGrid className="orderKpiGrid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-7">
           <OperationalKpiCard
             label="Total"
@@ -2337,7 +2358,7 @@ export function Pesanan() {
                 { preset: 'text', minWidth: 210, width: 'clamp(210px, 15vw, 280px)' },
                 { preset: 'compact', minWidth: 148, width: 'clamp(148px, 10vw, 180px)' },
                 'status',
-                'status',
+                { preset: 'status', minWidth: 196, width: '196px' },
                 canShowOrderActions && { preset: 'action', minWidth: 128, width: '128px' },
               ])}
               minWidth={showOrderSelection ? 1656 : 1608}
@@ -2957,7 +2978,7 @@ export function Pesanan() {
                             const reasonSummary = getStatusReasonSummary(order, effectiveStatus);
 
                             return (
-                                <div className="flex flex-col items-center gap-1.5">
+                                <div className="flex flex-col items-center gap-0.5">
                                   <div className="flex items-center justify-center gap-1">
                                     <div className={`inline-flex items-center px-2.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider border ${getStatusBadgeVariant(effectiveStatus)}`}>
                                         {getStatusLabel(effectiveStatus)}
@@ -3000,8 +3021,9 @@ export function Pesanan() {
                                     </DropdownMenu>
                                     )}
                                   </div>
+                                  {effectiveStatus === 'reschedule' && <FollowUpIndicator queue={followUps} id={order.id} />}
                                   {reasonSummary && (
-                                    <div className="max-w-[140px] text-center text-[10px] leading-tight text-slate-500 dark:text-slate-400">
+                                    <div title={reasonSummary} className="line-clamp-2 max-w-full whitespace-normal text-balance break-words text-center text-[10px] leading-[14px] text-slate-500 dark:text-slate-400">
                                       {reasonSummary}
                                     </div>
                                   )}
@@ -3325,12 +3347,13 @@ export function Pesanan() {
                                    {new Date(order.serviceDate).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })} - {order.serviceTime}
                                 </span>
                             </div>
-                            <div className="orderMobileStatusStack flex flex-col items-end gap-1">
+                            <div className={`orderMobileStatusStack flex flex-col items-end gap-0.5 ${order.status === 'reschedule' ? 'isRescheduled' : ''}`}>
                                 <Badge className={`uppercase text-[9px] px-1.5 py-0.5 rounded-sm ${getStatusBadgeVariant(order.status)}`}>
                                     {getStatusLabel(order.status)}
                                 </Badge>
+                                {order.status === 'reschedule' && <FollowUpIndicator queue={followUps} id={order.id} />}
                                 {reasonSummary && (
-                                    <span className="max-w-[120px] text-right text-[10px] leading-tight text-slate-500 dark:text-slate-400">
+                                    <span title={reasonSummary} className="line-clamp-2 max-w-full text-balance break-words text-right text-[10px] leading-[14px] text-slate-500 dark:text-slate-400">
                                         {reasonSummary}
                                     </span>
                                 )}

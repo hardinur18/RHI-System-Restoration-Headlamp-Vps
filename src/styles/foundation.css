@@ -26077,6 +26077,10 @@ body {
     max-width: 42%;
   }
 
+  .orderMobileStatusStack.isRescheduled {
+    max-width: max(42%, 9rem);
+  }
+
   .orderMobileStatusStack .uiBadge,
   .orderMobileStatusStack [data-slot='badge'] {
     border-radius: 999px !important;
