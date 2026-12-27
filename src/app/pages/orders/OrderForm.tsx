@@ -1,3 +1,5 @@
+import { reviewTravelOnSave } from '@/app/services/scheduleTravelReview';
+import { ScheduleTravelNotice } from '@/app/components/ui/ScheduleTravelNotice';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Dialog, DialogFooter } from '../../components/ui/dialog';
 import {
@@ -1409,6 +1411,7 @@ export const OrderForm: React.FC<OrderFormProps> = ({ isOpen, onClose, initialDa
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
 
     // Sanitize empty strings to undefined to prevent Foreign Key Violation
     const sanitizedData = { ...formData };
@@ -1574,6 +1577,7 @@ export const OrderForm: React.FC<OrderFormProps> = ({ isOpen, onClose, initialDa
     if (shouldValidateOrderScheduleOnSave(initialData, sanitizedData)) {
       const dbConflict = await validateOrderScheduleFromDB(sanitizedData, users, {
         ignoredBookingLeadIds,
+        reviewTravel: reviewTravelOnSave(currentRole),
       });
       if (dbConflict) {
         reportSubmitError(dbConflict);
@@ -2232,6 +2236,9 @@ export const OrderForm: React.FC<OrderFormProps> = ({ isOpen, onClose, initialDa
                         </p>
                       </div>
                     </div>
+                  )}
+                  {isOpen && !blockingScheduleMessage && shouldValidateOrderScheduleOnSave(initialData, formData) && (
+                    <ScheduleTravelNotice order={formData} role={currentRole} />
                   )}
                   {!blockingScheduleMessage && inactiveConflictWarning && (
                     <div className="mt-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2">

@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useMemo, useRef, useCallback } from 'react';
 import { MapContainer, TileLayer, Marker, Popup, useMap, Polyline, LayerGroup, Tooltip, Circle, ScaleControl, ZoomControl } from 'react-leaflet';
 import L from 'leaflet';
+import { getRoadRouteUrl, requestCarRoute } from './roadRoute';
 import 'leaflet/dist/leaflet.css';
 import { IndicatorBadge as Badge, BadgeStatus } from './IndicatorBadge';
 import { Clock, Ruler, User as UserIcon, Navigation, Building2, Layers, Timer, AlertTriangle, Info, Type, Calendar, X } from 'lucide-react';
@@ -38,6 +39,7 @@ export interface BranchPoint {
 }
 
 export interface RouteGroup {
+  ownerId?: string;
   id: string; 
   technicianName: string;
   color: string;
@@ -49,13 +51,16 @@ export interface RouteGroup {
 
 type RouteMetricSource = 'road' | 'direct' | 'loading' | 'unavailable';
 
-interface RouteMetric {
+export interface RouteMetric {
   source: RouteMetricSource;
+  legs?: { distance: number; duration: number; midpoint?: [number, number] }[];
   distanceMeters?: number;
   durationSeconds?: number;
 }
 
 interface MapCardProps {
+  onRouteMetricsChange?: (metrics: Record<string, RouteMetric>) => void;
+  showTravelLegs?: boolean;
   routes?: RoutePoint[]; 
   groups?: RouteGroup[];
   branches?: BranchPoint[];
@@ -113,6 +118,92 @@ const formatRouteMetric = (metric?: RouteMetric | null, fallbackDistance?: strin
     if (distance && duration) return `${distance} • ${duration}`;
     return distance || duration || fallbackDistance || null;
 };
+
+export function travelLegLabel(from: RoutePoint, to: RoutePoint, metric: RouteMetric | undefined, index: number) {
+    if (metric?.source === 'unavailable') return 'Rute perlu dicek';
+    if (!from.time || !to.time || from.time === to.time) return 'Cek jam jadwal';
+    if (![from, to].every(point => isFiniteCoordinate(point.lat, point.lng))) return 'Lokasi belum terverifikasi';
+    if (!metric || metric.source === 'loading') return 'Menghitung…';
+    const leg = metric.legs?.[index];
+    if (leg && Number.isFinite(leg.distance) && Number.isFinite(leg.duration)) {
+        const km = (leg.distance / 1000).toLocaleString('id-ID', { maximumFractionDigits: 1 });
+        return `${km} km · ± ${Math.ceil(leg.duration / 60)} menit`;
+    }
+    return 'Rute perlu dicek';
+}
+
+function legMidpoint(leg: { distance: number; steps?: { geometry?: { coordinates?: number[][] } }[] }): [number, number] | undefined {
+    let remaining = leg.distance / 2;
+    for (const step of leg.steps ?? []) {
+        const path = step.geometry?.coordinates ?? [];
+        for (let i = 1; i < path.length; i++) {
+            const [x, y] = path[i - 1];
+            const [lng, lat] = path[i];
+            const length = L.latLng(y, x).distanceTo([lat, lng]);
+            if (length > 0 && remaining <= length) {
+                const fraction = remaining / length;
+                return [y + (lat - y) * fraction, x + (lng - x) * fraction];
+            }
+            remaining -= length;
+        }
+    }
+}
+
+function TravelLabels({ groups, metrics }: { groups: RouteGroup[]; metrics: Record<string, RouteMetric> }) {
+    const map = useMap();
+    const [zoom, setZoom] = useState(map.getZoom());
+    useEffect(() => {
+        const refresh = () => setZoom(map.getZoom());
+        map.on('zoomend', refresh);
+        return () => { map.off('zoomend', refresh); };
+    }, [map]);
+
+    const occupied = groups.flatMap(group => group.points
+        .filter(point => isFiniteCoordinate(point.lat, point.lng))
+        .map(point => {
+            const pin = map.project([point.lat, point.lng], zoom);
+            return L.bounds(pin.subtract([16, 38]), pin.add([16, 6]));
+        }));
+    const labels: React.ReactNode[] = [];
+    for (const group of groups) {
+        if (group.hidePolyline || group.ownerId === 'unassigned') continue;
+        const metric = metrics[group.id];
+        const stops = group.points.filter(point => point.status !== 'branch_start' && isFiniteCoordinate(point.lat, point.lng));
+        metric?.legs?.forEach((leg, index) => {
+            const from = stops[index];
+            const to = stops[index + 1];
+            if (!leg.midpoint || !from?.orderIndex || to?.orderIndex !== from.orderIndex + 1) return;
+            const caption = travelLegLabel(from, to, metric, index);
+            const center = map.project(leg.midpoint, zoom);
+            // Keep the anchor on the road, shifting the caption away from nearby pins.
+            const offsets = [[0, 0], [0, -34], [0, 34], [66, 0], [-66, 0], [0, -62], [0, 62]];
+            const offset = offsets.find(([x, y]) => {
+                const position = center.add([x, y]);
+                const box = L.bounds(position.subtract([60, 21]), position.add([60, 21]));
+                if (occupied.some(other => other.intersects(box))) return false;
+                occupied.push(box);
+                return true;
+            });
+            if (!offset) return;
+            const [dx, dy] = offset;
+            if (dx || dy) {
+                labels.push(<Polyline key={group.id + ':line:' + index}
+                    positions={[leg.midpoint, map.unproject(center.add([dx, dy]), zoom)]}
+                    interactive={false} pathOptions={{ color: group.color, weight: 1.5, dashArray: '3 3' }} />);
+            }
+            const tag = document.createElement('div');
+            tag.className = 'rounded-lg bg-white shadow-md text-center text-slate-800 text-[11px] font-semibold leading-4 py-0.5';
+            tag.style.borderLeft = '4px solid ' + group.color;
+            const sequence = document.createElement('div');
+            sequence.textContent = `${from.orderIndex} → ${to.orderIndex}`;
+            tag.append(sequence, caption);
+            labels.push(<Marker key={group.id + ':' + index} position={leg.midpoint}
+                interactive={false} keyboard={false} zIndexOffset={-1000}
+                icon={L.divIcon({ html: tag, className: 'pointer-events-none', iconSize: [116, 36], iconAnchor: [58 - dx, 18 - dy] })} />);
+        });
+    }
+    return <>{labels}</>;
+}
 
 // Custom Pin Icon
 const createPinIcon = (status: string, index?: number, overrideColor?: string, iconType?: 'home' | 'building') => {
@@ -337,6 +428,8 @@ const MapEvents = ({ onBoundsChange }: { onBoundsChange?: (bounds: L.LatLngBound
 
 // --- SMART ROUTING COMPONENT ---
 const SmartPolyline = ({
+    avoidTolls = false,
+    showTravelLegs = false,
     points,
     color,
     disableRouting = false,
@@ -347,6 +440,8 @@ const SmartPolyline = ({
     points: RoutePoint[];
     color: string;
     disableRouting?: boolean;
+    showTravelLegs?: boolean;
+    avoidTolls?: boolean;
     label?: string;
     fallbackDistanceKm?: number;
     onMetricsChange?: (metric: RouteMetric) => void;
@@ -387,7 +482,14 @@ const SmartPolyline = ({
             return;
         }
 
-        if (disableRouting || validPoints.length > 8) {
+        const routeUrl = getRoadRouteUrl();
+        if (avoidTolls && (disableRouting || !routeUrl || validPoints.length !== routePoints.length)) {
+            const metric: RouteMetric = { source: 'unavailable' };
+            setRouteMetric(metric);
+            onMetricsChangeRef.current?.(metric);
+            return;
+        }
+        if (disableRouting || (!avoidTolls && validPoints.length > 8)) {
             const metric: RouteMetric = Number.isFinite(fallbackDistanceKm)
                 ? { source: 'direct', distanceMeters: Number(fallbackDistanceKm) * 1000 }
                 : { source: 'unavailable' };
@@ -410,7 +512,7 @@ const SmartPolyline = ({
                     .map(p => `${p.lng},${p.lat}`)
                     .join(';');
 
-                const endpoints = [
+                const endpoints = avoidTolls ? [routeUrl] : [
                     'https://routing.openstreetmap.de/routed-car/route/v1/driving',
                     'https://router.project-osrm.org/route/v1/driving',
                 ];
@@ -419,18 +521,27 @@ const SmartPolyline = ({
                 
                 for (const endpoint of endpoints) {
                     try {
-                        const url = `${endpoint}/${coordsString}?overview=full&geometries=geojson&steps=false&alternatives=false`;
-                        const response = await fetch(url, { signal: abortController.signal });
-                        if (!response.ok) throw new Error(`OSRM error: ${response.status}`);
-                        
-                        const data = await response.json();
-                        const route = data.routes?.[0];
+                        let route;
+                        if (avoidTolls) {
+                            route = await requestCarRoute(endpoint, validPoints, abortController.signal);
+                        } else {
+                            const url = `${endpoint}/${coordsString}?overview=full&geometries=geojson&steps=false&alternatives=false`;
+                            const response = await fetch(url, { signal: abortController.signal });
+                            if (!response.ok) throw new Error(`OSRM error: ${response.status}`);
+                            route = (await response.json()).routes?.[0];
+                        }
                         if (route?.geometry?.coordinates?.length >= 2) {
                             const decodedPath = route.geometry.coordinates.map((c: number[]) => [c[1], c[0]] as [number, number]);
                             const metric: RouteMetric = {
                                 source: 'road',
                                 distanceMeters: Number(route.distance),
                                 durationSeconds: Number(route.duration),
+                                legs: Array.isArray(route.legs) && route.legs.length === validPoints.length - 1
+                                    ? route.legs.map((leg: Parameters<typeof legMidpoint>[0] & { duration: number }) => ({
+                                        distance: leg.distance,
+                                        duration: leg.duration,
+                                        midpoint: legMidpoint(leg),
+                                    })) : undefined,
                             };
                             if (isMounted) {
                                 setRoadPath(decodedPath);
@@ -447,11 +558,10 @@ const SmartPolyline = ({
 
                 throw lastError || new Error('No route geometry returned');
             } catch (e: unknown) {
-                // Ignore abort errors
-                if (e instanceof DOMException && e.name === 'AbortError') return;
+                if (!isMounted) return;
                 
-                console.warn("Failed to fetch route geometry, falling back to straight lines.", e);
-                const metric: RouteMetric = Number.isFinite(fallbackDistanceKm)
+                console.warn("Gagal memuat rute jalan.", e);
+                const metric: RouteMetric = !avoidTolls && Number.isFinite(fallbackDistanceKm)
                     ? { source: 'direct', distanceMeters: Number(fallbackDistanceKm) * 1000 }
                     : { source: 'unavailable' };
                 if (isMounted) {
@@ -478,7 +588,7 @@ const SmartPolyline = ({
             if (routeTimeoutId !== null) window.clearTimeout(routeTimeoutId);
             if (controller) controller.abort();
         };
-    }, [pointsKey, disableRouting, fallbackDistanceKm, validPoints]); // Use stable key instead of validPoints array reference
+    }, [pointsKey, disableRouting, fallbackDistanceKm, validPoints, showTravelLegs, avoidTolls]);
 
     if (straightPath.length < 2) return null;
 
@@ -489,7 +599,7 @@ const SmartPolyline = ({
 
     return (
         <>
-            {!hasRoadPath && (
+            {!hasRoadPath && (!avoidTolls || validPoints.length === routePoints.length) && (
                 <>
                     <Polyline
                         positions={straightPath}
@@ -521,7 +631,7 @@ const SmartPolyline = ({
                         {!isFetching && (
                         <Tooltip sticky direction="top" offset={[0, -10]}>
                             <span className="flex items-center gap-1 text-xs font-semibold">
-                                <Navigation className="w-3 h-3" /> {routeLabel}
+                                <Navigation className="w-3 h-3" /> {avoidTolls ? 'Urutan kunjungan saja · Rute jalan belum terverifikasi' : routeLabel}
                             </span>
                         </Tooltip>
                         )}
@@ -568,6 +678,8 @@ const SmartPolyline = ({
 };
 
 export function MapCard({ 
+    onRouteMetricsChange,
+    showTravelLegs = false,
     routes = [], 
     groups = [], 
     branches = [], 
@@ -590,6 +702,10 @@ export function MapCard({
   const [showMonthFilter, setShowMonthFilter] = useState(false);
   const [selectedMonth, setSelectedMonth] = useState<string | null>(null);
   const [routeMetricsByGroupId, setRouteMetricsByGroupId] = useState<Record<string, RouteMetric>>({});
+  const [routeRetry, setRouteRetry] = useState<Record<string, number>>({});
+  useEffect(() => {
+      onRouteMetricsChange?.(routeMetricsByGroupId);
+  }, [onRouteMetricsChange, routeMetricsByGroupId]);
 
   const handleRouteMetricChange = useCallback((groupId: string, metric: RouteMetric) => {
       setRouteMetricsByGroupId((current) => {
@@ -597,7 +713,8 @@ export function MapCard({
           if (
               previous?.source === metric.source &&
               previous?.distanceMeters === metric.distanceMeters &&
-              previous?.durationSeconds === metric.durationSeconds
+              previous?.durationSeconds === metric.durationSeconds &&
+              previous?.legs === metric.legs
           ) {
               return current;
           }
@@ -942,16 +1059,31 @@ export function MapCard({
                 </LayerGroup>
             ))}
 
+            {showTravelLegs && displayGroups.some(group => !group.hidePolyline &&
+                group.points.filter(p => p.status !== 'branch_start' && isFiniteCoordinate(p.lat, p.lng)).length >= 2 &&
+                routeMetricsByGroupId[group.id]?.source === 'unavailable') && (
+                <div className="leaflet-bottom leaflet-left" style={{ bottom: 44, left: 48 }}>
+                    <div className="pointer-events-none rounded-lg bg-white/95 px-3 py-2 text-xs font-medium text-slate-700 shadow">
+                        Garis putus-putus = urutan kunjungan saja
+                    </div>
+                </div>
+            )}
+            {showTravelLegs && (hideControls || showLabels) && (
+                <TravelLabels groups={displayGroups} metrics={routeMetricsByGroupId} />
+            )}
             {displayGroups.map((group) => (
                 <LayerGroup key={group.id}>
                     {/* Use SmartPolyline for road routing if not hidden */}
                     {!group.hidePolyline && (
                         <SmartPolyline
+                            key={routeRetry[group.id] ?? 0}
+                            avoidTolls={showTravelLegs}
+                            showTravelLegs={showTravelLegs && group.ownerId !== 'unassigned'}
                             points={group.points}
                             color={group.color}
                             disableRouting={disableRouting}
                             fallbackDistanceKm={group.totalDistanceKm}
-                            label="Rute Jalan"
+                            label={showTravelLegs ? 'Mobil · Filter tol' : 'Rute Jalan'}
                             onMetricsChange={(metric) => handleRouteMetricChange(group.id, metric)}
                         />
                     )}
@@ -1033,7 +1165,7 @@ export function MapCard({
       </div>
       
       {showLegend && (
-        <div className="p-4 border-t border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 flex flex-col gap-4 flex-shrink-0 z-10 relative">
+        <div className="max-h-[30dvh] overflow-y-auto p-4 border-t border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 flex flex-col gap-4 flex-shrink-0 z-10 relative">
           
           <div className="flex flex-col sm:flex-row gap-8">
             {/* Status Legend */}
@@ -1063,21 +1195,51 @@ export function MapCard({
             {displayGroups.length > 0 && (
                 <div>
                     <h4 className="text-[10px] font-bold text-slate-500 dark:text-slate-400 mb-2 uppercase tracking-wider">Jalur Teknisi (Warna Garis)</h4>
-                    <div className="flex flex-wrap gap-4">
-                        {displayGroups.map((group) => (
-                            <div key={group.id} className="flex items-center gap-2">
-                                <div 
-                                    className="h-1 w-6 rounded-full"
-                                    style={{ backgroundColor: group.color }}
-                                ></div>
-                                <span className="text-xs font-medium text-slate-700 dark:text-slate-300">{group.technicianName}</span>
-                                {formatRouteMetric(routeMetricsByGroupId[group.id], group.totalDistance) && (
-                                    <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                                        {formatRouteMetric(routeMetricsByGroupId[group.id], group.totalDistance)}
-                                    </span>
-                                )}
-                            </div>
-                        ))}
+                    <div className="flex flex-wrap gap-x-5 gap-y-3">
+                        {displayGroups.map((group) => {
+                            const metric = routeMetricsByGroupId[group.id];
+                            const stops = group.points.filter(point => point.status !== 'branch_start');
+                            const validStops = stops.filter(point => isFiniteCoordinate(point.lat, point.lng));
+                            const summary = (
+                                <span className="inline-flex flex-wrap items-center gap-2 text-xs">
+                                    <span className="h-1 w-5 rounded-full" style={{ backgroundColor: group.color }} />
+                                    <span className="font-medium">{group.technicianName}</span>
+                                    <span className="text-slate-500">{showTravelLegs && stops.length > 1 && metric?.source !== 'road'
+                                        ? metric?.source === 'loading' ? 'Menghitung…' : 'Rute perlu dicek'
+                                        : formatRouteMetric(metric, group.totalDistance)}</span>
+                                </span>
+                            );
+                            if (!showTravelLegs || group.ownerId === 'unassigned' || stops.length < 2) {
+                                return <div key={group.id}>{summary}</div>;
+                            }
+                            return (
+                                <details key={group.id} className="min-w-0 max-w-full open:w-full">
+                                    <summary className="cursor-pointer text-xs">{summary}</summary>
+                                    <div className="mt-2 flex flex-wrap gap-2">
+                                        {stops.slice(1).map((to, index) => {
+                                            const from = stops[index];
+                                            return (
+                                                <div key={to.id} className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900">
+                                                    <div className="text-slate-500">
+                                                        {from.orderIndex} ({from.time || '—'}) → {to.orderIndex} ({to.time || '—'})
+                                                    </div>
+                                                    <div className="mt-1 font-semibold tabular-nums">
+                                                        {travelLegLabel(from, to, metric, validStops.indexOf(from))}
+                                                    </div>
+                                                </div>
+                                            );
+                                        })}
+                                    </div>
+                                    {metric?.source === 'unavailable' && stops.every(p => isFiniteCoordinate(p.lat, p.lng)) && (
+                                        <button type="button" className="mt-2 rounded-md border px-3 py-2 text-xs font-medium"
+                                            onClick={() => setRouteRetry(current => ({ ...current, [group.id]: (current[group.id] ?? 0) + 1 }))}>
+                                            Coba lagi
+                                        </button>
+                                    )}
+                                    <p className="mt-2 text-xs text-slate-500">Estimasi mobil tanpa data macet · Status tol berdasarkan data peta</p>
+                                </details>
+                            );
+                        })}
                     </div>
                 </div>
             )}

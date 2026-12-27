@@ -1,3 +1,4 @@
+import { reviewTravelOnSave } from '@/app/services/scheduleTravelReview';
 import './schedule-filters.css';
 import React, { useEffect, useState, useMemo, useRef } from 'react';
 import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, ChevronDown, Clock, MapPin, Plus, Search, Filter, AlertCircle, CheckCircle2, User, LayoutList, LayoutGrid, Eye, Route, Copy, Loader2, RefreshCw } from 'lucide-react';
@@ -913,6 +914,7 @@ export default function Schedule() {
 
     return validateProspectBookingScheduleFromDB(booking, users, {
       ignoredBookingLeadIds: nonScheduleLeadIds,
+      reviewTravel: reviewTravelOnSave(currentRole),
     });
   };
 

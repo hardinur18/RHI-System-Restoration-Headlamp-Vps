@@ -22,6 +22,7 @@ export const getOrderCrudErrorMessage = (
   if (
     hasAny(message, [
       /jadwal bentrok/i,
+      /perjalanan melebihi batas/i,
       /slot .*sudah terisi/i,
       /teknisi .*sedang/i,
       /teknisi wajib dipilih/i,

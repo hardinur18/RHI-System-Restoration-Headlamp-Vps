@@ -24,6 +24,7 @@ const directory = path.join(root, '.migration-local', production ? 'production-c
 if (fs.existsSync(directory)) throw new Error('Candidate already exists; do not overwrite an audited release.');
 const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('VITE_') && key !== 'RHI_LOCAL_UAT'));
 Object.assign(env, {
+  VITE_RHI_VALHALLA_ROUTE_URL: production ? '/__rhi/road/route' : '',
   VITE_RHI_API_URL: 'https://api-rhi.polesheadlamp.id', VITE_RHI_PROJECT_ID: 'rhi-vps',
   VITE_RHI_PUBLIC_KEY: anon, VITE_RHI_FUNCTIONS_URL: 'https://api-rhi.polesheadlamp.id/functions/v1/make-server-f781cd00',
   VITE_AUTH_MODE: 'vps', VITE_RHI_READ_ONLY: production ? 'false' : 'true', VITE_RHI_UAT: 'false',

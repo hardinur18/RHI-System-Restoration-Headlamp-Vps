@@ -3,6 +3,7 @@ import { homedir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import net from 'node:net';
+import { existsSync } from 'node:fs';
 
 // Frontend source runs on this Mac. Auth/DB/Storage use only the disposable
 // UAT stack through SSH. Never download the service-role key into the browser.
@@ -17,12 +18,14 @@ const preview = process.argv.includes('--preview');
 const previewDirectory = '.migration-local/local-preview';
 let tunnel;
 let vite;
+let localRouter;
 let stopping = false;
 
 function stop(code = 0) {
   if (stopping) return;
   stopping = true;
   vite?.kill('SIGTERM');
+  localRouter?.kill('SIGTERM');
   tunnel?.kill('SIGTERM');
   process.exitCode = code;
 }
@@ -81,6 +84,17 @@ async function main() {
       VITE_RHI_FUNCTIONS_URL: frontend + '/functions/v1/make-server-f781cd00',
       VITE_META_DIRECT_FALLBACK: 'false', VITE_META_ACCESS_TOKEN: '',
   };
+  const routingDir = path.join(root, '.migration-local/jabodetabek-road');
+  const python = path.join(routingDir, 'env/bin/python');
+  if (existsSync(python) && existsSync(path.join(routingDir, 'config.json')) && !await listening(18473)) {
+    localRouter = spawn(python, [path.join(root, 'scripts/local-road-route.py')], {
+      cwd: routingDir, stdio: ['ignore', 'ignore', 'inherit'],
+    });
+    localRouter.on('error', () => console.warn('Layanan rute lokal gagal dijalankan.'));
+    localRouter.on('exit', () => {
+      if (!stopping) console.warn('Layanan rute lokal berhenti.');
+    });
+  }
   const vitePath = path.join(root, 'node_modules/vite/bin/vite.js');
   if (preview) {
     console.log('Membangun frontend teroptimasi untuk UAT lokal...');

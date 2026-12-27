@@ -9,8 +9,11 @@ const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
 const localUatProxy = process.env.RHI_LOCAL_UAT === 'true'
   ? Object.fromEntries(
-    ['/auth/v1', '/rest/v1', '/storage/v1', '/functions/v1', '/realtime/v1', '/__rhi/uat']
-      .map(route => [route, { target: 'http://127.0.0.1:18080', changeOrigin: true, ws: route === '/realtime/v1' }]),
+    [
+      ...['/auth/v1', '/rest/v1', '/storage/v1', '/functions/v1', '/realtime/v1', '/__rhi/uat']
+        .map(route => [route, { target: 'http://127.0.0.1:18080', changeOrigin: true, ws: route === '/realtime/v1' }]),
+      ['^/__rhi/road/route$', { target: 'http://127.0.0.1:18473', rewrite: () => '/route' }],
+    ],
   )
   : undefined
 

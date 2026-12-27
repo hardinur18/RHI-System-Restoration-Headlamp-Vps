@@ -1,3 +1,5 @@
+import { reviewTravelOnSave } from '@/app/services/scheduleTravelReview';
+import { shouldValidateProspectBookingScheduleOnSave, validateProspectBookingScheduleFromDB } from '@/app/services/orderScheduleValidation';
 import React, { useState, useMemo, useEffect } from 'react';
 import {
   Search, Plus, Phone,
@@ -1103,6 +1105,16 @@ export const Prospek = ({ onNavigate }: { onNavigate?: (page: string) => void })
     const existingBooking = prospectBookings.find(item => item.id === booking.id);
 
     try {
+      // Check before changing the lead, so a rejected trip leaves it untouched.
+      if (shouldValidateProspectBookingScheduleOnSave(existingBooking, booking)) {
+        const conflict = await validateProspectBookingScheduleFromDB(booking, users, {
+          reviewTravel: reviewTravelOnSave(currentRole),
+        });
+        if (conflict) {
+          toast.error(conflict);
+          return false;
+        }
+      }
       let nextLeadStatus = bookingLead?.status;
       if (bookingLead) {
         if (booking.status === 'cancelled') {
@@ -1144,6 +1156,7 @@ export const Prospek = ({ onNavigate }: { onNavigate?: (page: string) => void })
       toast.error('Booking prospek gagal disimpan', {
         description: getProspectCrudErrorMessage(error),
       });
+      return false;
     }
   };
 

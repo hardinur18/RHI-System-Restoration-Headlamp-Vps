@@ -1,3 +1,5 @@
+import { ScheduleTravelNotice } from '@/app/components/ui/ScheduleTravelNotice';
+import { shouldValidateProspectBookingScheduleOnSave } from '@/app/services/orderScheduleValidation';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
@@ -142,7 +144,8 @@ export function ProspectBookingForm({
   onCancelBooking,
   onCancel,
 }: ProspectBookingFormProps) {
-  const { activeBranches, areas, services, users, currentUser } = useMasterData();
+  const { activeBranches, areas, services, users, currentUser, currentRole } = useMasterData();
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const effectiveTimeSlots = useMemo(
     () => (availableTimeSlots && availableTimeSlots.length > 0
       ? [...availableTimeSlots]
@@ -213,6 +216,7 @@ export function ProspectBookingForm({
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (isSubmitting) return;
 
     if (
       !formData.customerName.trim() ||
@@ -237,9 +241,12 @@ export function ProspectBookingForm({
       updatedAt: new Date().toISOString(),
     };
 
-    const result = await onSubmit(nextBooking);
-    if (result !== false) {
-      clearPersistedBookingDraft(draftStorageKey);
+    setIsSubmitting(true);
+    try {
+      const result = await onSubmit(nextBooking);
+      if (result !== false) clearPersistedBookingDraft(draftStorageKey);
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -449,14 +456,17 @@ export function ProspectBookingForm({
           className="min-h-[110px]"
         />
       </div>
+      {shouldValidateProspectBookingScheduleOnSave(booking, formData) && (
+        <ScheduleTravelNotice booking={formData} role={currentRole} />
+      )}
       </MasterDataDialogBody>
 
       <DialogFooter className="masterDataFormActions">
-        <Button type="button" variant="outline" onClick={handleCancel} className="w-full sm:w-auto">
+        <Button type="button" variant="outline" onClick={handleCancel} disabled={isSubmitting} className="w-full sm:w-auto">
           Batal
         </Button>
         {booking && booking.status !== 'cancelled' && onCancelBooking && (
-          <Button type="button" variant="destructive" onClick={handleCancelBooking} className="w-full sm:w-auto">
+          <Button type="button" variant="destructive" onClick={handleCancelBooking} disabled={isSubmitting} className="w-full sm:w-auto">
             Batalkan Booking
           </Button>
         )}
@@ -464,6 +474,7 @@ export function ProspectBookingForm({
           type="submit"
           className="w-full bg-blue-600 hover:bg-blue-700 sm:w-auto"
           disabled={
+            isSubmitting ||
             !formData.customerName.trim() ||
             !formData.customerPhone.trim() ||
             !formData.scheduleDate ||
@@ -472,7 +483,7 @@ export function ProspectBookingForm({
             (isTechnicianRequired && !formData.technicianId)
           }
         >
-          {submitLabel || (booking ? 'Simpan Booking' : 'Buat Booking')}
+          {isSubmitting ? 'Memeriksa dan menyimpan…' : submitLabel || (booking ? 'Simpan Booking' : 'Buat Booking')}
         </Button>
       </DialogFooter>
     </form>

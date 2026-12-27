@@ -1,0 +1,23 @@
+[Unit]
+Description=RHI non-toll driving route service
+After=network.target
+
+[Service]
+WorkingDirectory=/opt/rhi-road
+Environment=PYTHONPATH=/opt/rhi-road/lib
+ExecStart=/usr/bin/python3 -B /opt/rhi-road/route.py
+DynamicUser=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+RestrictAddressFamilies=AF_INET AF_UNIX
+IPAddressDeny=any
+IPAddressAllow=localhost
+MemoryMax=900M
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

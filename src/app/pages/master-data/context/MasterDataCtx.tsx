@@ -1,3 +1,4 @@
+import { reviewTravelOnSave } from '@/app/services/scheduleTravelReview';
 import type { OrderDateRequest } from './internal/masterDataRangeUtils';
 import React, { createContext, useContext, useState, ReactNode, useEffect } from 'react';
 import { rhiVpsClient } from '@/lib/rhiVpsClient';
@@ -3186,6 +3187,7 @@ export const MasterDataProvider: React.FC<{
     }
 
     const conflictMessage = await validateOrderScheduleFromDB(item, users, {
+      reviewTravel: reviewTravelOnSave(currentRole),
       ignoredBookingLeadIds: getIgnoredBookingLeadIds(),
     });
     if (conflictMessage) {

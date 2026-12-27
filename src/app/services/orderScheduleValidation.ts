@@ -1,4 +1,5 @@
 import type { Order, ProspectBooking, User } from "@/app/pages/master-data/data";
+import type { TravelReview, TravelStop } from "./scheduleTravel";
 import { normalizeOrderTime } from "@/app/services/orderTime";
 import { rhiVpsClient } from "@/lib/rhiVpsClient";
 
@@ -32,6 +33,7 @@ export interface ScheduleConflictInfo {
 
 export interface ScheduleValidationOptions {
   ignoredBookingLeadIds?: ReadonlySet<string>;
+  reviewTravel?: TravelReview;
 }
 
 function normalizeScheduleValue(value?: string | null) {
@@ -62,6 +64,7 @@ function bookingToOrderScheduleLike(booking: Partial<ProspectBooking>): Partial<
     technicianId: booking.technicianId,
     serviceDate: booking.scheduleDate,
     serviceTime: booking.scheduleTime,
+    mapsUrl: booking.mapsUrl,
     status: booking.status === "cancelled" || booking.status === "reschedule"
       ? booking.status
       : "waiting",
@@ -378,6 +381,7 @@ export function shouldValidateOrderScheduleOnSave(
       normalizeScheduleValue(nextOrder.serviceDate) ||
     normalizeOrderTime(previousOrder.serviceTime) !==
       normalizeOrderTime(nextOrder.serviceTime) ||
+    normalizeScheduleValue(previousOrder.mapsUrl) !== normalizeScheduleValue(nextOrder.mapsUrl) ||
     previousWasInactive !== nextIsInactive
   );
 }
@@ -412,6 +416,7 @@ export function shouldValidateProspectBookingScheduleOnSave(
       normalizeScheduleValue(nextBooking.scheduleDate) ||
     normalizeOrderTime(previousBooking.scheduleTime) !==
       normalizeOrderTime(nextBooking.scheduleTime) ||
+    normalizeScheduleValue(previousBooking.mapsUrl) !== normalizeScheduleValue(nextBooking.mapsUrl) ||
     previousWasInactive !== nextIsInactive
   );
 }
@@ -545,6 +550,31 @@ export function formatTechnicianUnavailableMessage(
   return `Teknisi ${technicianName} sedang ${scheduleType} pada ${targetOrder.serviceDate}. Pilih teknisi lain atau ubah tanggal pesanan.${reasonSuffix}`;
 }
 
+const ORDER_TRAVEL_FIELDS = "id, service_time, status, customer_name, technician_id, service_date, maps_url, lat, lng, maps_coordinate_confidence, maps_coordinate_source, maps_coordinate_verified_url";
+const BOOKING_TRAVEL_FIELDS = "id, schedule_time, status, order_id, customer_name, lead_id, technician_id, schedule_date, maps_url";
+
+function travelStops(
+  orders: Array<{
+    technician_id: string; service_date: string; service_time: string; maps_url?: string;
+    lat?: number; lng?: number; maps_coordinate_confidence?: Order["mapsCoordinateConfidence"];
+    maps_coordinate_source?: Order["mapsCoordinateSource"]; maps_coordinate_verified_url?: string;
+  }>,
+  bookings: Array<{ technician_id: string; schedule_date: string; schedule_time: string; maps_url?: string }>,
+): TravelStop[] {
+  return [
+    ...orders.map(row => ({
+      technicianId: row.technician_id, serviceDate: row.service_date, serviceTime: row.service_time,
+      mapsUrl: row.maps_url, lat: row.lat, lng: row.lng,
+      mapsCoordinateConfidence: row.maps_coordinate_confidence, mapsCoordinateSource: row.maps_coordinate_source,
+      mapsCoordinateVerifiedUrl: row.maps_coordinate_verified_url,
+    })),
+    ...bookings.map(row => ({
+      technicianId: row.technician_id, serviceDate: row.schedule_date, serviceTime: row.schedule_time,
+      mapsUrl: row.maps_url,
+    })),
+  ];
+}
+
 /**
  * Fresh DB validation to prevent double-booking caused by stale React context.
  * Queries the RHI VPS data gateway for technician schedules, existing orders, and prospect bookings.
@@ -582,12 +612,12 @@ export async function validateOrderScheduleFromDB(
         .limit(1),
       rhiVpsClient
         .from("orders")
-        .select("id, service_time, status, customer_name")
+        .select(ORDER_TRAVEL_FIELDS)
         .eq("technician_id", order.technicianId)
         .eq("service_date", order.serviceDate),
       rhiVpsClient
         .from("prospect_bookings")
-        .select("id, schedule_time, status, order_id, customer_name, lead_id")
+        .select(BOOKING_TRAVEL_FIELDS)
         .eq("technician_id", order.technicianId)
         .eq("schedule_date", order.serviceDate),
     ]);
@@ -606,11 +636,12 @@ export async function validateOrderScheduleFromDB(
     }
 
     // 2. Check existing order conflicts
-    const conflictingOrders = (orderRows || []).filter((row) => {
+    const activeOrders = (orderRows || []).filter((row) => {
       if (order.id && row.id === order.id) return false;
       if (INACTIVE_ORDER_SCHEDULE_STATUSES.has(row.status)) return false;
-      return normalizeOrderTime(row.service_time) === normalizedTime;
+      return true;
     });
+    const conflictingOrders = activeOrders.filter(row => normalizeOrderTime(row.service_time) === normalizedTime);
 
     if (conflictingOrders.length > 0) {
       const customerNames = conflictingOrders
@@ -624,13 +655,14 @@ export async function validateOrderScheduleFromDB(
     // 3. Check existing prospect booking conflicts
     const normalizedLeadId = normalizeScheduleValue(order.leadId);
     const nonBlockingBookingLeadIds = await getNonBlockingBookingLeadIds(bookingRows || []);
-    const conflictingBookings = (bookingRows || []).filter((row) => {
+    const activeBookings = (bookingRows || []).filter((row) => {
       if (row.order_id) return false;
       if (INACTIVE_BOOKING_SCHEDULE_STATUSES.has(row.status)) return false;
       if (normalizedLeadId && normalizeScheduleValue(row.lead_id) === normalizedLeadId) return false;
       if (isNonBlockingBookingLead(row.lead_id, nonBlockingBookingLeadIds, options)) return false;
-      return normalizeOrderTime(row.schedule_time) === normalizedTime;
+      return true;
     });
+    const conflictingBookings = activeBookings.filter(row => normalizeOrderTime(row.schedule_time) === normalizedTime);
 
     if (conflictingBookings.length > 0) {
       const customerNames = conflictingBookings
@@ -641,6 +673,9 @@ export async function validateOrderScheduleFromDB(
       return `Jadwal bentrok. Teknisi ${technicianName} sudah punya booking prospek aktif pada ${order.serviceDate} ${normalizedTime} untuk ${customerNames}.`;
     }
 
+    if (options?.reviewTravel) {
+      return await options.reviewTravel(order, travelStops(activeOrders, activeBookings));
+    }
     return null;
   } catch (error) {
     console.error("Error validating order schedule from DB:", error);
@@ -680,12 +715,12 @@ export async function validateProspectBookingScheduleFromDB(
         .limit(1),
       rhiVpsClient
         .from("orders")
-        .select("id, service_time, status, customer_name")
+        .select(ORDER_TRAVEL_FIELDS)
         .eq("technician_id", booking.technicianId)
         .eq("service_date", booking.scheduleDate),
       rhiVpsClient
         .from("prospect_bookings")
-        .select("id, schedule_time, status, order_id, customer_name, lead_id")
+        .select(BOOKING_TRAVEL_FIELDS)
         .eq("technician_id", booking.technicianId)
         .eq("schedule_date", booking.scheduleDate),
     ]);
@@ -702,10 +737,11 @@ export async function validateProspectBookingScheduleFromDB(
       return `Teknisi ${technicianName} sedang ${scheduleType} pada ${booking.scheduleDate}.${reason} Pilih teknisi lain atau ubah tanggal booking.`;
     }
 
-    const conflictingOrders = (orderRows || []).filter((row) => {
+    const activeOrders = (orderRows || []).filter((row) => {
       if (INACTIVE_ORDER_SCHEDULE_STATUSES.has(row.status)) return false;
-      return normalizeOrderTime(row.service_time) === normalizedTime;
+      return true;
     });
+    const conflictingOrders = activeOrders.filter(row => normalizeOrderTime(row.service_time) === normalizedTime);
 
     if (conflictingOrders.length > 0) {
       const customerNames = conflictingOrders
@@ -717,13 +753,14 @@ export async function validateProspectBookingScheduleFromDB(
     }
 
     const nonBlockingBookingLeadIds = await getNonBlockingBookingLeadIds(bookingRows || []);
-    const conflictingBookings = (bookingRows || []).filter((row) => {
+    const activeBookings = (bookingRows || []).filter((row) => {
       if (booking.id && row.id === booking.id) return false;
       if (row.order_id) return false;
       if (INACTIVE_BOOKING_SCHEDULE_STATUSES.has(row.status)) return false;
       if (isNonBlockingBookingLead(row.lead_id, nonBlockingBookingLeadIds, options)) return false;
-      return normalizeOrderTime(row.schedule_time) === normalizedTime;
+      return true;
     });
+    const conflictingBookings = activeBookings.filter(row => normalizeOrderTime(row.schedule_time) === normalizedTime);
 
     if (conflictingBookings.length > 0) {
       const customerNames = conflictingBookings
@@ -734,6 +771,9 @@ export async function validateProspectBookingScheduleFromDB(
       return `Jadwal bentrok. Teknisi ${technicianName} sudah punya booking prospek aktif pada ${booking.scheduleDate} ${normalizedTime} untuk ${customerNames}.`;
     }
 
+    if (options?.reviewTravel) {
+      return await options.reviewTravel(bookingToOrderScheduleLike(booking), travelStops(activeOrders, activeBookings));
+    }
     return null;
   } catch (error) {
     console.error("Error validating prospect booking schedule from DB:", error);

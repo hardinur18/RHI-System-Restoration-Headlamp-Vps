@@ -7,7 +7,7 @@ import {
 } from 'lucide-react';
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
-import { MapCard, type RoutePoint } from '../components/ui/MapCard';
+import { MapCard, travelLegLabel, type RouteMetric, type RoutePoint } from '../components/ui/MapCard';
 import { Input } from '../components/ui/input';
 import { 
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue 
@@ -21,7 +21,7 @@ import { DateRange } from 'react-day-picker';
 import { Order } from './master-data/data';
 import { Label } from '../components/ui/label';
 import { isAdvertiserRole, isCsRole, isTechnicianRole } from '@/app/data/roleHelpers';
-import { getCoordinatesFromUrl, getDistance, isValidMapCoordinate } from '@/utils/mapUtils';
+import { getCoordinatesFromUrl, isValidMapCoordinate } from '@/utils/mapUtils';
 import { useVerifiedOrderMapCoordinates } from '@/app/hooks/useVerifiedOrderMapCoordinates';
 import {
   getOrderPaymentChannel,
@@ -379,6 +379,7 @@ export function Pemantauan() {
   );
 
   // --- COMPONENT: SCHEDULE CARD LIST (Reused) ---
+  const [metrics, setMetrics] = useState<Record<string, RouteMetric>>({});
   const ScheduleList = ({ isMobile = false }) => (
     <div className={`space-y-6 ${isMobile ? 'pb-20' : ''}`}>
         {routeGroups.map((group) => (
@@ -389,7 +390,10 @@ export function Pemantauan() {
                     <span className="text-xs text-slate-400 font-medium">({group.points.length} titik)</span>
                     <span className="ml-auto inline-flex items-center gap-1.5 rounded-full bg-white px-2.5 py-1 text-xs font-bold text-slate-600 shadow-sm ring-1 ring-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-700">
                         <Ruler className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
-                        {group.totalDistance}
+                        {group.points.length < 2 ? '—' :
+                            metrics[group.id]?.source === 'road' && group.points.every(p => isRouteCoordinate(p.lat, p.lng))
+                                ? `${((metrics[group.id].distanceMeters ?? 0) / 1000).toLocaleString('id-ID', { maximumFractionDigits: 1 })} km`
+                                : metrics[group.id]?.source === 'loading' ? 'Menghitung…' : 'Rute perlu dicek'}
                     </span>
                 </div>
 
@@ -428,10 +432,11 @@ export function Pemantauan() {
                                         <span className="text-xs font-semibold">{point.time}</span>
                                     </div>
                                     
-                                    {idx > 0 && point.distance !== '0 km' && (
+                                    {idx > 0 && (
                                         <div className="flex items-center gap-1.5 text-slate-500 text-xs">
                                             <ArrowRight className="w-3 h-3 text-slate-300" />
-                                            <span>{point.distance}</span>
+                                            <span>{travelLegLabel(group.points[idx - 1], point, metrics[group.id],
+                                                group.points.slice(0, idx - 1).filter(p => isRouteCoordinate(p.lat, p.lng)).length)}</span>
                                         </div>
                                     )}
                                 </div>
@@ -479,18 +484,20 @@ export function Pemantauan() {
     ];
 
     // Group filtered orders based on mode
-    const groupedOrders: { [key: string]: Order[] } = {};
+    const groupedOrders = new Map<string, { groupId: string; day: string; orders: Order[] }>();
     filteredOrders.forEach(order => {
-        const key = groupingMode === 'technician' 
+        const ownerId = groupingMode === 'technician'
             ? (order.technicianId || 'unassigned')
             : (order.csId || 'unassigned');
             
-        if (!groupedOrders[key]) groupedOrders[key] = [];
-        groupedOrders[key].push(order);
+        const key = JSON.stringify([ownerId, order.serviceDate]);
+        const group = groupedOrders.get(key) ?? { groupId: ownerId, day: order.serviceDate, orders: [] as Order[] };
+        group.orders.push(order);
+        groupedOrders.set(key, group);
     });
 
     // Process each group
-    return Object.entries(groupedOrders).map(([groupId, groupOrders], groupIndex) => {
+    return Array.from(groupedOrders, ([routeId, { groupId, day, orders: groupOrders }], groupIndex) => {
         const user = users.find(u => u.id === groupId);
         
         const getGroupName = () => {
@@ -507,27 +514,9 @@ export function Pemantauan() {
              return dateA.getTime() - dateB.getTime();
         });
 
-        // Calculate points and distances
-        let previousCoordinate: { lat: number; lng: number } | null = null;
-        let routeDistanceKm = 0;
         const points = sorted.map((order, index) => {
             const coordinate = resolveOrderCoordinate(order);
 
-            let distance = '0 km';
-            let distanceKm = 0;
-            let travelTimeEstimate = '';
-
-            if (coordinate && previousCoordinate) {
-                    const d = getDistance(previousCoordinate.lat, previousCoordinate.lng, coordinate.lat, coordinate.lng);
-                    distanceKm = d;
-                    routeDistanceKm += d;
-                    distance = `${d.toFixed(1)} km`;
-                    const minutes = Math.round(d * 2); 
-                    const finalMinutes = minutes + (d > 0.5 ? 5 : 0); // +5 min buffer
-                    travelTimeEstimate = `± ${finalMinutes} mnt`;
-            }
-
-            if (coordinate) previousCoordinate = coordinate;
             
             return {
                 id: order.id,
@@ -537,9 +526,6 @@ export function Pemantauan() {
                 lng: coordinate?.lng ?? Number.NaN,
                 status: order.status,
                 time: order.serviceTime,
-                distance: distance,
-                distanceKm,
-                travelTimeEstimate,
                 technicianName: groupName, // Rename to groupName conceptually but keep key for compat
                 orderData: order,
                 isFallback: false,
@@ -548,14 +534,13 @@ export function Pemantauan() {
         });
 
         return {
-            id: groupId,
+            id: routeId,
+            ownerId: groupId,
             name: groupName, // New standard
-            technicianName: groupName, // Backward compatibility
+            technicianName: dateRange?.to && dateRange.from && !isSameDay(dateRange.from, dateRange.to) ? `${groupName} · ${day}` : groupName,
             color,
             points,
             ordersCount: sorted.length,
-            totalDistanceKm: routeDistanceKm,
-            totalDistance: `${routeDistanceKm.toFixed(1)} km`
         };
     }).filter(group => group.points.length > 0);
   }, [filteredOrders, users, groupingMode, resolveOrderCoordinate]);
@@ -566,7 +551,7 @@ export function Pemantauan() {
     return routeGroups.map((group) => {
       const firstCoordinatePoint = group.points.find((point) => isRouteCoordinate(point.lat, point.lng));
       const firstOrderBranchId = firstCoordinatePoint?.orderData?.branchId || group.points[0]?.orderData?.branchId;
-      const technicianBranchId = users.find((user) => user.id === group.id)?.branchId;
+      const technicianBranchId = users.find((user) => user.id === group.ownerId)?.branchId;
       const startBranch = branchPointById.get(technicianBranchId || firstOrderBranchId || '');
 
       if (!startBranch || !firstCoordinatePoint) {
@@ -598,7 +583,7 @@ export function Pemantauan() {
   // --- STATS ---
   const stats = useMemo(() => {
     // Determine active techs from route groups (filtered)
-    const activeTechs = routeGroups.length;
+    const activeTechs = new Set(routeGroups.map(group => group.ownerId)).size;
     
     // Determine waiting (pending) orders
     const waiting = filteredOrders.filter(o => getFieldMonitorStatusKey(o.status) === 'pending').length;
@@ -1381,6 +1366,8 @@ export function Pemantauan() {
              <div className="absolute inset-0 z-0">
                   <MapCard
                        groups={mapRouteGroups}
+                       onRouteMetricsChange={setMetrics}
+                       showTravelLegs={groupingMode === 'technician'}
                        branches={branchPoints}
                        height="100%"
                        width="100%"
@@ -1499,7 +1486,7 @@ export function Pemantauan() {
                                     Jadwal Harian
                                 </SheetTitle>
                                 <SheetDescription className="text-sm text-slate-500 dark:text-slate-400 mt-1.5">
-                                    {routeGroups.length} {groupingMode === 'technician' ? 'Teknisi' : 'CS'} aktif menangani {filteredOrders.length} pesanan hari ini.
+                                    {new Set(routeGroups.map(group => group.ownerId)).size} {groupingMode === 'technician' ? 'Teknisi' : 'CS'} aktif menangani {filteredOrders.length} pesanan hari ini.
                                 </SheetDescription>
                             </SheetHeader>
                             
