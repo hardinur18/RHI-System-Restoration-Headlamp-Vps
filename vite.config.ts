@@ -160,6 +160,9 @@ export default defineConfig({
           if (normalizedId.includes('@supabase')) return 'vendor-data-client'
           if (/\/node_modules\/@radix-ui\/react-(slot|compose-refs|label|primitive)\//.test(normalizedId)) return 'vendor-ui-core'
           if (normalizedId.includes('@radix-ui') || normalizedId.includes('cmdk') || normalizedId.includes('vaul')) return 'vendor-ui'
+          // The signature pad shares Babel helpers and prop-types with charts and PDF.
+          // Keep those helpers independent so field staff don't download both exporters.
+          if (/\/node_modules\/(@babel\/runtime|prop-types)\//.test(normalizedId)) return 'vendor-compat'
           if (normalizedId.includes('recharts') || normalizedId.includes('/d3-')) return 'vendor-charts'
           if (normalizedId.includes('html2canvas')) return 'vendor-html2canvas'
           if (normalizedId.includes('jspdf')) return 'vendor-pdf'

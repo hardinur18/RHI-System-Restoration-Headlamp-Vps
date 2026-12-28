@@ -215,7 +215,7 @@ export interface Order {
     _status?: Order['status'];
     paymentDeleted?: boolean;
     paymentDeletedAt?: string;
-    signature?: string; // URL of the signature image
+    signature?: string | string[]; // Legacy URL or technician upload list
   };
   // Tracking
   startTravelAt?: string;

@@ -1,0 +1,59 @@
+import { useRef } from 'react';
+import { X, CheckCircle2, Eraser } from 'lucide-react';
+import { Button } from '@/app/components/ui/button';
+import { toast } from 'sonner';
+import { mobileIconPlainButton } from '@/app/pages/technician/visits/visitUi';
+import SignatureCanvas from 'react-signature-canvas';
+export function SignatureDialog({ onClose, onSave }: { onClose: () => void; onSave: (blob: Blob) => void }) {
+  const sigCanvas = useRef<SignatureCanvas>(null);
+  const saveSignature = () => {
+    const pad = sigCanvas.current;
+    if (!pad) return;
+    pad.getCanvas().toBlob((blob: Blob | null) => {
+      if (sigCanvas.current !== pad) return;
+      if (!blob) {
+        toast.error('Tanda tangan gagal disimpan. Coba lagi.');
+        return;
+      }
+      onSave(blob);
+      onClose();
+    }, 'image/png');
+  };
+  return (
+    <div className="technicianMobilePhotoOverlay fixed inset-0 z-[60] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+      <div className="bg-white rounded-2xl w-full max-w-sm overflow-hidden flex flex-col shadow-2xl">
+        <div className="p-4 border-b border-slate-100 flex justify-between items-center bg-slate-50">
+          <h3 className="font-bold text-slate-900">Tanda Tangan</h3>
+          <button
+            type="button"
+            className={mobileIconPlainButton}
+            onClick={onClose}
+            aria-label="Tutup tanda tangan"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+        <div className="h-64 bg-white relative">
+          <SignatureCanvas
+            ref={sigCanvas}
+            canvasProps={{ className: 'w-full h-full' }}
+            backgroundColor="white"
+          />
+          <div className="absolute bottom-2 left-2 text-[10px] text-slate-300 pointer-events-none">
+            Area Tanda Tangan
+          </div>
+        </div>
+        <div className="p-4 border-t border-slate-100 flex gap-3">
+          <Button variant="outline" className="flex-1" onClick={() => sigCanvas.current?.clear()}>
+            <Eraser className="w-4 h-4 mr-2" />
+            Hapus
+          </Button>
+          <Button className="flex-1 bg-blue-600 text-white" onClick={saveSignature}>
+            <CheckCircle2 className="w-4 h-4 mr-2" />
+            Simpan
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -27195,6 +27195,8 @@ body {
 }
 
 .technicianMobilePage {
+  height: 100vh;
+  min-height: 100vh;
   height: 100dvh;
   min-height: 100dvh;
   background: #f1f5f9;
@@ -27216,10 +27218,26 @@ body {
 }
 
 .technicianMobileVisitSheet {
+  height: calc(100vh - 104px);
   height: min(86dvh, calc(100dvh - 96px)) !important;
   max-height: calc(100dvh - 84px);
   border-radius: 28px 28px 0 0 !important;
   padding-bottom: env(safe-area-inset-bottom);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .technicianMobileVisitSheet {
+    transition: transform 200ms ease-out;
+  }
+
+  .technicianMobileDetailSheet {
+    animation: technicianDetailIn 180ms ease-out;
+  }
+}
+
+@keyframes technicianDetailIn {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
 }
 
 .technicianMobileSheetHandle,
@@ -27234,6 +27252,7 @@ body {
 }
 
 .technicianMobileDetailSheet {
+  max-height: 88vh !important;
   max-height: min(88dvh, calc(100dvh - 40px)) !important;
   border-radius: 28px 28px 0 0 !important;
   padding-bottom: env(safe-area-inset-bottom);

@@ -11,19 +11,7 @@ import {
   Star,
   Wrench,
 } from 'lucide-react';
-import {
-  Area,
-  AreaChart,
-  CartesianGrid,
-  Cell,
-  Legend,
-  Pie,
-  PieChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts';
+import { DeferredTechnicianChart } from './DeferredTechnicianChart';
 import { DateRange } from 'react-day-picker';
 import {
   eachDayOfInterval,
@@ -193,6 +181,18 @@ export function TechnicianDashboard({ userId }: { userId?: string }) {
     };
   }, [myOrders]);
 
+  // Index the selected visits once for both the chart and the daily report.
+  const ordersByDay = useMemo(() => {
+    const index = new Map<string, typeof myOrders>();
+    for (const order of myOrders) {
+      if (!order.serviceDate) continue;
+      const day = index.get(order.serviceDate);
+      if (day) day.push(order);
+      else index.set(order.serviceDate, [order]);
+    }
+    return index;
+  }, [myOrders]);
+
   // Chart Data: Status Trend
   const trendData = useMemo(() => {
     if (!dateRange?.from) return [];
@@ -200,7 +200,7 @@ export function TechnicianDashboard({ userId }: { userId?: string }) {
     const days = eachDayOfInterval({ start: dateRange.from, end: dateRange.to || dateRange.from });
     return days.map(day => {
       const dayStr = format(day, 'yyyy-MM-dd');
-      const dayOrders = myOrders.filter(o => o.serviceDate === dayStr);
+      const dayOrders = ordersByDay.get(dayStr) ?? [];
 
       const selesai = dayOrders.filter(o => ['done', 'completed', 'teknisi_completed'].includes(o.status)).length;
       const terjadwal = dayOrders.filter(o => ['pending', 'waiting', 'reschedule'].includes(o.status)).length;
@@ -216,7 +216,7 @@ export function TechnicianDashboard({ userId }: { userId?: string }) {
         Batal: batal,
       };
     });
-  }, [myOrders, dateRange]);
+  }, [ordersByDay, dateRange]);
 
   // Chart Data: Status Distribution
   const statusDistData = useMemo(() => {
@@ -235,8 +235,6 @@ export function TechnicianDashboard({ userId }: { userId?: string }) {
     return Object.entries(counts).map(([name, value]) => ({ name, value }));
   }, [myOrders]);
 
-  const COLORS = ['#10B981', '#3B82F6', '#F59E0B', '#EF4444', '#6B7280'];
-
   // Table Data: Daily Detail
   const dailyReport = useMemo(() => {
     if (!dateRange?.from) return [];
@@ -244,7 +242,7 @@ export function TechnicianDashboard({ userId }: { userId?: string }) {
     const days = eachDayOfInterval({ start: dateRange.from, end: dateRange.to || dateRange.from });
     return days.map(day => {
       const dayStr = format(day, 'yyyy-MM-dd');
-      const dayOrders = myOrders.filter(o => o.serviceDate === dayStr);
+      const dayOrders = ordersByDay.get(dayStr) ?? [];
 
       return {
         date: format(day, 'd MMM yyyy', { locale: id }),
@@ -257,7 +255,7 @@ export function TechnicianDashboard({ userId }: { userId?: string }) {
         cancelled: dayOrders.filter(o => ['cancelled', 'batal'].includes(o.status)).length,
       };
     });
-  }, [myOrders, dateRange]);
+  }, [ordersByDay, dateRange]);
 
   // Pagination Logic
   const totalPages = hasDashboardData ? Math.max(1, Math.ceil(dailyReport.length / itemsPerPage)) : 1;
@@ -434,54 +432,7 @@ export function TechnicianDashboard({ userId }: { userId?: string }) {
                   className="h-full"
                 />
               ) : (
-                <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={trendData} margin={{ top: 10, right: 30, left: 0, bottom: 0 }}>
-                    <defs key="defs">
-                      <linearGradient key="selesai" id="colorSelesai" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#10B981" stopOpacity={0.8} />
-                        <stop offset="95%" stopColor="#10B981" stopOpacity={0} />
-                      </linearGradient>
-                      <linearGradient key="proses" id="colorProses" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#3B82F6" stopOpacity={0.8} />
-                        <stop offset="95%" stopColor="#3B82F6" stopOpacity={0} />
-                      </linearGradient>
-                      <linearGradient key="terjadwal" id="colorTerjadwal" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#F59E0B" stopOpacity={0.8} />
-                        <stop offset="95%" stopColor="#F59E0B" stopOpacity={0} />
-                      </linearGradient>
-                      <linearGradient key="batal" id="colorBatal" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#EF4444" stopOpacity={0.8} />
-                        <stop offset="95%" stopColor="#EF4444" stopOpacity={0} />
-                      </linearGradient>
-                    </defs>
-                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E2E8F0" />
-                    <XAxis
-                      dataKey="date"
-                      axisLine={false}
-                      tickLine={false}
-                      tick={{ fontSize: 10, fill: '#64748B' }}
-                      dy={10}
-                    />
-                    <YAxis
-                      axisLine={false}
-                      tickLine={false}
-                      tick={{ fontSize: 10, fill: '#64748B' }}
-                    />
-                    <Tooltip
-                      contentStyle={{
-                        borderRadius: '8px',
-                        border: '1px solid #E2E8F0',
-                        boxShadow: '0 4px 12px -4px rgb(15 23 42 / 0.18)',
-                      }}
-                      labelStyle={{ fontSize: '12px', fontWeight: 'bold', color: '#1E293B' }}
-                    />
-                    <Legend iconType="circle" wrapperStyle={{ fontSize: '12px', paddingTop: '10px' }} />
-                    <Area type="monotone" dataKey="Batal" stackId="1" stroke="#EF4444" fill="url(#colorBatal)" />
-                    <Area type="monotone" dataKey="Terjadwal" stackId="1" stroke="#F59E0B" fill="url(#colorTerjadwal)" />
-                    <Area type="monotone" dataKey="Proses" stackId="1" stroke="#3B82F6" fill="url(#colorProses)" />
-                    <Area type="monotone" dataKey="Selesai" stackId="1" stroke="#10B981" fill="url(#colorSelesai)" />
-                  </AreaChart>
-                </ResponsiveContainer>
+                <DeferredTechnicianChart kind="trend" data={trendData} />
               )}
             </div>
           </div>
@@ -505,25 +456,7 @@ export function TechnicianDashboard({ userId }: { userId?: string }) {
                 />
               ) : (
                 <>
-                  <ResponsiveContainer width="100%" height="100%">
-                    <PieChart>
-                      <Pie
-                        data={statusDistData}
-                        cx="50%"
-                        cy="50%"
-                        innerRadius={60}
-                        outerRadius={80}
-                        paddingAngle={5}
-                        dataKey="value"
-                      >
-                        {statusDistData.map((entry, index) => (
-                          <Cell key={`cell-${entry.name}-${index}`} fill={COLORS[index % COLORS.length]} />
-                        ))}
-                      </Pie>
-                      <Tooltip />
-                      <Legend verticalAlign="bottom" height={36} iconType="circle" />
-                    </PieChart>
-                  </ResponsiveContainer>
+                  <DeferredTechnicianChart kind="distribution" data={statusDistData} />
                   <div className="pointer-events-none absolute inset-0 flex items-center justify-center pb-8">
                     <div className="text-center">
                       <span className="block text-2xl font-semibold text-slate-900">{myOrders.length}</span>
