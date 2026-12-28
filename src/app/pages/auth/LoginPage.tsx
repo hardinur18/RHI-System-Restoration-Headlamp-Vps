@@ -349,7 +349,7 @@ const getLoginErrorMessage = (err: unknown) => {
   return 'Terjadi kesalahan saat login. Coba lagi beberapa detik lagi.';
 };
 
-export const LoginPage = () => {
+export const LoginPage = ({ hasActiveSession }: { hasActiveSession: (session: Session | null) => boolean }) => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -372,7 +372,7 @@ export const LoginPage = () => {
       }
 
       // LOGIN LOGIC
-      const { error } = await signInWithRetry(email.trim(), password);
+      const { data, error } = await signInWithRetry(email.trim(), password);
       if (error) throw error;
 
       // FIX: Reset activity timer to prevent immediate auto-logout due to old session data
@@ -381,7 +381,9 @@ export const LoginPage = () => {
       console.log(`[Login] Activity tracker reset: ${timestamp}`);
 
       toast.success('Login berhasil!');
-      window.location.replace('/dashboard/');
+      // The auth listener already navigates after a successful SDK sign-in.
+      // Reboot only when the persisted session couldn't reach the listener.
+      if (!hasActiveSession(data.session)) window.location.replace('/login/');
     } catch (err: any) {
       console.error('Auth error:', err);
       setError(getLoginErrorMessage(err));

@@ -5,7 +5,12 @@ export const mobileIconPlainButton =
   'inline-flex h-9 w-9 items-center justify-center rounded-full border-0 bg-transparent p-0 text-slate-500 shadow-none transition-colors hover:bg-transparent hover:text-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/25 dark:text-slate-400 dark:hover:text-blue-300';
 
 export function visitTemplates(templates: WATemplate[]) {
-  return templates.filter((t) => t.category === 'Teknisi' || t.category === 'General' || !t.category);
+  return templates.filter(
+    (t) =>
+      typeof t.message === 'string' &&
+      t.message.trim() &&
+      (t.category === 'Teknisi' || t.category === 'General' || !t.category),
+  );
 }
 export const handleWhatsApp = (order: TechnicianOrder, template?: WATemplate) => {
   if (!order.customerPhone) {

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useLocation, useNavigate } from 'react-router';
+import { Navigate, useLocation, useNavigate } from 'react-router';
 import { useMasterData } from '@/app/pages/master-data/context';
 import { rhiVpsClient } from '@/lib/rhiVpsClient';
 import { Sidebar } from '../Sidebar';
@@ -403,7 +403,16 @@ export function AppLayout() {
     return <RoleConfigurationRequired />;
   }
 
-  if (!isCurrentUserResolved) {
+  // Only choose a default at login or PWA launch. Explicit dashboard links
+  // and navigation from the technician dock still open the monthly report.
+  const technicianLanding = isTechnicianAppMode && (
+    location.pathname === '/' || (location.state?.loginLanding && activeTab === 'dashboard')
+  );
+  if (technicianLanding && isCurrentUserResolved && !permissionsLoading && hasPermission('teknisi.view_mobile')) {
+    return <Navigate to="/technician/mobile" replace />;
+  }
+
+  if (!isCurrentUserResolved || (technicianLanding && permissionsLoading)) {
     return <AppLoadingScreen />;
   }
 

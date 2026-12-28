@@ -2045,8 +2045,8 @@ export const MasterDataProvider: React.FC<{
       };
 
       try {
-        // Add a small delay to prevent race conditions on rapid re-renders
-        await new Promise(resolve => setTimeout(resolve, 100));
+        // Skip discarded StrictMode mounts without delaying every profile read.
+        await Promise.resolve();
         
         if (!isMounted) return;
 
@@ -3449,14 +3449,15 @@ export const MasterDataProvider: React.FC<{
       normalizedActivePath.startsWith('/finance')
     );
   const isTechnicianMobileOperationalPath = normalizedActivePath.startsWith('/technician/mobile');
-  const isTechnicianDashboardOperationalPath = normalizedActivePath.startsWith('/dashboard');
+  const isTechnicianDashboardOperationalPath =
+    normalizedActivePath === '/' || normalizedActivePath.startsWith('/dashboard');
+  const isTechnicianProfilePath = normalizedActivePath.startsWith('/profile');
   const isTechnicianOrdersOperationalPath = normalizedActivePath.startsWith('/orders');
   const shouldUseTechnicianLightBootstrap =
     isTechnicianRole(currentRole) &&
-    (isTechnicianMobileOperationalPath || isTechnicianDashboardOperationalPath);
+    (isTechnicianMobileOperationalPath || isTechnicianDashboardOperationalPath || isTechnicianProfilePath);
   const shouldSkipGlobalOperationalBootstrapForTechnician =
-    isTechnicianRole(currentRole) &&
-    (isTechnicianMobileOperationalPath || isTechnicianOrdersOperationalPath || isTechnicianDashboardOperationalPath);
+    shouldUseTechnicianLightBootstrap || (isTechnicianRole(currentRole) && isTechnicianOrdersOperationalPath);
   const shouldUseTechnicianScopedOrdersBootstrap =
     isTechnicianRole(currentRole) &&
     isTechnicianOrdersOperationalPath &&
@@ -3471,10 +3472,8 @@ export const MasterDataProvider: React.FC<{
     () => getDeferredBootstrapTablesForPath(activePath || '/dashboard'),
     [activePath],
   );
-  const shouldBootstrapAdPerformanceInputs = React.useMemo(
-    () => shouldBootstrapAdPerformanceInputsForPath(activePath || '/dashboard'),
-    [activePath],
-  );
+  const shouldBootstrapAdPerformanceInputs =
+    !shouldUseTechnicianLightBootstrap && shouldBootstrapAdPerformanceInputsForPath(normalizedActivePath);
 
   const fetchCatalog = React.useMemo(() => createMasterDataFetchCatalog({
     setAreas,
@@ -3504,18 +3503,24 @@ export const MasterDataProvider: React.FC<{
     mapLeadRow: (lead) => mapLeadFromDB(lead, leadSocialContactsRef.current[lead.id]),
   }), []);
 
+  // Visits use the day endpoint and the signed-in profile. Only Profile
+  // needs branch names. Orders still receives the full lookup catalogue.
+  const referenceScope = !shouldUseTechnicianLightBootstrap ? 'full' :
+    isTechnicianProfilePath ? 'branches' : 'self';
   useReferenceDataBootstrap({
     enabled: !shouldWaitForCurrentUserBeforeOperationalBootstrap,
-    scope: JSON.stringify([session?.user?.id, currentRole]),
+    scope: JSON.stringify([session?.user?.id, currentRole, referenceScope]),
     refreshVersion: refreshTrigger,
     onLoadingChange: setIsMasterDataLoading,
     createTasks: (signal) => [
-      ...fetchCatalog.masters.map(({ table, setter, mapper }) => (
+      ...fetchCatalog.masters.filter(({ table }) =>
+        referenceScope === 'full' || (referenceScope === 'branches' && table === 'branches')
+      ).map(({ table, setter, mapper }) => (
         () => fetchData(table, (value) => {
           if (!signal.aborted) setter(value);
         }, mapper)
       )),
-      () => refetchUsersFromProfiles(),
+      ...(referenceScope === 'full' ? [() => refetchUsersFromProfiles()] : []),
     ],
   });
 
@@ -3800,9 +3805,8 @@ export const MasterDataProvider: React.FC<{
     let isRealtimeDisposed = false;
     let recoveryResubscribeTimer: number | undefined;
     let recoveryRetryDelayMs = 8_000;
-    const reducedRealtimeForTechnician =
-      isTechnicianRole(currentRole) &&
-      (isTechnicianMobileOperationalPath || isTechnicianOrdersOperationalPath || isTechnicianDashboardOperationalPath);
+    if (!isCurrentUserResolved || !currentUser?.id) return;
+    const reducedRealtimeForTechnician = shouldSkipGlobalOperationalBootstrapForTechnician;
 
     const scheduleRealtimeRecovery = (status: string) => {
       if (isRealtimeDisposed) return;
@@ -4003,7 +4007,10 @@ export const MasterDataProvider: React.FC<{
 
     channel = channel.on(
         'postgres_changes',
-        { event: '*', schema: 'public', table: 'profiles' },
+        {
+          event: '*', schema: 'public', table: 'profiles',
+          ...(shouldUseTechnicianLightBootstrap ? { filter: `id=eq.${currentUser.id}` } : {}),
+        },
         (payload) => {
            // We only handle UPDATE/INSERT for profiles to keep user list fresh
            // We don't delete users automatically to preserve history/UI consistency until refresh
@@ -4039,8 +4046,9 @@ export const MasterDataProvider: React.FC<{
       rhiVpsClient.removeChannel(channel);
     };
   }, [
-    currentRole,
-    isTechnicianMobileOperationalPath,
+    isCurrentUserResolved,
+    shouldSkipGlobalOperationalBootstrapForTechnician,
+    shouldUseTechnicianLightBootstrap,
     isTechnicianOrdersOperationalPath,
     isTechnicianDashboardOperationalPath,
     realtimeRetryKey,

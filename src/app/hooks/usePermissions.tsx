@@ -305,8 +305,9 @@ export const PermissionsProvider: React.FC<{ children: ReactNode }> = ({ childre
     setCurrentEffectivePermissions(currentRole ? getRoleDefaultPermissions(currentRole) : null);
   }, [currentRole, currentUser?.id]);
 
-  // Initial Load
+  // Keep the initial loading flag until we have a profile to check.
   useEffect(() => {
+    if (!currentUser?.id) return;
     let isActive = true;
     let loadingTimeoutId: number | undefined;
 
@@ -350,7 +351,7 @@ export const PermissionsProvider: React.FC<{ children: ReactNode }> = ({ childre
         window.clearTimeout(loadingTimeoutId);
       }
     };
-  }, [runPermissionRefresh]);
+  }, [runPermissionRefresh, currentUser?.id]);
 
   useEffect(() => {
     if (typeof window === 'undefined' || !currentUser?.id) return;

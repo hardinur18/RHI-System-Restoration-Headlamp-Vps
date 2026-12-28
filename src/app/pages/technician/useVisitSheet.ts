@@ -1,9 +1,11 @@
 import { useRef, useState, type PointerEvent } from 'react';
 
-const collapsed = 'translateY(calc(100% - 88px))';
+// Leave the handle and list toggle above the fixed navigation dock.
+const visibleHeight = 164;
+const collapsed = `translateY(max(0px, calc(100% - ${visibleHeight}px - env(safe-area-inset-bottom, 0px))))`;
 
 export function useVisitSheet() {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(true);
   const sheet = useRef<HTMLDivElement>(null);
   const drag = useRef<{ id: number; start: number; time: number; height: number } | null>(null);
 
@@ -12,7 +14,7 @@ export function useVisitSheet() {
     event.currentTarget.setPointerCapture(event.pointerId);
     drag.current = {
       id: event.pointerId, start: event.clientY, time: event.timeStamp,
-      height: Math.max(0, sheet.current.offsetHeight - 88),
+      height: Math.max(0, sheet.current.offsetHeight - visibleHeight),
     };
     sheet.current.style.transition = 'none';
   }

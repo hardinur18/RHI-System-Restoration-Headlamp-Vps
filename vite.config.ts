@@ -58,6 +58,18 @@ export default defineConfig({
         navigateFallback: 'index.html',
         navigateFallbackDenylist: [/^\/backup(?:\/|$)/, /^\/manifest\.webmanifest$/, /^\/release\.json$/],
         runtimeCaching: [
+          // Content-hashed app modules are immutable. Reuse them on repeat
+          // launches without waiting for a slow network. Never cache API data.
+          {
+            urlPattern: ({ sameOrigin, url }) => sameOrigin &&
+              /^\/assets\/(?:AuthenticatedWorkspace|TeknisiMobile|TechnicianDashboard|technician-icons)-[\w-]{8}\.js$/.test(url.pathname),
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'rhi-technician-modules-v1',
+              cacheableResponse: { statuses: [200] },
+              expiration: { maxEntries: 16, maxAgeSeconds: 7 * 24 * 60 * 60 },
+            },
+          },
           {
             urlPattern: /\/assets\/.*\.(?:js|css)$/i,
             handler: 'NetworkFirst',
@@ -140,6 +152,9 @@ export default defineConfig({
           ) return 'vendor-runtime'
 
           if (!normalizedId.includes('node_modules')) return undefined
+
+          // Keep commonly shared field icons in one request on slow mobile networks.
+          if (/\/lucide-react\/dist\/esm\/icons\/(car|camera|chevron-left|chevron-up|circle-check|clock|map-pin|message-circle|navigation|pen|trash-2)\.js$/.test(normalizedId)) return 'technician-icons'
 
           // Shared icon helpers must not be captured by the drawer/menu chunk:
           // every login icon would otherwise eagerly download that whole group.

@@ -171,7 +171,6 @@ try {
   await page.addScriptTag({ content: outputFiles[0].text });
   await wait('Kunjungan ');
   await page.evaluate(() => window.renderVisits());
-  await page.click('[aria-label="Buka daftar kunjungan"]');
   await page.waitForSelector('[aria-label="Tutup daftar kunjungan"]');
   for (const delta of [160, -160]) {
     await new Promise((resolve) => setTimeout(resolve, 320));

@@ -7416,7 +7416,7 @@
     right: auto;
     left: 50%;
     z-index: 62;
-    display: none;
+    display: grid;
     grid-template-columns: repeat(var(--mobile-nav-count, 5), minmax(0, 1fr));
     gap: 4px;
     width: min(520px, calc(100vw - 32px));
@@ -27202,7 +27202,12 @@ body {
   background: #f1f5f9;
 }
 
+.mobileNavBar.technicianDock {
+  backdrop-filter: none;
+}
+
 .technicianMobileControlCard {
+  backdrop-filter: none;
   border-radius: 20px !important;
   box-shadow: 0 18px 42px -30px rgba(15, 23, 42, 0.52) !important;
 }

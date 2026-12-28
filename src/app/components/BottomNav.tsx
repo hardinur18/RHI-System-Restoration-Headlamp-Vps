@@ -39,7 +39,7 @@ export function BottomNav({ activeTab, onNavigate, onRefresh, isRefreshing = fal
       navItems = [
           { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
           { id: 'orders', label: 'Pesanan', icon: ClipboardList },
-          { id: 'teknisi-mobile', label: 'Jadwal Saya', icon: Calendar },
+          { id: 'teknisi-mobile', label: 'Jadwal', icon: Calendar },
           { id: 'profile', label: 'Profil', icon: User }, // Ganti Menu jadi Profil, hide sidebar
       ];
   } else if (isAdvertiserRole(currentRole)) {

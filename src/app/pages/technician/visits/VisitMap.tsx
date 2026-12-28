@@ -15,16 +15,21 @@ export function VisitMap({
   selectedDate,
   setSelectedDate,
   locked,
+  listOpen,
+  onShowMap,
 }: {
   visits: Visit[];
   selectedDate: Date;
   setSelectedDate: React.Dispatch<React.SetStateAction<Date>>;
   locked: boolean;
+  listOpen: boolean;
+  onShowMap: () => void;
 }) {
   const [showMap, setShowMap] = useState(false);
+  const mapVisible = showMap && !listOpen;
   const mapRoutes = useMemo(
     () =>
-      showMap
+      mapVisible
         ? visits.flatMap(({ order, point, mapStatus, orderIndex }) =>
             point
               ? [
@@ -41,7 +46,7 @@ export function VisitMap({
               : [],
           )
         : [],
-    [visits, showMap],
+    [visits, mapVisible],
   );
   const handlePrevDay = () => setSelectedDate((prev) => subDays(prev, 1));
   const handleNextDay = () => setSelectedDate((prev) => addDays(prev, 1));
@@ -49,7 +54,7 @@ export function VisitMap({
     <>
       {/* 1. Map Background */}
       <div className="technicianMobileMapLayer absolute inset-0 z-0 bg-slate-100 dark:bg-slate-950">
-        {showMap ? (
+        {mapVisible ? (
           <React.Suspense fallback={<div className="technicianMobileMapFallback" />}>
             <LazyMapCard
               routes={mapRoutes}
@@ -110,16 +115,18 @@ export function VisitMap({
             </button>
           </div>
 
-          <div className="px-3 py-2 border-b border-slate-50">
-            <div className="flex items-center justify-between">
-              <LegendItem color="bg-yellow-500" label="Terjadwal" />
-              <LegendItem color="bg-blue-500" label="Proses" />
-              <LegendItem color="bg-emerald-500" label="Selesai" />
-              <LegendItem color="bg-red-500" label="Cancel" />
+          {!listOpen && (
+            <div className="px-3 py-2 border-b border-slate-50">
+              <div className="flex items-center justify-between">
+                <LegendItem color="bg-yellow-500" label="Terjadwal" />
+                <LegendItem color="bg-blue-500" label="Proses" />
+                <LegendItem color="bg-emerald-500" label="Selesai" />
+                <LegendItem color="bg-red-500" label="Cancel" />
+              </div>
             </div>
-          </div>
+          )}
 
-          <div className="px-3 py-2 bg-slate-50/50 dark:bg-slate-800/50 flex items-center justify-between">
+          <div className="px-3 py-1 bg-slate-50/50 dark:bg-slate-800/50 flex items-center justify-between">
             <div className="flex items-center gap-2">
               <div className="w-8 h-1 bg-[#0E7490] rounded-full"></div>
               <span className="text-[10px] font-medium text-slate-600">Rute</span>
@@ -128,10 +135,13 @@ export function VisitMap({
             <Button
               variant="ghost"
               size="sm"
-              className={`h-6 px-2 text-[10px] font-medium gap-1.5 rounded-full transition-colors ${showMap ? 'bg-blue-100 text-blue-700 hover:bg-blue-200' : 'bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-700 shadow-sm'}`}
-              onClick={() => setShowMap(!showMap)}
+              className={`h-6 px-2 text-[10px] font-medium gap-1.5 rounded-full transition-colors ${mapVisible ? 'bg-blue-100 text-blue-700 hover:bg-blue-200' : 'bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-700 shadow-sm'}`}
+              onClick={() => {
+                setShowMap(!mapVisible);
+                if (!mapVisible) onShowMap();
+              }}
             >
-              {showMap ? (
+              {mapVisible ? (
                 <>
                   <MapPinOff className="w-3 h-3" /> Sembunyikan
                 </>

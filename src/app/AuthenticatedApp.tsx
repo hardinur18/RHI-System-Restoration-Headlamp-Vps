@@ -416,16 +416,20 @@ export const AuthenticatedApp = () => {
   }
 
   if (!session) {
-    return <LoginPage />;
+    return (
+      <LoginPage hasActiveSession={(next) =>
+        Boolean(next?.access_token && next.access_token === lastStableSessionRef.current?.access_token)
+      } />
+    );
   }
 
   if (currentRoute?.id === 'login') {
     const storedRedirect = sessionStorage.getItem(LOGIN_REDIRECT_STORAGE_KEY);
     sessionStorage.removeItem(LOGIN_REDIRECT_STORAGE_KEY);
-    const nextPath = storedRedirect?.startsWith('/') && !storedRedirect.startsWith('/login')
-      ? storedRedirect
-      : DEFAULT_AUTHENTICATED_PATH;
-    return <Navigate to={nextPath} replace />;
+    const intended = storedRedirect?.startsWith('/') && !storedRedirect.startsWith('//') &&
+      !storedRedirect.startsWith('/login') && storedRedirect !== '/' && getAppRouteByPath(storedRedirect.split(/[?#]/)[0]);
+    if (intended) return <Navigate to={storedRedirect} replace />;
+    return <Navigate to={DEFAULT_AUTHENTICATED_PATH} state={{ loginLanding: true }} replace />;
   }
 
   return (

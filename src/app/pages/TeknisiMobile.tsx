@@ -160,6 +160,8 @@ function TechnicianVisits({
         selectedDate={selectedDate}
         setSelectedDate={setSelectedDate}
         locked={isShiftLoading || !!selected}
+        listOpen={isSheetOpen}
+        onShowMap={() => setIsSheetOpen(false)}
       />
       <div
         {...panel}
