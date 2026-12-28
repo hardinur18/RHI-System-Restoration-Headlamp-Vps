@@ -4,10 +4,11 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { build } from 'esbuild';
 import puppeteer from 'puppeteer-core';
 
-const assets = readdirSync('dist/assets');
+const assetDir = (process.argv[2] || 'dist') + '/assets';
+const assets = readdirSync(assetDir);
 const css = assets
   .filter((name) => /^index-.*\.css$/.test(name))
-  .map((name) => readFileSync('dist/assets/' + name, 'utf8'))
+  .map((name) => readFileSync(assetDir + '/' + name, 'utf8'))
   .join('\n');
 assert(css);
 for (const name of ['TeknisiMobile', 'TechnicianDashboard']) {
@@ -16,7 +17,7 @@ for (const name of ['TeknisiMobile', 'TechnicianDashboard']) {
     if (visited.has(file)) return;
     visited.add(file);
     assert.doesNotMatch(file, /^vendor-(pdf|charts|map)-/);
-    const body = readFileSync('dist/assets/' + file, 'utf8');
+    const body = readFileSync(assetDir + '/' + file, 'utf8');
     for (const match of body.matchAll(/(?:from|import)\s*["']\.\/([^"']+\.js)["']/g)) inspect(match[1]);
   }
   inspect(assets.find((file) => file.startsWith(name + '-') && file.endsWith('.js')));
@@ -59,6 +60,8 @@ const { outputFiles } = await build({
       import {createRoot} from 'react-dom/client';
       import {TeknisiMobile} from './src/app/pages/TeknisiMobile';
       import {TechnicianDashboard} from './src/app/pages/technician/TechnicianDashboard';
+      import {routeSections} from './src/app/pages/technician/visits/visitModel';
+      window.routeSections = routeSections;
       const root = createRoot(document.getElementById('root'));
       window.renderVisits = () => root.render(<TeknisiMobile />);
       window.renderDashboard = () => root.render(<TechnicianDashboard />);
@@ -71,7 +74,7 @@ const { outputFiles } = await build({
   bundle: true,
   write: false,
   format: 'iife',
-  define: { 'process.env.NODE_ENV': '"production"' },
+  define: { 'import.meta.env': '{}', 'process.env.NODE_ENV': '"production"' },
   plugins: [
     {
       name: 'technician-fixtures',
@@ -98,6 +101,7 @@ const browser = await puppeteer.launch({
   args: ['--disable-extensions', '--disable-background-networking'],
 });
 const page = await browser.newPage();
+await page.bringToFront();
 const errors = [];
 page.on('pageerror', (error) => {
   console.error(error.message);
@@ -149,6 +153,18 @@ try {
     Object.defineProperty(navigator, 'geolocation', { value: null });
     window.open = () => null;
     window.fetch = async (url, init) => {
+      if (url === '/mobile/visit-status') {
+        const { status, report, id, revision } = JSON.parse(init.body);
+        if (window.noAck) throw Error('offline');
+        if (window.failSave) return Response.json({}, { status: 409 });
+        const photos = { ...window.saved.at(-1)?.photos };
+        if (report.beforePhotos) photos.before = report.beforePhotos;
+        if (report.afterPhotos) photos.after = report.afterPhotos;
+        if (report.signature) photos.signature = [report.signature];
+        const next = { id, status, revision: revision + 1, photos };
+        window.saved.push(next);
+        return Response.json(next);
+      }
       if (url === '/shifts' && init.method === 'POST')
         return Response.json({}, { status: window.failShift ? 500 : 200 });
       window.reads.push(url);
@@ -160,16 +176,25 @@ try {
       return Response.json([
         {
           id: 'example',
+          technicianId: 'tech-a',
+          revision: 0,
           serviceTime: '09:00',
           status: 'pending',
-          customerName: 'Kunjungan ' + url.split('=')[1],
+          customerName: window.changed || 'Kunjungan ' + url.split('=')[1],
           address: 'Test',
         },
+        { id: 'skip', status: 'reschedule', customerName: 'Dijadwal ulang' },
+        { id: 'skip2', status: 'cancelled', customerName: 'Dibatalkan' },
       ]);
     };
   });
   await page.addScriptTag({ content: outputFiles[0].text });
   await wait('Kunjungan ');
+  assert.deepEqual(await page.evaluate(() => window.routeSections([1, 2, null, 4, 5, null, 7])), [
+    { start: 0, points: [1, 2] },
+    { start: 3, points: [4, 5] },
+    { start: 6, points: [7] },
+  ]);
   await page.evaluate(() => window.renderVisits());
   await page.waitForSelector('[aria-label="Tutup daftar kunjungan"]');
   for (const delta of [160, -160]) {
@@ -199,6 +224,20 @@ try {
   await new Promise((resolve) => setTimeout(resolve, 850));
   assert(await page.evaluate((day) => document.body.textContent.includes('Kunjungan ' + day), today));
   await page.evaluate(() => {
+    window.failRead = true;
+  });
+  await click('Perbarui jadwal');
+  await wait('Jadwal terakhir ditampilkan');
+  await wait('Kunjungan ' + today);
+  await page.evaluate(() => {
+    window.failRead = false;
+    window.changed = 'Perubahan PIC';
+    window.dispatchEvent(new Event('online'));
+  });
+  await wait('Perubahan PIC');
+  assert(!(await page.evaluate(() => /Dijadwal ulang|Dibatalkan/.test(document.body.textContent))));
+  await page.evaluate(() => {
+    window.changed = '';
     window.failRead = true;
   });
   await page.click('[aria-label="Hari berikutnya"]');
@@ -252,7 +291,23 @@ try {
     window.photo = new File([jpeg], 'test.jpg', { type: jpeg.type });
   });
   await photo();
+  assert(await page.evaluate(() => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }))));
+  const before = await page.evaluate(() => window.reads.length);
   await page.evaluate(() => {
+    window.dispatchEvent(new Event('online'));
+    window.noAck = true;
+  });
+  await click('MULAI PENGERJAAN');
+  await page.waitForFunction(() => window.uploads.length === 1);
+  await page.waitForFunction(() =>
+    [...document.querySelectorAll('button')].some(
+      (b) => b.textContent.includes('MULAI PENGERJAAN') && !b.disabled,
+    ),
+  );
+  assert.equal(await page.evaluate(() => window.removed.length), 0);
+  assert.equal(await page.evaluate(() => window.reads.length), before);
+  await page.evaluate(() => {
+    window.noAck = false;
     window.failSave = true;
   });
   await click('MULAI PENGERJAAN');
@@ -284,7 +339,7 @@ try {
     output: window.uploads[0].size,
   }));
   assert.deepEqual(result.saved, ['otw', 'working', 'qc']);
-  assert.deepEqual(result.categories, ['before', 'before', 'after', 'after', 'signature']);
+  assert.deepEqual(result.categories, ['before', 'before', 'before', 'after', 'after', 'signature']);
   assert(result.output < result.input);
   console.log(
     'PASS failed shift, attendance, OTW, failed save, retry, photos, signature, QC and URL cleanup',
@@ -292,9 +347,9 @@ try {
   );
   const original = await page.evaluate(() => window.saved.at(-1));
   assert.deepEqual(original.photos, {
-    before: ['test-2'],
-    after: ['test-3', 'test-4'],
-    signature: ['test-5'],
+    before: ['test-3'],
+    after: ['test-4', 'test-5'],
+    signature: ['test-6'],
   });
   for (const key of ['lat', 'lng', 'orderIndex', 'mapStatus', 'distanceFromPrev', 'point']) {
     assert(!Object.hasOwn(original, key), 'Unexpected map field: ' + key);
@@ -306,8 +361,8 @@ try {
     window.failSave = true;
   });
   await click('SIMPAN PERUBAHAN');
-  await page.waitForFunction(() => window.removed.includes('test-6'));
-  assert.deepEqual(await page.evaluate(() => window.removed), ['test-1', 'test-6']);
+  await page.waitForFunction(() => window.removed.includes('test-7'));
+  assert.deepEqual(await page.evaluate(() => window.removed), ['test-2', 'test-7']);
   assert.deepEqual(await page.evaluate(() => window.saved.at(-1)), original);
   await page.evaluate(() => {
     window.failSave = false;
@@ -315,11 +370,11 @@ try {
   await click('SIMPAN PERUBAHAN');
   await wait('Edit Foto Bukti');
   await page.waitForFunction(() => window.urls.size === 0);
-  assert.deepEqual(await page.evaluate(() => window.removed), ['test-1', 'test-6', 'test-3']);
+  assert.deepEqual(await page.evaluate(() => window.removed), ['test-2', 'test-7', 'test-4']);
   assert.deepEqual(await page.evaluate(() => window.saved.at(-1).photos), {
-    before: ['test-2'],
-    after: ['test-4', 'test-7'],
-    signature: ['test-5'],
+    before: ['test-3'],
+    after: ['test-5', 'test-8'],
+    signature: ['test-6'],
   });
   console.log('PASS photo replacement rollback, retry, and original order coordinates');
   await page.evaluate(() => window.renderDashboard());

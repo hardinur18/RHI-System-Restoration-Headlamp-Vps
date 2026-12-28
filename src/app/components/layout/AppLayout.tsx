@@ -50,6 +50,8 @@ import {
 
 // --- COMPONENTS ---
 
+const BackupHealthNotice = React.lazy(() => import('./BackupHealthNotice'));
+
 export function ModeToggle() {
   const { resolvedTheme, theme, setTheme } = useTheme()
   const activeTheme = (theme === "system" ? resolvedTheme : theme) ?? "light"
@@ -546,6 +548,11 @@ export function AppLayout() {
               : cn('workspaceViewport withMobileNav', 'lg:pb-0')
           }
         >
+           {activeTab === 'dashboard' && currentRole === 'Owner' && currentUser?.role === 'Owner' && (
+             <PageErrorBoundary key="backup-health">
+               <React.Suspense fallback={null}><BackupHealthNotice /></React.Suspense>
+             </PageErrorBoundary>
+           )}
            <PageErrorBoundary key={activeTab}>
            <React.Suspense fallback={<PageLoadingState />}>
              {renderContent()}

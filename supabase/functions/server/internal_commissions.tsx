@@ -173,13 +173,13 @@ async function buildAggregateReconciliationGroups(
   currentPeriodEnd: string,
   decisions: Array<any> = [],
 ) {
-  const historyFloor = addDays(currentPeriodStart, -550);
+  // Start from the earliest locked period, including late completions beyond 550 days.
   const priorRuns = await fetchAllPages<any>((from, to) => supabase
     .from("internal_commission_runs")
     .select("id,period_start,period_end,status,source_snapshot_at,agreement_snapshot,metrics,locked_at")
-    .gte("period_start", historyFloor).lt("period_start", currentPeriodStart)
+    .lt("period_start", currentPeriodStart)
     .in("status", ["locked", "paid"])
-    .order("period_start", { ascending: true }).range(from, to));
+    .order("period_start", { ascending: true }).order("id", { ascending: true }).range(from, to));
   if (!priorRuns.length) return [];
 
   const runIds = priorRuns.map((run: any) => run.id);
@@ -194,13 +194,13 @@ async function buildAggregateReconciliationGroups(
     fetchAllPages<any>((from, to) => supabase
       .from("internal_commission_run_items")
       .select("run_id,recipient_key,source_period_start,source_period_end,basis_amount,commission_amount")
-      .in("run_id", runIds).range(from, to)),
+      .in("run_id", runIds).order("id", { ascending: true }).range(from, to)),
     fetchAllPages<any>((from, to) => supabase.from("orders")
       .select("id,lead_date,finished_at,status,advertiser_id,income,price")
-      .gte("lead_date", earliestPeriodStart).lt("lead_date", currentPeriodStart).range(from, to)),
+      .gte("lead_date", earliestPeriodStart).lt("lead_date", currentPeriodStart).order("id", { ascending: true }).range(from, to)),
     fetchAllPages<any>((from, to) => supabase.from("daily_ads")
       .select("date,advertiser_id,amount_spent")
-      .gte("date", earliestPeriodStart).lt("date", currentPeriodStart).range(from, to)),
+      .gte("date", earliestPeriodStart).lt("date", currentPeriodStart).order("id", { ascending: true }).range(from, to)),
     recipientIds.length
       ? supabase.from("profiles").select("id,name").in("id", recipientIds)
       : Promise.resolve({ data: [], error: null }),
@@ -296,12 +296,12 @@ async function calculateRun(
   const [orders, ads, settlements] = await Promise.all([
     fetchAllPages<any>((from, to) => supabase.from("orders")
       .select("id,lead_date,finished_at,status,advertiser_id,income,price,customer_name")
-      .gte("lead_date", periodStart).lte("lead_date", periodEnd).range(from, to)),
+      .gte("lead_date", periodStart).lte("lead_date", periodEnd).order("id", { ascending: true }).range(from, to)),
     fetchAllPages<any>((from, to) => supabase.from("daily_ads")
       .select("amount_spent,ppn_amount,fee_amount")
       .gte("date", periodStart).lte("date", periodEnd)
-      .eq("advertiser_id", agreement.aditAdvertiserId).range(from, to)),
-    fetchAllPages<any>((from, to) => supabase.from("internal_commission_settlements").select("recipient_key,order_id").range(from, to)),
+      .eq("advertiser_id", agreement.aditAdvertiserId).order("id", { ascending: true }).range(from, to)),
+    fetchAllPages<any>((from, to) => supabase.from("internal_commission_settlements").select("recipient_key,order_id").order("id", { ascending: true }).range(from, to)),
   ]);
 
   const settled = new Set((settlements || []).map((item: any) => `${item.recipient_key}:${item.order_id}`));
@@ -429,8 +429,8 @@ app.get("/data", async (c) => {
     if (runResult.error) throw runResult.error;
     const run = runResult.data;
     const [items, events] = run ? await Promise.all([
-      fetchAllPages<any>((from, to) => supabase.from("internal_commission_run_items").select("*").eq("run_id", run.id).order("recipient_key").range(from, to)),
-      fetchAllPages<any>((from, to) => supabase.from("internal_commission_run_events").select("*").eq("run_id", run.id).order("created_at", { ascending: false }).range(from, to)),
+      fetchAllPages<any>((from, to) => supabase.from("internal_commission_run_items").select("*").eq("run_id", run.id).order("recipient_key").order("id", { ascending: true }).range(from, to)),
+      fetchAllPages<any>((from, to) => supabase.from("internal_commission_run_events").select("*").eq("run_id", run.id).order("created_at", { ascending: false }).order("id", { ascending: true }).range(from, to)),
     ]) : [[], []];
     const savedDecisions = Array.isArray(run?.metrics?.reconciliationGroups)
       ? run.metrics.reconciliationGroups.map((group: any) => ({

@@ -1,3 +1,4 @@
+import { useMediaQuery } from '../hooks/use-media-query';
 import { reviewTravelOnSave } from '@/app/services/scheduleTravelReview';
 import { shouldValidateProspectBookingScheduleOnSave, validateProspectBookingScheduleFromDB } from '@/app/services/orderScheduleValidation';
 import React, { useState, useMemo, useEffect } from 'react';
@@ -151,6 +152,7 @@ import { ProspectBookingForm } from './leads/ProspectBookingForm';
 import { FilterRow } from '@/app/components/ui/control-layout';
 
 export const Prospek = ({ onNavigate }: { onNavigate?: (page: string) => void }) => {
+  const mobileList = useMediaQuery('(max-width: 720px)');
   const {
     leads,
     prospectBookings,
@@ -171,7 +173,7 @@ export const Prospek = ({ onNavigate }: { onNavigate?: (page: string) => void })
     addProspectLabel,
     updateProspectLabel,
     deleteProspectLabel,
-    addProspectBooking,
+    saveLeadBooking,
     updateProspectBooking,
     currentUser,
     currentRole,
@@ -198,6 +200,7 @@ export const Prospek = ({ onNavigate }: { onNavigate?: (page: string) => void })
   });
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [forwardLead, setForwardLead] = useState<Lead | null>(null);
+  const [selectedLeadBooking, setSelectedLeadBooking] = useState<ProspectBooking>();
   const [bookingLead, setBookingLead] = useState<Lead | null>(null);
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [advertiserFilter, setAdvertiserFilter] = useState<string>('all');
@@ -660,6 +663,7 @@ export const Prospek = ({ onNavigate }: { onNavigate?: (page: string) => void })
       toast.info('Prospek yang sudah Closing tidak bisa dibuat booking lagi');
       return;
     }
+    setSelectedLeadBooking(getActiveLeadBooking(lead.id));
     setBookingLead(lead);
   };
 
@@ -1102,7 +1106,7 @@ export const Prospek = ({ onNavigate }: { onNavigate?: (page: string) => void })
       return;
     }
 
-    const existingBooking = prospectBookings.find(item => item.id === booking.id);
+    const existingBooking = selectedLeadBooking;
 
     try {
       // Check before changing the lead, so a rejected trip leaves it untouched.
@@ -1115,42 +1119,9 @@ export const Prospek = ({ onNavigate }: { onNavigate?: (page: string) => void })
           return false;
         }
       }
-      let nextLeadStatus = bookingLead?.status;
-      if (bookingLead) {
-        if (booking.status === 'cancelled') {
-          nextLeadStatus = bookingLead.status === 'Booking' ? 'Pending' : bookingLead.status;
-        } else if (bookingLead.status !== 'Booking') {
-          nextLeadStatus = 'Booking';
-        }
-      }
-
-      const nextLeadName = booking.customerName.trim();
-      const nextLeadPhone = booking.customerPhone.trim();
-      const shouldUpdateLead =
-        Boolean(bookingLead) &&
-        (
-          bookingLead?.name !== nextLeadName ||
-          bookingLead?.phone !== nextLeadPhone ||
-          bookingLead?.status !== nextLeadStatus
-        );
-
-      if (bookingLead && shouldUpdateLead) {
-        await Promise.resolve(updateLead({
-          ...bookingLead,
-          name: nextLeadName,
-          phone: nextLeadPhone,
-          status: nextLeadStatus || bookingLead.status,
-        }));
-      }
-
-      if (existingBooking) {
-        await updateProspectBooking(booking);
-        toast.success('Booking prospek berhasil diperbarui');
-      } else {
-        await addProspectBooking(booking);
-        toast.success('Booking prospek berhasil dibuat');
-      }
-
+      if (!bookingLead) return false;
+      await saveLeadBooking(bookingLead, booking, existingBooking);
+      toast.success(existingBooking ? 'Booking prospek berhasil diperbarui' : 'Booking prospek berhasil dibuat');
       setBookingLead(null);
     } catch (error: any) {
       toast.error('Booking prospek gagal disimpan', {
@@ -1180,16 +1151,7 @@ export const Prospek = ({ onNavigate }: { onNavigate?: (page: string) => void })
     }
 
     try {
-      await updateProspectBooking({
-        ...targetBooking,
-        status: 'cancelled',
-        updatedAt: new Date().toISOString(),
-      });
-
-      if (lead.status === 'Booking') {
-        await Promise.resolve(updateLead({ ...lead, status: 'Pending' }));
-      }
-
+      await saveLeadBooking(lead, { ...targetBooking, status: 'cancelled' }, targetBooking);
       toast.success('Booking prospek dibatalkan dan dihapus dari jadwal');
 
       if (bookingLead?.id === lead.id) {
@@ -1227,7 +1189,7 @@ export const Prospek = ({ onNavigate }: { onNavigate?: (page: string) => void })
   };
 
   const activeForwardBooking = forwardLead ? getActiveLeadBooking(forwardLead.id) : undefined;
-  const selectedLeadBooking = bookingLead ? getActiveLeadBooking(bookingLead.id) : undefined;
+
   const forwardOrderPrefill = useMemo<Partial<Order> | null>(() => {
     if (!forwardLead) return null;
 
@@ -2301,7 +2263,7 @@ export const Prospek = ({ onNavigate }: { onNavigate?: (page: string) => void })
               </div>
             )}
 
-            <DataTable
+            {!mobileList && <DataTable
               className="leadDataTable"
               onClickCapture={handleLeadTableClickCapture}
               onPointerCancel={handleLeadTablePointerEnd}
@@ -2584,9 +2546,9 @@ export const Prospek = ({ onNavigate }: { onNavigate?: (page: string) => void })
                   )}
                 </tbody>
               </table>
-            </DataTable>
+            </DataTable>}
 
-            <div className="leadMobileCardList">
+            {mobileList && <div className="leadMobileCardList">
               {leadTableLoading ? (
                 <LeadMobileSkeleton />
               ) : paginatedLeads.length === 0 ? (
@@ -2867,7 +2829,7 @@ export const Prospek = ({ onNavigate }: { onNavigate?: (page: string) => void })
                   );
                 })
               )}
-            </div>
+            </div>}
 
             <div className="leadPaginationBar">
               <span>

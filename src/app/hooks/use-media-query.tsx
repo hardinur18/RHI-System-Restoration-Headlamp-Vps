@@ -16,8 +16,12 @@ export function useMediaQuery(query: string) {
     if (typeof window === "undefined" || typeof window.matchMedia !== "function") return
 
     const result = window.matchMedia(query)
-    result.addEventListener("change", onChange)
     setValue(result.matches)
+    if (typeof result.addEventListener !== "function") {
+      result.addListener(onChange)
+      return () => result.removeListener(onChange)
+    }
+    result.addEventListener("change", onChange)
 
     return () => result.removeEventListener("change", onChange)
   }, [query])

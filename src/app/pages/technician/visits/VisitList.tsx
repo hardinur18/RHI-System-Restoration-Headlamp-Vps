@@ -49,12 +49,14 @@ const statusConfig = (s: string) => {
 export function VisitList({
   templates,
   visits,
+  legs,
   disabled,
   checkShiftActive,
   onSelect,
 }: {
   templates: WATemplate[];
   visits: Visit[];
+  legs: string[];
   disabled: boolean;
   checkShiftActive: () => boolean;
   onSelect: (id: string) => void;
@@ -64,10 +66,10 @@ export function VisitList({
       {visits.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-6 text-center border border-dashed border-slate-200 dark:border-slate-700 rounded-xl bg-slate-50 dark:bg-slate-800">
           <CalendarIcon className="w-6 h-6 text-slate-300 mb-1" />
-          <p className="text-[10px] text-slate-400 font-medium">Jadwal kosong</p>
+          <p className="text-xs text-slate-500 font-medium">Jadwal kosong</p>
         </div>
       ) : (
-        visits.map(({ order, mapStatus, distanceFromPrev, effectiveStatus }, idx) => {
+        visits.map(({ order, mapStatus, effectiveStatus }, idx) => {
           const config = statusConfig(effectiveStatus);
           const Icon = config.icon;
           const isDone = mapStatus === 'done';
@@ -96,12 +98,9 @@ export function VisitList({
                 />
               )}
 
-              {/* Distance Badge */}
-              {idx > 0 && distanceFromPrev > 0.1 && (
-                <div className="absolute left-[15px] -top-5 -translate-x-1/2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-1.5 py-0.5 rounded-full z-20 flex items-center shadow-sm">
-                  <span className="text-[10px] font-bold text-slate-500 whitespace-nowrap">
-                    {distanceFromPrev.toFixed(1)} km
-                  </span>
+              {idx > 0 && (
+                <div className="absolute left-11 -top-6 text-xs leading-5 text-slate-600">
+                  {legs[idx - 1]}
                 </div>
               )}
 
@@ -179,6 +178,9 @@ export function VisitList({
                     )}
                   </div>
 
+                  {!order.mapsUrl && !order.address && !order.lat && (
+                    <p className="text-xs text-amber-700">Lokasi belum tersedia</p>
+                  )}
                   {!isCancelled && (
                     <Button
                       size="sm"

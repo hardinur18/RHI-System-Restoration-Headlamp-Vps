@@ -1,3 +1,4 @@
+import { useVisitRoutes, saveVisit } from './technician/visits/visitService';
 import { useState, useMemo } from 'react';
 import { format, isSameDay } from 'date-fns';
 import { X, ChevronUp } from 'lucide-react';
@@ -26,13 +27,13 @@ import { StartShiftCard, EndShiftCard } from './technician/visits/ShiftCards';
 import { JobDetailSheet } from './technician/visits/JobDetailSheet';
 import {
   buildItinerary,
-  applyVisitUpdate,
   getSilentLocation,
   type UpdateVisit,
   type Confirmation,
 } from './technician/visits/visitModel';
 
 const statusLabels = {
+  reschedule: 'JADWAL ULANG',
   pending: 'TERJADWAL',
   otw: 'DI PERJALANAN',
   working: 'PENGERJAAN',
@@ -71,8 +72,9 @@ function TechnicianVisits({
   selectedDate: Date;
   setSelectedDate: React.Dispatch<React.SetStateAction<Date>>;
 }) {
-  const { updateOrder, waTemplates = [] } = useMasterData();
+  const { waTemplates = [] } = useMasterData();
   const templates = useMemo(() => visitTemplates(waTemplates), [waTemplates]);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const dateKey = format(selectedDate, 'yyyy-MM-dd');
   const {
     orders: serverOrders,
@@ -83,10 +85,13 @@ function TechnicianVisits({
     retry,
     load,
     attendance,
-  } = useTechnicianDay(techId, dateKey);
+    refresh,
+    stale,
+    refreshing,
+  } = useTechnicianDay(techId, dateKey, !!selectedId);
 
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const { visits, distance } = useMemo(() => buildItinerary(serverOrders), [serverOrders]);
+  const visits = useMemo(() => buildItinerary(serverOrders), [serverOrders]);
+  const { distance, legs } = useVisitRoutes(visits);
   const selected = visits.find(({ order }) => order.id === selectedId);
   const [confirmState, setConfirmState] = useState<Confirmation | null>(null);
   const { open: isSheetOpen, setOpen: setIsSheetOpen, panel, handle } = useVisitSheet();
@@ -145,11 +150,10 @@ function TechnicianVisits({
 
   const onUpdateStatus: UpdateVisit = async (status, report = {}) => {
     if (!selected) throw new Error('Kunjungan belum dipilih');
-    const now = new Date();
     const location = ['working', 'qc', 'done'].includes(status) ? await getSilentLocation() : null;
-    const updated = applyVisitUpdate(selected.order, status, report, now, location);
-    await updateOrder(updated, { silent: true, throwOnError: true });
+    const updated = await saveVisit(selected.order, status, report, location);
     setServerOrders((prev) => prev.map((o) => (o.id === updated.id ? updated : o)));
+    if (status === 'reschedule') setSelectedId(null);
     toast.success('Status diperbarui menjadi ' + statusLabels[status]);
   };
   const shiftProps = { shiftData, isToday, isShiftLoading };
@@ -181,7 +185,7 @@ function TechnicianVisits({
               {load === 'ready' ? (
                 <>
                   <span className="font-bold">{visits.length} Lokasi</span>
-                  <span>{distance} km</span>
+                  {distance && <span>{distance}</span>}
                 </>
               ) : load === 'loading' ? (
                 'Memuat…'
@@ -221,10 +225,27 @@ function TechnicianVisits({
               ) : (
                 <StartShiftCard {...shiftProps} onConfirm={handleStartShift} />
               )}
+              {stale && (
+                <p role="alert" className="text-sm text-amber-800">
+                  Jadwal terakhir ditampilkan. Perbarui sebelum melanjutkan.
+                </p>
+              )}
+              <div className="flex justify-end">
+                <Button
+                  size="sm"
+                  className="min-h-11"
+                  variant="ghost"
+                  onClick={refresh}
+                  disabled={refreshing || isShiftLoading}
+                >
+                  {refreshing ? 'Memperbarui…' : 'Perbarui jadwal'}
+                </Button>
+              </div>
               <VisitList
                 templates={templates}
                 visits={visits}
-                disabled={attendance !== 'ready' || isShiftLoading}
+                legs={legs}
+                disabled={attendance !== 'ready' || isShiftLoading || stale}
                 checkShiftActive={checkShiftActive}
                 onSelect={setSelectedId}
               />

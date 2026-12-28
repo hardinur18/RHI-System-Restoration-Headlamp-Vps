@@ -294,6 +294,7 @@ interface MasterDataContextType {
   updateProspectLabel: (label: ProspectLabel) => void;
   deleteProspectLabel: (id: string) => void;
 
+  saveLeadBooking: (lead: Lead, booking: ProspectBooking, previous?: ProspectBooking) => Promise<void>;
   addProspectBooking: (booking: ProspectBooking, options?: MutationOptions) => Promise<ProspectBooking | undefined>;
   updateProspectBooking: (booking: ProspectBooking) => Promise<ProspectBooking | undefined>;
   deleteProspectBooking: (id: string) => void;
@@ -571,47 +572,6 @@ export const MasterDataProvider: React.FC<{
     return new Error(body.error || fallback);
   };
 
-  const isAppDataTransportFailure = (status?: number, error?: unknown) => {
-    if (typeof status === 'number') return status >= 500;
-    if (!error) return false;
-    if (isRequestTimeoutError(error)) return true;
-
-    const message = error instanceof Error ? error.message : String(error);
-    return /failed to fetch|network|load failed|gateway|server data sedang lambat/i.test(message);
-  };
-
-  const createDirectAppDataRow = async (table: string, payload: any) => {
-    const { data, error } = await rhiVpsClient
-      .from(table)
-      .insert(payload)
-      .select()
-      .single();
-
-    if (error) throw error;
-    return data;
-  };
-
-  const updateDirectAppDataRow = async (table: string, id: string, payload: any) => {
-    const { data, error } = await rhiVpsClient
-      .from(table)
-      .update(payload)
-      .eq('id', id)
-      .select()
-      .single();
-
-    if (error) throw error;
-    return data;
-  };
-
-  const deleteDirectAppDataRow = async (table: string, id: string) => {
-    const { error } = await rhiVpsClient
-      .from(table)
-      .delete()
-      .eq('id', id);
-
-    if (error) throw error;
-  };
-
   const fetchDirectAppDataPage = async (table: string, from: number, to: number, options: AppDataPageOptions = {}) => {
     const endTimer = startPerfTimer('master-data.direct-page', {
       table,
@@ -635,7 +595,7 @@ export const MasterDataProvider: React.FC<{
     if (options.orderBy) {
       query = query.order(options.orderBy, { ascending: options.ascending ?? true });
     }
-    if (table === 'orders' && options.orderBy !== 'id') {
+    if (['orders', 'leads', 'prospect_bookings', 'daily_ads'].includes(table) && options.orderBy !== 'id') {
       // Date ties must not move rows across offset pages.
       query = query.order('id', { ascending: true });
     }
@@ -731,16 +691,9 @@ export const MasterDataProvider: React.FC<{
         `Load ${table} terlalu lama. Server data sedang lambat.`,
       );
 
-      if (response.status === 403) {
-        const rows = await fetchDirectAppDataPage(table, from, to, options);
-        if (import.meta.env.DEV) {
-          console.info('[MasterData] app-data forbidden, using direct VPS data fallback', {
-            table,
-            rows: rows.length,
-          });
-        }
-        endTimer('fallback', { reason: 'forbidden', rows: rows.length });
-        return { rows, forbidden: false };
+      if (response.status === 401 || response.status === 403) {
+        endTimer('skipped', { reason: 'forbidden', status: response.status });
+        return { rows: [], forbidden: true };
       }
 
       if (!response.ok) {
@@ -895,7 +848,7 @@ export const MasterDataProvider: React.FC<{
         `Load ${table} terlalu lama. Server data sedang lambat.`,
       );
 
-      if (response.status === 403) {
+      if (response.status === 401 || response.status === 403) {
         endTimer('skipped', { reason: 'forbidden' });
         return { rows: [], forbidden: true };
       }
@@ -918,162 +871,40 @@ export const MasterDataProvider: React.FC<{
     }
   };
 
-  const createAppDataRow = async (table: string, payload: any) => {
-    const endTimer = startPerfTimer('master-data.create-row', { table });
+  // A missing response is not proof of a failed write. Do not replay through a second transport.
+  const writeAppDataRow = async (method: 'POST' | 'PUT' | 'DELETE', table: string, id?: string, payload?: unknown) => {
+    const action = { POST: 'create', PUT: 'update', DELETE: 'delete' }[method];
+    const endTimer = startPerfTimer(`master-data.${action}-row`, { table });
+    const unconfirmed = 'Server belum mengonfirmasi perubahan. Periksa data terbaru sebelum mencoba lagi.';
     try {
-      const response = await fetchWithTimeout(
-        appDataUrl(table),
-        {
-          method: 'POST',
-          headers: await getSessionApiHeaders({ includeJsonContentType: true }),
-          body: JSON.stringify(payload),
-        },
-        APP_DATA_FETCH_TIMEOUT_MS,
-        `Simpan ${table} terlalu lama. Coba ulang beberapa detik lagi.`,
-      );
-
-      if (!response.ok) {
-        if (isAppDataTransportFailure(response.status)) {
-          const data = await createDirectAppDataRow(table, payload);
-          endTimer('fallback', { reason: `http_${response.status}`, hasRow: Boolean(data) });
-          return data;
-        }
-
-        const error = await readAppDataError(response, `Gagal menyimpan ${table}`);
-        endTimer('error', { status: response.status, error: error.message });
-        throw error;
-      }
-
-      const body = await response.json();
-      endTimer('ok', { hasRow: Boolean(body?.row) });
-      return body?.row;
-    } catch (error) {
-      if (isAppDataTransportFailure(undefined, error)) {
-        try {
-          const data = await createDirectAppDataRow(table, payload);
-          endTimer('fallback', {
-            reason: error instanceof Error ? error.message : String(error),
-            hasRow: Boolean(data),
-          });
-          return data;
-        } catch (fallbackError) {
-          endTimer('error', {
-            error: fallbackError instanceof Error ? fallbackError.message : String(fallbackError),
-          });
-          throw fallbackError;
-        }
-      }
-
-      endTimer('error', {
-        error: error instanceof Error ? error.message : String(error),
-      });
-      throw error;
-    }
-  };
-
-  const updateAppDataRow = async (table: string, id: string, payload: any) => {
-    const endTimer = startPerfTimer('master-data.update-row', { table });
-    try {
+      const headers = await getSessionApiHeaders({ includeJsonContentType: method !== 'DELETE' });
       const response = await fetchWithTimeout(
         appDataUrl(table, id),
-        {
-          method: 'PUT',
-          headers: await getSessionApiHeaders({ includeJsonContentType: true }),
-          body: JSON.stringify(payload),
-        },
-        APP_DATA_FETCH_TIMEOUT_MS,
-        `Update ${table} terlalu lama. Coba ulang beberapa detik lagi.`,
-      );
-
+        { method, headers, body: method === 'DELETE' ? undefined : JSON.stringify(payload) },
+        APP_DATA_FETCH_TIMEOUT_MS, unconfirmed,
+      ).catch(() => { throw new Error(unconfirmed); });
       if (!response.ok) {
-        if (isAppDataTransportFailure(response.status)) {
-          const data = await updateDirectAppDataRow(table, id, payload);
-          endTimer('fallback', { reason: `http_${response.status}`, hasRow: Boolean(data) });
-          return data;
-        }
-
-        const error = await readAppDataError(response, `Gagal memperbarui ${table}`);
-        endTimer('error', { status: response.status, error: error.message });
-        throw error;
+        const reason = await readAppDataError(response, 'Perubahan tidak dapat disimpan.');
+        // Keep existing compatibility handling for explicit database schema rejections.
+        if (response.status >= 500 && !/schema cache/i.test(reason.message)) throw new Error(unconfirmed);
+        throw reason;
       }
-
-      const body = await response.json();
-      endTimer('ok', { hasRow: Boolean(body?.row) });
-      return body?.row;
-    } catch (error) {
-      if (isAppDataTransportFailure(undefined, error)) {
-        try {
-          const data = await updateDirectAppDataRow(table, id, payload);
-          endTimer('fallback', {
-            reason: error instanceof Error ? error.message : String(error),
-            hasRow: Boolean(data),
-          });
-          return data;
-        } catch (fallbackError) {
-          endTimer('error', {
-            error: fallbackError instanceof Error ? fallbackError.message : String(fallbackError),
-          });
-          throw fallbackError;
-        }
-      }
-
-      endTimer('error', {
-        error: error instanceof Error ? error.message : String(error),
-      });
-      throw error;
-    }
-  };
-
-  const deleteAppDataRow = async (table: string, id: string) => {
-    const endTimer = startPerfTimer('master-data.delete-row', { table });
-    try {
-      const response = await fetchWithTimeout(
-        appDataUrl(table, id),
-        {
-          method: 'DELETE',
-          headers: await getSessionApiHeaders(),
-        },
-        APP_DATA_FETCH_TIMEOUT_MS,
-        `Hapus ${table} terlalu lama. Coba ulang beberapa detik lagi.`,
-      );
-
-      if (!response.ok) {
-        if (isAppDataTransportFailure(response.status)) {
-          await deleteDirectAppDataRow(table, id);
-          endTimer('fallback', { reason: `http_${response.status}` });
-          return;
-        }
-
-        const error = await readAppDataError(response, `Gagal menghapus ${table}`);
-        endTimer('error', { status: response.status, error: error.message });
-        throw error;
-      }
-
+      const body = await response.json().catch(() => null);
+      if (method === 'DELETE' ? body?.success !== true : !body?.row) throw new Error(unconfirmed);
       endTimer('ok');
+      return body.row;
     } catch (error) {
-      if (isAppDataTransportFailure(undefined, error)) {
-        try {
-          await deleteDirectAppDataRow(table, id);
-          endTimer('fallback', {
-            reason: error instanceof Error ? error.message : String(error),
-          });
-          return;
-        } catch (fallbackError) {
-          endTimer('error', {
-            error: fallbackError instanceof Error ? fallbackError.message : String(fallbackError),
-          });
-          throw fallbackError;
-        }
-      }
-
-      endTimer('error', {
-        error: error instanceof Error ? error.message : String(error),
-      });
+      endTimer('error', { error: error instanceof Error ? error.message : String(error) });
       throw error;
     }
   };
+
+  const createAppDataRow = (table: string, payload: unknown) => writeAppDataRow('POST', table, undefined, payload);
+  const updateAppDataRow = (table: string, id: string, payload: unknown) => writeAppDataRow('PUT', table, id, payload);
+  const deleteAppDataRow = (table: string, id: string) => writeAppDataRow('DELETE', table, id);
 
   type FetchDataOptions = {
+    signal?: AbortSignal;
     progressive?: boolean;
     mergeProgressiveWithPrevious?: boolean;
     pageSize?: number;
@@ -1096,19 +927,9 @@ export const MasterDataProvider: React.FC<{
 
   const fetchTodayLeadsDirectly = async (todayKey: string, mapper?: (data: any[]) => any[]) => {
     const { fromIso, toIso } = toBusinessDayUtcRange(todayKey);
-    const { data, error } = await rhiVpsClient
-      .from('leads')
-      .select('*')
-      .gte('created_at', fromIso)
-      .lte('created_at', toIso)
-      .order('created_at', { ascending: false })
-      .range(0, 249);
-
-    if (error) {
-      throw error;
-    }
-
-    return mapFetchedRows(data || [], mapper);
+    return fetchRangeRows('leads', {
+      orderBy: 'created_at', ascending: false, gte: {created_at: fromIso}, lte: {created_at: toIso},
+    }, mapper, 250, true);
   };
 
   const fetchRangeRows = async (
@@ -1578,14 +1399,23 @@ export const MasterDataProvider: React.FC<{
 	      let page = 0;
 	      const pageSize = options.pageSize || 1000;
 	      let hasMore = true;
-	      const MAX_RECORDS = 50000; // Safety cap
+      const history = table === 'orders' || table === 'leads';
+      const seen = new Set<string>();
 
       while (hasMore) {
         const from = page * pageSize;
         const to = from + pageSize - 1;
 
+        if (options.signal?.aborted) {
+          endTimer('skipped', { reason: 'navigation' });
+          return;
+        }
         const { rows, forbidden } = await fetchAppDataPage(table, from, to, options.appData);
 
+        if (options.signal?.aborted) {
+          endTimer('skipped', { reason: 'navigation' });
+          return;
+        }
         if (forbidden) {
           setter([]);
           endTimer('skipped', { reason: 'forbidden', pages: page, rows: allData.length });
@@ -1596,43 +1426,48 @@ export const MasterDataProvider: React.FC<{
         }
 
         if (rows.length > 0) {
-          allData.push(...rows);
-
-          if (options.progressive) {
-            const mappedRows = mapFetchedRows(allData, mapper);
-            setter((previousRows) =>
-              options.mergeProgressiveWithPrevious ? mergeRowsById(mappedRows, previousRows) : mappedRows
-            );
-          }
-          
-          if (rows.length < pageSize) {
-            hasMore = false; // Reached end
+          if (history) {
+            const fresh = rows.filter((row: {id: string}) => {
+              if (seen.has(row.id)) return false;
+              seen.add(row.id);
+              return true;
+            });
+            if (!fresh.length) throw new Error('Halaman data berulang. Periksa kembali filter.');
+            allData.push(...fresh);
           } else {
-            page++;
+            allData.push(...rows);
           }
-
-          if (allData.length >= MAX_RECORDS) {
-             console.warn(`Fetch limit reached for ${table} (${MAX_RECORDS} rows)`);
-             hasMore = false;
+          hasMore = rows.length === pageSize;
+          if (!history && hasMore && allData.length >= 50000) {
+            const last = await fetchAppDataPage(table, to+1, to+1, options.appData);
+            if (last.rows.length || last.forbidden) {
+              toast.error('Data ' + table + ' terlalu besar. Persempit periode laporan.');
+              throw new Error('Dataset tidak lengkap: ' + table);
+            }
+            hasMore = false;
           }
+          if (hasMore) page++;
         } else {
           hasMore = false;
         }
       }
-
-	      if (allData.length === 0 && hydratedFromCache) {
-	        endTimer('fallback', { reason: 'stale-cache', pages: page + 1, rows: 0 });
-	        return;
-	      }
-
-	      if (!options.progressive || allData.length === 0) {
-	        setter(mapFetchedRows(allData, mapper));
-	      }
+      if (allData.length === 0 && hydratedFromCache) {
+        endTimer('fallback', { reason: 'stale-cache', pages: page + 1, rows: 0 });
+        return;
+      }
+      // Map once after all pages arrive, preserving any rows outside the fetched scope.
+      const mapped = mapFetchedRows(allData, mapper);
+      if (options.mergeProgressiveWithPrevious) {
+        setter(previousRows => mergeRowsById(mapped, previousRows));
+      } else {
+        setter(mapped);
+      }
       if (CACHEABLE_MASTER_TABLES.has(table)) {
         safeWriteCachedRows(table, allData);
       }
       endTimer('ok', { pages: page + 1, rows: allData.length });
     } catch (e) {
+      if (options.signal?.aborted) return;
       if (table === 'lead_spam_daily_inputs' && isLeadSpamTableMissingError(e)) {
         leadSpamDailyInputsUseFallbackRef.current = true;
         const fallbackRows = await fetchLeadSpamDailyInputsFallback();
@@ -1653,6 +1488,7 @@ export const MasterDataProvider: React.FC<{
           return;
         }
       }
+      if (options.progressive) toast.error('Riwayat belum lengkap. Muat ulang sebelum menggunakan laporan.');
       console.error(`Error fetching ${table}:`, e);
     }
   };
@@ -2990,6 +2826,31 @@ export const MasterDataProvider: React.FC<{
     }
   };
 
+  const saveLeadBooking = async (lead: Lead, booking: ProspectBooking, previous?: ProspectBooking) => {
+    if (booking.leadId !== lead.id || (previous && !previous.updatedAt)) {
+      throw new Error('Data booking berubah. Buka kembali prospek.');
+    }
+    if (booking.status !== 'cancelled') {
+      validateProspectBookingScheduleBeforeSave(booking, previous);
+      assertNoBlockingLeadDuplicate({ ...lead, name: booking.customerName, phone: booking.customerPhone, status: 'Booking' }, lead.id);
+    }
+    // A failed transaction must never fall back to separate client writes.
+    const response = await fetchWithTimeout(buildRhiApiUrl('/prospects/save-booking'), {
+      method: 'POST',
+      headers: await getSessionApiHeaders({ includeJsonContentType: true }),
+      body: JSON.stringify({
+        lead: { id: lead.id, name: lead.name, phone: lead.phone, status: lead.status, cs_id: lead.csId },
+        booking: mapProspectBookingToDB(booking), previous: previous?.updatedAt ?? null,
+      }),
+    }, APP_DATA_FETCH_TIMEOUT_MS, 'Status penyimpanan belum diketahui. Periksa jadwal sebelum mencoba lagi.');
+    if (!response.ok) throw await readAppDataError(response, 'Gagal menyimpan booking.');
+    const result = await response.json();
+    if (result.lead?.id !== lead.id || result.booking?.id !== booking.id) throw new Error('Periksa kembali booking di jadwal.');
+    const saved = mapProspectBookingFromDB(result.booking);
+    setLeads(rows => rows.map(row => row.id === lead.id ? { ...row, ...result.lead } : row));
+    setProspectBookings(rows => mergeRowsById([saved], rows));
+  };
+
   const addProspectBooking = async (item: ProspectBooking, options?: MutationOptions) => {
     validateProspectBookingScheduleBeforeSave(item);
     await validateProspectBookingScheduleFreshBeforeSave(item);
@@ -3446,7 +3307,7 @@ export const MasterDataProvider: React.FC<{
     canFetchFullOperationalHistory &&
     (
       normalizedActivePath.startsWith('/reports') ||
-      normalizedActivePath.startsWith('/finance')
+      normalizedActivePath.startsWith('/finance/payroll')
     );
   const isTechnicianMobileOperationalPath = normalizedActivePath.startsWith('/technician/mobile');
   const isTechnicianDashboardOperationalPath =
@@ -3648,6 +3509,7 @@ export const MasterDataProvider: React.FC<{
 
         scheduleDeferredTask('master-data.full-orders-bootstrap', 6_000, () => {
           void fetchData(orderFetch.table, orderFetch.setter, orderFetch.mapper, {
+            signal: controller.signal,
             progressive: true,
             mergeProgressiveWithPrevious: true,
             appData: {
@@ -3685,13 +3547,15 @@ export const MasterDataProvider: React.FC<{
         }
 
         try {
-          leadFetch.setter(await fetchTodayLeadsDirectly(todayKey, leadFetch.mapper));
+          const rows = await fetchTodayLeadsDirectly(todayKey, leadFetch.mapper);
+          if (!isCancelled) leadFetch.setter(rows);
         } catch (directError) {
           if (import.meta.env.DEV) {
             console.warn('[MasterData] direct today leads fetch failed, falling back to app-data', directError);
           }
           const { fromIso, toIso } = toBusinessDayUtcRange(todayKey);
           await fetchData(leadFetch.table, leadFetch.setter, leadFetch.mapper, {
+            signal: controller.signal,
             progressive: true,
             pageSize: 250,
             appData: {
@@ -3717,6 +3581,7 @@ export const MasterDataProvider: React.FC<{
 
         scheduleDeferredTask('master-data.full-leads-bootstrap', 7_000, () => {
           void fetchData(leadFetch.table, leadFetch.setter, leadFetch.mapper, {
+            signal: controller.signal,
             progressive: true,
             mergeProgressiveWithPrevious: true,
             appData: {
@@ -4079,7 +3944,7 @@ export const MasterDataProvider: React.FC<{
     addUser, createSystemUser, updateUser, updateSystemUser, deleteUser, deleteSystemUser, resetUserPassword,
     addLead, updateLead, deleteLead,
     addProspectLabel, updateProspectLabel, deleteProspectLabel,
-    addProspectBooking, updateProspectBooking, deleteProspectBooking,
+    saveLeadBooking, addProspectBooking, updateProspectBooking, deleteProspectBooking,
     addOrder, updateOrder, updateOrderPatch, deleteOrder,
     addWATemplate, updateWATemplate, deleteWATemplate,
     addDailyAd, updateDailyAd, deleteDailyAd,

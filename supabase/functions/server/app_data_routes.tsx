@@ -223,6 +223,8 @@ export function registerAppDataRoutes(app: Hono, deps: RegisterAppDataRoutesDepe
         .select("*")
         .order(orderBy, { ascending });
 
+      const stablePage = ["orders", "leads", "prospect_bookings", "daily_ads"].includes(config.table);
+      if (stablePage && orderBy !== "id") query = query.order("id", { ascending: true });
       query = applyAppDataFilters(query, c, config).range(from, to);
 
       let { data, error } = await query;
@@ -231,6 +233,7 @@ export function registerAppDataRoutes(app: Hono, deps: RegisterAppDataRoutesDepe
         let retryQuery = deps.supabase
           .from(config.table)
           .select("*");
+        if (stablePage) retryQuery = retryQuery.order("id", {ascending: true});
         retryQuery = applyAppDataFilters(retryQuery, c, config).range(from, to);
         const retry = await retryQuery;
         data = retry.data;

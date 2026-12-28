@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { getSessionApiHeaders } from '@/app/services/internal/sessionApiHeaders';
 import { buildRhiApiUrl } from '@/app/services/internal/rhiApiBaseUrl';
 
@@ -21,18 +21,22 @@ const idle: TechnicianShift = {
   endLocation: null,
 };
 
-export function useTechnicianDay(userId: string, date: string) {
+export function useTechnicianDay(userId: string, date: string, editing: boolean) {
   const [shift, setShift] = useState(idle);
   const [orders, setOrders] = useState<TechnicianOrder[]>([]);
   const [attempt, setAttempt] = useState(0);
   const [loadedDate, setLoadedDate] = useState('');
   const [load, setLoad] = useState<LoadState>('loading');
   const [attendance, setAttendance] = useState<LoadState>('loading');
+  const [stale, setStale] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const manualRefresh = useRef<() => void>(() => {});
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     if (!userId) return;
     setLoadedDate(date);
+    setStale(false);
     setLoad('loading');
     setAttendance('loading');
     setOrders([]);
@@ -86,6 +90,55 @@ export function useTechnicianDay(userId: string, date: string) {
     };
   }, [userId, date, attempt]);
 
+  // Never replace an open job or an unsaved report on resume.
+  useEffect(() => {
+    if (editing || saving || load !== 'ready' || loadedDate !== date || !userId) return;
+    let active: AbortController | undefined;
+    let timer: number | undefined;
+    let disposed = false;
+    async function reload(manual = false) {
+      if (disposed || active || (!manual && document.hidden)) return;
+      const ctrl = new AbortController();
+      active = ctrl;
+      setRefreshing(true);
+      timer = window.setTimeout(() => ctrl.abort(), 15000);
+      try {
+        const headers = await getSessionApiHeaders();
+        const result = await fetch(buildRhiApiUrl('/mobile/technician-orders/' + userId + '?date=' + date), {
+          headers,
+          signal: ctrl.signal,
+        });
+        if (!result.ok) throw Error();
+        const rows = await result.json();
+        if (!Array.isArray(rows)) throw Error();
+        if (!disposed) {
+          setOrders(rows);
+          setStale(false);
+        }
+      } catch {
+        if (!disposed) setStale(true);
+      } finally {
+        clearTimeout(timer);
+        active = undefined;
+        if (!disposed) setRefreshing(false);
+      }
+    }
+    const refresh = () => void reload();
+    manualRefresh.current = () => void reload(true);
+    const interval = window.setInterval(refresh, 60000);
+    document.addEventListener('visibilitychange', refresh);
+    window.addEventListener('online', refresh);
+    return () => {
+      disposed = true;
+      active?.abort();
+      clearTimeout(timer);
+      clearInterval(interval);
+      setRefreshing(false);
+      document.removeEventListener('visibilitychange', refresh);
+      window.removeEventListener('online', refresh);
+    };
+  }, [date, loadedDate, userId, editing, saving, load]);
+
   async function saveShift(status: 'active' | 'completed') {
     setSaving(true);
     try {
@@ -120,6 +173,9 @@ export function useTechnicianDay(userId: string, date: string) {
     shift,
     saveShift,
     retry,
+    refresh: () => manualRefresh.current(),
+    stale,
+    refreshing,
     load: loadedDate === date ? load : 'loading',
     attendance: loadedDate === date ? attendance : 'loading',
     saving,

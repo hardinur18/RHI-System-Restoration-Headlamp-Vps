@@ -1,3 +1,4 @@
+import { UnconfirmedVisit } from './visitService';
 import { removeOrderMedia, uploadOrderMedia } from '@/app/services/orderMediaService';
 import type { VisitPhoto } from '../VisitPhotos';
 import type { UpdateVisit } from './visitModel';
@@ -46,6 +47,8 @@ export async function submitVisitPhotos(
       await update('qc', { afterPhotos: urls });
     }
   } catch (error) {
+    // A lost response can follow a committed write. Never remove its evidence.
+    if (error instanceof UnconfirmedVisit) throw error;
     await discard(orderId, category, uploaded);
     if (signature) await discard(orderId, 'signature', [signature]);
     throw error;

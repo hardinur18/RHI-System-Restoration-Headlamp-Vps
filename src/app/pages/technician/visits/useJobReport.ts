@@ -1,3 +1,4 @@
+import { visitErrorMessage } from './visitService';
 import { useState, useEffect } from 'react';
 import { toast } from 'sonner';
 import type { VisitPhoto } from '../VisitPhotos';
@@ -38,8 +39,8 @@ export function useJobReport(order: TechnicianOrder, onUpdateStatus: UpdateVisit
       await submitVisitPhotos(order.id, validPhotos, { kind: 'start' }, onUpdateStatus);
       setShowBeforeUpload(false);
       setBeforePhotos([]); // Clear local state after success
-    } catch {
-      toast.error('Gagal upload foto/update status');
+    } catch (error) {
+      toast.error(visitErrorMessage(error, 'Gagal upload foto/update status'));
     } finally {
       setIsUploading(false);
     }
@@ -68,8 +69,8 @@ export function useJobReport(order: TechnicianOrder, onUpdateStatus: UpdateVisit
       setAfterPhotos([]);
       setSignature(null);
       setNote('');
-    } catch {
-      toast.error('Gagal submit laporan');
+    } catch (error) {
+      toast.error(visitErrorMessage(error, 'Gagal submit laporan'));
     } finally {
       setIsUploading(false);
     }
@@ -94,8 +95,8 @@ export function useJobReport(order: TechnicianOrder, onUpdateStatus: UpdateVisit
       setIsEditing(false);
       setAfterPhotos([]);
       toast.success('Foto berhasil diperbarui');
-    } catch {
-      toast.error('Gagal menyimpan perubahan foto');
+    } catch (error) {
+      toast.error(visitErrorMessage(error, 'Gagal menyimpan perubahan foto'));
     } finally {
       setIsUploading(false);
     }

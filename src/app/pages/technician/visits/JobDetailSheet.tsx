@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { visitErrorMessage } from './visitService';
+import { useState, useEffect } from 'react';
 import { Navigation, X, Clock, CheckCircle2, MapPin, Car, AlertTriangle, PenTool, Edit2 } from 'lucide-react';
 import { Button } from '@/app/components/ui/button';
 import {
@@ -67,9 +68,19 @@ export function JobDetailSheet({
   const [isReschedule, setIsReschedule] = useState(false);
   const [showCloseConfirm, setShowCloseConfirm] = useState(false);
 
+  useEffect(() => {
+    if (!dirty && !busy && !issueText.trim()) return;
+    function warn(event: BeforeUnloadEvent) {
+      event.preventDefault();
+      event.returnValue = true;
+    }
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty, busy, issueText]);
+
   function handleClose() {
     if (busy) return;
-    if (dirty) setShowCloseConfirm(true);
+    if (dirty || issueText.trim()) setShowCloseConfirm(true);
     else onClose();
   }
   const handleReportIssue = async () => {
@@ -79,15 +90,15 @@ export function JobDetailSheet({
     }
     setIsLoading(true);
     try {
-      const statusToSet = isReschedule ? 'pending' : 'working';
+      const statusToSet = isReschedule ? 'reschedule' : 'working';
       const issueNote = `[KENDALA${isReschedule ? ' - TUNDA' : ''}]: ${issueText}`;
       await onUpdateStatus(statusToSet, { notes: issueNote });
       setIssueText('');
       setIsReschedule(false);
       setIsIssueModalOpen(false);
       toast.info(isReschedule ? 'Pekerjaan ditunda' : 'Kendala dilaporkan');
-    } catch {
-      toast.error('Kendala gagal disimpan. Silakan coba lagi.');
+    } catch (error) {
+      toast.error(visitErrorMessage(error, 'Kendala gagal disimpan. Silakan coba lagi.'));
     } finally {
       setIsLoading(false);
     }
@@ -97,8 +108,9 @@ export function JobDetailSheet({
     setIsLoading(true);
     try {
       await onUpdateStatus('otw');
-    } catch {
-      toast.error('Status gagal disimpan. Silakan coba lagi.');
+      return true;
+    } catch (error) {
+      toast.error(visitErrorMessage(error, 'Status gagal disimpan. Silakan coba lagi.'));
     } finally {
       setIsLoading(false);
     }
@@ -159,28 +171,24 @@ export function JobDetailSheet({
                     description:
                       "Status akan berubah menjadi 'DI PERJALANAN' dan Google Maps akan dibuka. Siap menuju tempat customer dan hati-hati di jalan.",
                     action: async () => {
-                      // Open Maps FIRST to avoid iOS popup blocker issues caused by async delay
-                      if (order.mapsUrl) {
-                        window.open(order.mapsUrl, '_blank');
-                      } else if (
-                        order.lat &&
-                        order.lng &&
-                        (order.lat !== -6.2088 || order.lng !== 106.8456)
-                      ) {
-                        window.open(
-                          `https://www.google.com/maps/dir/?api=1&destination=${order.lat},${order.lng}`,
-                          '_blank',
-                        );
-                      } else if (order.address) {
-                        window.open(
-                          `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(order.address)}`,
-                          '_blank',
-                        );
-                      } else {
-                        toast.error('Lokasi tidak tersedia');
+                      const destination = visit.point
+                        ? visit.point.lat + ',' + visit.point.lng
+                        : encodeURIComponent(order.address || '');
+                      const url = /^https?:\/\//i.test(order.mapsUrl || '')
+                        ? order.mapsUrl
+                        : destination
+                          ? 'https://www.google.com/maps/dir/?api=1&destination=' + destination
+                          : null;
+                      // Reserve the tab during the tap on iOS, but wait for the assignment check.
+                      const tab = url ? window.open('about:blank', '_blank') : null;
+                      if (tab) tab.opener = null;
+                      if (!(await startTravel())) {
+                        tab?.close();
+                        return;
                       }
-
-                      await startTravel();
+                      if (tab && url) tab.location.replace(url);
+                      else
+                        toast.info(url ? 'Ketuk tautan Maps untuk membuka rute.' : 'Lokasi tidak tersedia.');
                     },
                   });
                 }}
@@ -211,7 +219,7 @@ export function JobDetailSheet({
                   <Button
                     variant="ghost"
                     size="sm"
-                    className="h-6 text-[10px] text-slate-400 hover:text-slate-600"
+                    className="min-h-11 text-xs text-slate-600 hover:text-slate-600"
                     onClick={handleClose}
                   >
                     Batal
@@ -240,7 +248,7 @@ export function JobDetailSheet({
 
             {(status === 'working' || isEditing) && (
               <div className="space-y-4 border border-slate-100 rounded-xl p-4 bg-slate-50">
-                <div className="flex justify-between items-center">
+                <div className="flex flex-wrap gap-2 justify-between items-center">
                   <h3 className="font-bold text-sm text-slate-900">
                     {isEditing ? 'Ubah Foto Bukti' : 'Penyelesaian Pekerjaan'}
                   </h3>
@@ -248,7 +256,7 @@ export function JobDetailSheet({
                     <Button
                       variant="ghost"
                       size="sm"
-                      className="h-6 text-[10px] text-red-500 hover:text-red-600 hover:bg-red-50 px-2"
+                      className="min-h-11 text-xs text-red-700 hover:text-red-600 hover:bg-red-50 px-2"
                       disabled={busy}
                       onClick={() => setIsIssueModalOpen(true)}
                     >
@@ -260,7 +268,7 @@ export function JobDetailSheet({
                     <Button
                       variant="ghost"
                       size="sm"
-                      className="h-6 text-[10px] text-slate-400 hover:text-slate-600"
+                      className="min-h-11 text-xs text-slate-600 hover:text-slate-600"
                       disabled={busy}
                       onClick={cancelEditing}
                     >
@@ -406,7 +414,7 @@ export function JobDetailSheet({
                 htmlFor="reschedule_check"
                 className="text-sm text-slate-700 font-medium cursor-pointer select-none"
               >
-                Tunda Pekerjaan (Status kembali ke Pending)
+                Jadwal ulang dan teruskan ke CS
               </label>
             </div>
           </div>

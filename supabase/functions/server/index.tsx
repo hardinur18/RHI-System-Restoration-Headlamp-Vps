@@ -4335,6 +4335,7 @@ app.delete("/make-server-f781cd00/shifts/:userId/:date", async (c) => {
 // --- SPECIALIZED MOBILE ENDPOINTS (OPTIMIZED) ---
 
 const MOBILE_TECHNICIAN_ORDER_COLUMNS = [
+  'revision','maps_coordinate_source','maps_coordinate_confidence','maps_coordinate_verified_url',
   'id',
   'lead_date',
   'customer_name',
@@ -4387,35 +4388,6 @@ app.get("/make-server-f781cd00/mobile/technician-orders/:userId", async (c) => {
   }
   
   try {
-    // 1. Fetch Vehicles Reference (Safely)
-    // We do this sequentially to prevent any Promise.all race conditions or unhandled rejections
-    let vehiclesMap = new Map();
-    
-    // Attempt 1: Fetch from SQL 'vehicle_types' table
-    try {
-        const { data: vData, error: vError } = await supabase
-            .from('vehicle_types')
-            .select('id, name');
-            
-        if (!vError && vData) {
-            vData.forEach((v: any) => vehiclesMap.set(String(v.id), v.name));
-        }
-    } catch (e) {
-        console.error("SQL Vehicle fetch ignored:", e);
-    }
-
-    // Attempt 2: Fetch from KV Store 'vehicle_type' (Master Data)
-    try {
-        const kvVehicles = await kv.getByPrefix('vehicle_type:');
-        if (kvVehicles) {
-             kvVehicles.forEach((v: any) => {
-                 if (v.id && v.name) vehiclesMap.set(String(v.id), v.name);
-             });
-        }
-    } catch (e) {
-        console.error("KV Vehicle fetch error:", e);
-    }
-
     // 2. Fetch Orders directly from SQL Table
     let query = supabase
         .from('orders')
@@ -4436,6 +4408,20 @@ app.get("/make-server-f781cd00/mobile/technician-orders/:userId", async (c) => {
         return c.json({ error: ordersError.message }, 500);
     }
 
+    // Query only vehicles referenced by this itinerary. KV is legacy fallback.
+    const vehiclesMap = new Map<string,string>();
+    const ids = [...new Set<string>((ordersData || []).map((o:any) => o.vehicle_id).filter(Boolean))];
+    if (ids.length) {
+      try {
+        const {data} = await supabase.from('vehicle_types').select('id,name').in('id',ids);
+        for (const row of data ?? []) vehiclesMap.set(String(row.id),row.name);
+        const missing = ids.filter(id => !vehiclesMap.has(String(id)));
+        if (missing.length) {
+          const legacy = await kv.mget(missing.map(id => 'vehicle_type:' + id));
+          for (const row of legacy ?? []) if (row?.id && row.name) vehiclesMap.set(String(row.id),row.name);
+        }
+      } catch { console.warn('Vehicle labels temporarily unavailable'); }
+    }
     // 3. Normalize Data for Frontend
     const normalizedOrders = (ordersData || []).map((o: any) => ({
         ...o, // Keep original keys
@@ -4453,8 +4439,11 @@ app.get("/make-server-f781cd00/mobile/technician-orders/:userId", async (c) => {
         price: o.price,
         status: o.status,
         mapsUrl: o.maps_url,
-        lat: Number(o.lat || 0),
-        lng: Number(o.lng || 0),
+        lat: o.lat == null ? null : Number(o.lat),
+        lng: o.lng == null ? null : Number(o.lng),
+        mapsCoordinateSource: o.maps_coordinate_source,
+        mapsCoordinateConfidence: o.maps_coordinate_confidence,
+        mapsCoordinateVerifiedUrl: o.maps_coordinate_verified_url,
         leadId: o.lead_id,
     }));
 
@@ -4622,6 +4611,9 @@ app.post("/make-server-f781cd00/finance/operational-expense-proof/view", async (
 });
 
 // --- GUARDED APP DATA API (Postgres-backed) ---
+import { registerOperationalWrites } from "./operational_writes.ts";
+registerOperationalWrites(app, { supabase, requireAuthorizedRequester, assertNoBlockingLeadDuplicate, logActivity, runBackgroundTask });
+
 registerAppDataRoutes(app, {
   supabase,
   requireAuthorizedRequester,

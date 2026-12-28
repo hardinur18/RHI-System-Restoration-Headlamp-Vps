@@ -5,7 +5,7 @@ import { Button } from '@/app/components/ui/button';
 import React from 'react';
 import { id as localeId } from 'date-fns/locale';
 import { mobileIconPlainButton } from '@/app/pages/technician/visits/visitUi';
-import type { Visit } from './visitModel';
+import { routeSections, type Visit } from './visitModel';
 const LazyMapCard = React.lazy(() =>
   import('@/app/components/ui/MapCard').then((module) => ({ default: module.MapCard })),
 );
@@ -27,27 +27,29 @@ export function VisitMap({
 }) {
   const [showMap, setShowMap] = useState(false);
   const mapVisible = showMap && !listOpen;
-  const mapRoutes = useMemo(
-    () =>
-      mapVisible
-        ? visits.flatMap(({ order, point, mapStatus, orderIndex }) =>
-            point
-              ? [
-                  {
-                    id: order.id,
-                    name: order.customerName,
-                    address: order.address,
-                    ...point,
-                    status: mapStatus,
-                    orderIndex,
-                    iconType: 'building' as const,
-                  },
-                ]
-              : [],
-          )
-        : [],
-    [visits, mapVisible],
-  );
+  const groups = useMemo(() => {
+    if (!mapVisible) return [];
+    const pins = visits.map(({ order, point, mapStatus, orderIndex }) =>
+      point
+        ? {
+            id: order.id,
+            name: order.customerName,
+            address: order.address,
+            ...point,
+            status: mapStatus,
+            orderIndex,
+            iconType: 'building' as const,
+          }
+        : null,
+    );
+    return routeSections(pins).map(({ start, points }) => ({
+      id: 'visit-' + start,
+      technicianName: 'Rute',
+      color: '#0E7490',
+      points,
+      hidePolyline: points.length < 2,
+    }));
+  }, [visits, mapVisible]);
   const handlePrevDay = () => setSelectedDate((prev) => subDays(prev, 1));
   const handleNextDay = () => setSelectedDate((prev) => addDays(prev, 1));
   return (
@@ -57,11 +59,11 @@ export function VisitMap({
         {mapVisible ? (
           <React.Suspense fallback={<div className="technicianMobileMapFallback" />}>
             <LazyMapCard
-              routes={mapRoutes}
+              groups={groups}
               hideControls={true}
               showLegend={false}
               showLocationControl={true}
-              disableRouting={true}
+              showTravelLegs={true}
               height="100%"
               className="w-full h-full"
             />
@@ -85,7 +87,7 @@ export function VisitMap({
           <div className="flex items-center justify-between px-2 py-1 border-b border-slate-100">
             <button
               type="button"
-              className={`${mobileIconPlainButton} h-8 w-8`}
+              className={`${mobileIconPlainButton} min-h-11 min-w-11`}
               disabled={locked}
               onClick={handlePrevDay}
               aria-label="Hari sebelumnya"
@@ -94,9 +96,7 @@ export function VisitMap({
             </button>
 
             <div className="text-center flex flex-col items-center">
-              <span className="text-[9px] font-bold text-slate-400 uppercase tracking-widest leading-none mb-0.5">
-                Jadwal Kunjungan
-              </span>
+              <span className="text-xs font-medium text-slate-600 leading-none mb-0.5">Jadwal Kunjungan</span>
               <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100 leading-tight">
                 {isSameDay(selectedDate, new Date())
                   ? `Hari Ini, ${format(selectedDate, 'd MMM', { locale: localeId })}`
@@ -106,7 +106,7 @@ export function VisitMap({
 
             <button
               type="button"
-              className={`${mobileIconPlainButton} h-8 w-8`}
+              className={`${mobileIconPlainButton} min-h-11 min-w-11`}
               disabled={locked}
               onClick={handleNextDay}
               aria-label="Hari berikutnya"
@@ -121,7 +121,6 @@ export function VisitMap({
                 <LegendItem color="bg-yellow-500" label="Terjadwal" />
                 <LegendItem color="bg-blue-500" label="Proses" />
                 <LegendItem color="bg-emerald-500" label="Selesai" />
-                <LegendItem color="bg-red-500" label="Cancel" />
               </div>
             </div>
           )}
@@ -129,13 +128,15 @@ export function VisitMap({
           <div className="px-3 py-1 bg-slate-50/50 dark:bg-slate-800/50 flex items-center justify-between">
             <div className="flex items-center gap-2">
               <div className="w-8 h-1 bg-[#0E7490] rounded-full"></div>
-              <span className="text-[10px] font-medium text-slate-600">Rute</span>
+              <span className="text-xs font-medium text-slate-600">
+                {visits.some((v) => !v.point) ? 'Lokasi belum lengkap' : 'Rute non-tol'}
+              </span>
             </div>
 
             <Button
               variant="ghost"
               size="sm"
-              className={`h-6 px-2 text-[10px] font-medium gap-1.5 rounded-full transition-colors ${mapVisible ? 'bg-blue-100 text-blue-700 hover:bg-blue-200' : 'bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-700 shadow-sm'}`}
+              className={`min-h-11 px-2 text-xs font-medium gap-1.5 rounded-full transition-colors ${mapVisible ? 'bg-blue-100 text-blue-700 hover:bg-blue-200' : 'bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-700 shadow-sm'}`}
               onClick={() => {
                 setShowMap(!mapVisible);
                 if (!mapVisible) onShowMap();
@@ -162,7 +163,7 @@ function LegendItem({ color, label }: { color: string; label: string }) {
   return (
     <div className="flex items-center gap-1.5">
       <div className={`w-2 h-2 rounded-full shadow-sm ring-1 ring-white ${color}`} />
-      <span className="text-[10px] font-medium text-slate-600">{label}</span>
+      <span className="text-xs font-medium text-slate-600">{label}</span>
     </div>
   );
 }

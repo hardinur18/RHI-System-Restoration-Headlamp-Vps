@@ -1,3 +1,4 @@
+import { useMediaQuery } from '../hooks/use-media-query';
 import './orders/order-filters.css';
 import { useRescheduleQueue } from './orders/useRescheduleQueue';
 import { FollowUpIndicator, RescheduleMonitor } from './orders/RescheduleMonitor';
@@ -176,6 +177,7 @@ const uniqueById = <T extends { id: string }>(items: T[]) =>
   Array.from(new Map(items.map((item) => [item.id, item])).values());
 
 export function Pesanan() {
+  const mobileList = !useMediaQuery('(min-width: 48rem)');
   // --- Context & Permissions ---
   const {
     orders = [],
@@ -2344,7 +2346,7 @@ export function Pesanan() {
                 </div>
               </div>
             )}
-            <DataTable
+            {!mobileList && <DataTable
               actionWidth={canShowOrderActions ? 128 : undefined}
               cellY={14}
               className="orderDataTable"
@@ -3042,7 +3044,7 @@ export function Pesanan() {
                 )}
               </TableBody>
             </table>
-            </DataTable>
+            </DataTable>}
             {/* Pagination Controls */}
             <div className="orderTablePagination">
               <div className="orderPaginationMeta">
@@ -3288,7 +3290,7 @@ export function Pesanan() {
             </AlertDialog>
 
           {/* MOBILE CARD LIST (Visible on sm/xs) */}
-          <div className="orderMobileSurface md:hidden p-4 space-y-3">
+          {mobileList && <div className="orderMobileSurface md:hidden p-4 space-y-3">
               <div className="orderMobileSortBar">
                 <div className="orderMobileSortSummary">
                   <span>Urutan</span>
@@ -3477,7 +3479,7 @@ export function Pesanan() {
                   </div>
                 </div>
               )}
-          </div>
+          </div>}
           </>
           ) : viewMode === 'map' ? (
              <div className="flex flex-col h-full min-h-[600px] bg-slate-50 dark:bg-slate-900">
