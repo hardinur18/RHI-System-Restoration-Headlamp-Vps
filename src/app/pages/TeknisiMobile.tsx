@@ -1,8 +1,11 @@
+import { todayWib, useTodayWib } from './technician/visits/visitClock';
+import { draftKey, deleteDraft, queuedDrafts } from './technician/visits/visitDraft';
+import { VisitPerformance, recordVisitTiming } from './technician/visits/VisitPerformance';
 import { VisitAlert } from './technician/VisitAlert';
 import type { Visit } from './technician/visits/visitModel';
 import { saveVisit } from './technician/visits/visitService';
 import { useState, useMemo } from 'react';
-import { format, isSameDay, addDays } from 'date-fns';
+import { format, addDays } from 'date-fns';
 import { id as localeId } from 'date-fns/locale';
 import { ChevronLeft, ChevronRight, RefreshCw, Map as MapIcon } from 'lucide-react';
 import { Button } from '@/app/components/ui/button';
@@ -41,6 +44,12 @@ function showTouchFeedback(event: React.PointerEvent<HTMLDivElement>) {
   const button = (event.target as Element).closest('button.visitPrimary');
   if (!button || button.matches(':disabled')) return;
   button.setAttribute('data-touch-pressed', '');
+  const start = event.timeStamp;
+  requestAnimationFrame(() =>
+    window.setTimeout(() => {
+      if (!document.hidden && button.isConnected) recordVisitTiming('tap', performance.now() - start);
+    }, 0),
+  );
 }
 
 function clearTouchFeedback(event: React.PointerEvent<HTMLDivElement>) {
@@ -58,7 +67,7 @@ function destination({ order, point }: Visit) {
 
 export function TeknisiMobile() {
   const { currentUser, users } = useMasterData();
-  const [selectedDate, setSelectedDate] = useState(() => new Date());
+  const [selectedDate, setSelectedDate] = useState(() => new Date(todayWib() + 'T12:00:00'));
   const techId = isTechnicianRole(currentUser?.role)
     ? currentUser?.id
     : users?.find((user) => isTechnicianRole(user.role))?.id;
@@ -71,7 +80,7 @@ export function TeknisiMobile() {
     );
   return (
     <TechnicianVisits
-      key={techId}
+      key={JSON.stringify([currentUser.id, techId])}
       techId={techId}
       selectedDate={selectedDate}
       setSelectedDate={setSelectedDate}
@@ -88,13 +97,16 @@ function TechnicianVisits({
   selectedDate: Date;
   setSelectedDate: React.Dispatch<React.SetStateAction<Date>>;
 }) {
-  const { waTemplates = [] } = useMasterData();
+  const { currentUser, waTemplates = [] } = useMasterData();
   const templates = useMemo(() => visitTemplates(waTemplates), [waTemplates]);
   const [opened, setOpened] = useState<Visit | null>(null);
   const [canNotify, setCanNotify] = useState(
     () => 'Notification' in window && Notification.permission === 'default' && !!navigator.serviceWorker,
   );
   const dateKey = format(selectedDate, 'yyyy-MM-dd');
+  const today = useTodayWib();
+  const previousDay = React.useRef(today);
+  const scope = JSON.stringify([currentUser?.id, techId, dateKey]);
   const {
     orders: serverOrders,
     applySaved,
@@ -124,6 +136,8 @@ function TechnicianVisits({
     !!guard &&
     !!opened &&
     (!live ||
+      opened.order.revision !== live.order.revision ||
+      opened.order.technicianId !== live.order.technicianId ||
       opened.effectiveStatus !== live.effectiveStatus ||
       opened.order.serviceTime !== live.order.serviceTime ||
       opened.order.address !== live.order.address ||
@@ -139,24 +153,67 @@ function TechnicianVisits({
     (active && active !== selected ? active : undefined) ??
     pending.find((v) => v.orderIndex > (selected?.orderIndex ?? 0)) ??
     pending[0];
-  const blocked = stale || changed || alerts.some((item) => item.order_id === selected?.order.id);
+  const blocked = changed || alerts.some((item) => item.order_id === selected?.order.id);
   const busy = guard === 'busy' || isShiftLoading || openingMap;
-  const isToday = isSameDay(selectedDate, new Date());
+  const isToday = dateKey === today;
   const canWork = attendance === 'ready' && shiftData.status === 'active' && isToday;
 
   React.useLayoutEffect(() => {
     if (!guard && selected !== opened) setOpened(selected ?? null);
   }, [guard, selected, opened]);
 
+  React.useEffect(() => {
+    if (previousDay.current === today || busy || guard) return;
+    if (dateKey === previousDay.current) {
+      setOpened(null);
+      setShowMap(false);
+      setConfirmState(null);
+      setSelectedDate(new Date(today + 'T12:00:00'));
+    }
+    previousDay.current = today;
+  }, [today, dateKey, guard, busy, setSelectedDate]);
+
+  const waiting = React.useRef<IDBValidKey[]>([]);
+  const [queueScope, setQueueScope] = useState('');
+  React.useEffect(() => {
+    let disposed = false;
+    waiting.current = [];
+    queuedDrafts(scope)
+      .then((keys) => {
+        if (!disposed) {
+          waiting.current = keys;
+          setQueueScope(scope);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      disposed = true;
+    };
+  }, [scope]);
+  React.useEffect(() => {
+    if (queueScope !== scope || load !== 'ready' || guard === 'busy' || !waiting.current.length) return;
+    const priority = visits.find((v) => waiting.current.includes(draftKey(scope, v.order)));
+    waiting.current = [];
+    if (priority && !guard) setOpened(priority);
+  }, [scope, queueScope, visits, load, guard]);
+
   function leaveDraft(action: () => void) {
     if (busy) return;
     if (!guard) return action();
     setConfirmState({
       title: 'Hapus isian yang belum dikirim?',
-      description: 'Foto, tanda tangan dan catatan yang belum disimpan akan hilang.',
+      description:
+        'Draf foto, tanda tangan, catatan dan antrean pengiriman kunjungan ini akan dihapus dari HP.',
       confirmLabel: 'Keluar & Hapus',
       isDestructive: true,
       action: async () => {
+        if (selected) {
+          try {
+            await deleteDraft(draftKey(scope, selected.order));
+          } catch {
+            toast.info('Penyimpanan HP tidak dapat diperiksa.');
+          }
+        }
         setGuard(null);
         setReset((value) => value + 1);
         action();
@@ -180,7 +237,7 @@ function TechnicianVisits({
   }
 
   async function openMap(visit: Visit) {
-    if (blocked || busy) return;
+    if (blocked || stale || busy) return;
     const url = destination(visit);
     if (!url) return;
     setOpeningMap(true);
@@ -202,6 +259,7 @@ function TechnicianVisits({
     }
   }
   async function changeShift(status: 'active' | 'completed') {
+    if (stale || dateKey !== todayWib()) return;
     try {
       if (status === 'completed') {
         const rows = await refresh();
@@ -251,14 +309,18 @@ function TechnicianVisits({
       action: () => changeShift('completed'),
     });
   };
-  const onUpdateStatus: UpdateVisit = async (status, report = {}) => {
-    if (blocked || !selected || (!canWork && selected.effectiveStatus !== 'qc'))
+  const onUpdateStatus: UpdateVisit = async (status, report = {}, provided) => {
+    const start = performance.now();
+    if (stale || blocked || !selected || (!canWork && selected.effectiveStatus !== 'qc'))
       throw new Error('Kunjungan belum dipilih');
-    const location = ['working', 'qc'].includes(status) ? await getSilentLocation() : null;
+    const location = ['working', 'qc'].includes(status) ? await (provided ?? getSilentLocation()) : null;
+    if (dateKey !== todayWib() && selected.effectiveStatus !== 'qc') throw new Error('Tanggal berubah');
     const updated = await saveVisit(selected.order, status, report, location).catch((error) => {
       void refresh();
       throw error;
     });
+    if (status === 'otw' && selected.effectiveStatus === 'pending')
+      recordVisitTiming('otw', performance.now() - start);
     applySaved(updated);
     setOpened(buildItinerary([updated])[0] ?? null);
     if (status === 'reschedule' && page.current) page.current.scrollTop = 0;
@@ -286,6 +348,22 @@ function TechnicianVisits({
               <ChevronRight size={20} />
             </button>
           </header>
+          {!isToday && (
+            <button
+              className="visitSecondary"
+              type="button"
+              disabled={busy}
+              onClick={() =>
+                leaveDraft(() => {
+                  setOpened(null);
+                  setShowMap(false);
+                  setSelectedDate(new Date(today + 'T12:00:00'));
+                })
+              }
+            >
+              Kembali ke hari ini
+            </button>
+          )}
           {load === 'error' ? (
             <div role="alert">
               Jadwal belum dapat dimuat. <Button onClick={retry}>Coba lagi</Button>
@@ -307,6 +385,7 @@ function TechnicianVisits({
                     shift={shiftData}
                     isToday={isToday}
                     saving={isShiftLoading}
+                    disabled={stale}
                     onStart={handleStartShift}
                   />
                 )}
@@ -322,12 +401,17 @@ function TechnicianVisits({
               </div>
               {stale && (
                 <p role="alert" className="visitWarning">
-                  Jadwal terakhir ditampilkan. Periksa koneksi lalu perbarui jadwal.
+                  Jadwal belum terverifikasi. {canWork && active ? 'Kamu tetap bisa mengisi draf. ' : ''}
+                  Periksa koneksi sebelum mengubah status.
                 </p>
               )}
               {selected ? (
                 <VisitCard
-                  key={JSON.stringify([dateKey, selected.order.id, reset])}
+                  key={JSON.stringify([scope, selected.order.id, reset])}
+                  scope={scope}
+                  date={dateKey}
+                  techId={techId}
+                  offline={stale}
                   templates={templates}
                   visit={selected}
                   count={visits.length}
@@ -386,6 +470,7 @@ function TechnicianVisits({
                   {isShiftLoading ? 'Menyimpan…' : 'Akhiri shift'}
                 </button>
               )}
+              <VisitPerformance />
             </>
           )}
         </div>

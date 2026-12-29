@@ -1,3 +1,4 @@
+import { draftKey } from './visitDraft';
 import { useState, useEffect, useLayoutEffect } from 'react';
 import { Navigation, Clock, ChevronDown, MapPin, Car, AlertTriangle, Edit2 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -12,6 +13,10 @@ import { useJobReport } from './useJobReport';
 
 export function VisitCard({
   templates,
+  scope,
+  date,
+  techId,
+  offline,
   visit,
   count,
   blocked,
@@ -27,6 +32,10 @@ export function VisitCard({
   onNext,
 }: {
   templates: WATemplate[];
+  scope: string;
+  date: string;
+  techId: string;
+  offline: boolean;
   visit: Visit;
   count: number;
   blocked: boolean;
@@ -50,31 +59,61 @@ export function VisitCard({
     isUploading,
     preparing,
     setPreparing,
-    beforePhotos,
+    form,
+    patch,
+    resetReport,
+    queued,
+    storage,
+    loading,
+    retry,
+    cancelQueue,
+    issueOpen,
+    setIssueOpen,
+    reportStep,
+    setReportStep,
     setBeforePhotos,
-    afterPhotos,
     setAfterPhotos,
-    signature,
     signaturePreview,
-    setSignature,
-    note,
-    setNote,
     showBeforeUpload,
     setShowBeforeUpload,
-    isEditing,
     cancelEditing,
     startEditing,
     handleStartWork,
     handleFinishWork,
     handleSaveEditedPhotos,
-  } = useJobReport(order, onUpdateStatus);
+  } = useJobReport({
+    order,
+    stage: status,
+    draftId: draftKey(scope, order),
+    scope,
+    techId,
+    date,
+    offline,
+    blocked,
+    canWork,
+    onUpdateStatus,
+    onRefresh,
+  });
+  const {
+    before: beforePhotos,
+    after: afterPhotos,
+    signature,
+    editing: isEditing,
+    issueText,
+    isReschedule,
+    note,
+  } = form;
+  const allowOffline = !blocked && canWork && ['otw', 'working', 'qc'].includes(status);
+  useEffect(() => {
+    const sync = () => {
+      window.dispatchEvent(new Event('rhi:visit-editor'));
+    };
+    sync();
+    return sync;
+  }, [allowOffline]);
   const [isLoading, setIsLoading] = useState(false);
-  const busy = isLoading || isUploading || preparing;
-  const [issueOpen, setIssueOpen] = useState(false);
-  const [issueText, setIssueText] = useState('');
-  const [isReschedule, setIsReschedule] = useState(false);
+  const busy = isLoading || isUploading || preparing || loading;
   const [details, setDetails] = useState(false);
-  const [reportStep, setReportStep] = useState<'photos' | 'review' | 'sign'>('photos');
   const [failure, setFailure] = useState('');
   const draft = dirty || isEditing || issueOpen || !!issueText.trim() || reportStep === 'sign';
   const editing = showBeforeUpload || status === 'working' || isEditing;
@@ -92,7 +131,10 @@ export function VisitCard({
       event.returnValue = true;
     };
     const leave = (event: Event) => {
-      if (guard === 'busy' || !window.confirm('Keluar dari jadwal? Isian yang belum dikirim akan hilang.')) {
+      if (
+        guard === 'busy' ||
+        (storage !== 'saved' && !window.confirm('Keluar dari jadwal? Isian yang belum dikirim akan hilang.'))
+      ) {
         event.preventDefault();
       }
     };
@@ -102,10 +144,10 @@ export function VisitCard({
       window.removeEventListener('beforeunload', warn);
       window.removeEventListener('rhi:leave-visits', leave);
     };
-  }, [guard]);
+  }, [guard, storage]);
 
   async function travelOrReport(issue = false) {
-    if (busy || blocked || !canWork) return;
+    if (busy || blocked || offline || !canWork) return;
     setIsLoading(true);
     setFailure('');
     try {
@@ -117,8 +159,8 @@ export function VisitCard({
       await onUpdateStatus(target, {
         notes: '[KENDALA' + (isReschedule ? ' - TUNDA' : '') + ']: ' + issueText.trim(),
       });
-      setIssueText('');
-      setIsReschedule(false);
+      if (isReschedule) resetReport();
+      else patch({ issueText: '', isReschedule: false });
       setIssueOpen(false);
       toast.info(isReschedule ? 'Pekerjaan ditunda' : 'Kendala dilaporkan');
     } catch (error) {
@@ -129,7 +171,11 @@ export function VisitCard({
   }
 
   return (
-    <section className="visitCard" aria-label="Kunjungan terpilih">
+    <section
+      data-visit-offline-editor={allowOffline ? '' : undefined}
+      className="visitCard"
+      aria-label="Kunjungan terpilih"
+    >
       <div className="visitMeta">
         <time>
           <Clock size={15} />
@@ -168,7 +214,40 @@ export function VisitCard({
           </button>
         </div>
       )}
-      <fieldset className="min-w-0" disabled={blocked || openingMap}>
+      {queued && !blocked ? (
+        <div role="status" className="visitWarning">
+          {isUploading
+            ? progress
+            : !canWork
+              ? 'Antrean tertahan. Periksa tanggal dan shift aktif.'
+              : 'Laporan tersimpan di HP. Buka jadwal ini saat online untuk mengirim otomatis.'}
+          {!offline && canWork && (
+            <button type="button" disabled={busy} onClick={retry}>
+              Coba sekarang
+            </button>
+          )}
+          <button type="button" disabled={busy} onClick={cancelQueue}>
+            Batalkan antrean
+          </button>
+        </div>
+      ) : (
+        dirty &&
+        !blocked && (
+          <p
+            role="status"
+            className={
+              storage === 'unavailable' ? 'visitWarning' : 'text-xs text-slate-500 dark:text-slate-300'
+            }
+          >
+            {storage === 'saved'
+              ? 'Draf tersimpan di HP hingga 24 jam'
+              : storage === 'unavailable'
+                ? 'Draf belum tersimpan. Jangan tutup halaman ini.'
+                : 'Menyimpan draf…'}
+          </p>
+        )
+      )}
+      <fieldset className="min-w-0" disabled={blocked || openingMap || !!queued || loading}>
         {(!editing || details) && !issueOpen && (
           <div className="visitInfo">
             <p>
@@ -180,11 +259,16 @@ export function VisitCard({
               {order.address || 'Alamat belum tersedia'}
             </p>
             <div className="visitLinks">
-              <button className="visitContact" type="button" disabled={busy || !onMap} onClick={onMap}>
+              <button
+                className="visitContact"
+                type="button"
+                disabled={busy || offline || !onMap}
+                onClick={onMap}
+              >
                 <Navigation size={16} />
                 {openingMap ? 'Memeriksa…' : 'Buka Maps'}
               </button>
-              <VisitContact order={order} templates={templates} disabled={!canContact || busy} />
+              <VisitContact order={order} templates={templates} disabled={!canContact || offline || busy} />
             </div>
           </div>
         )}
@@ -208,7 +292,7 @@ export function VisitCard({
               rows={3}
               disabled={busy}
               value={issueText}
-              onChange={(e) => setIssueText(e.target.value)}
+              onChange={(e) => patch({ issueText: e.target.value })}
             />
             <label className="flex items-center gap-2 min-h-11">
               <input
@@ -216,7 +300,7 @@ export function VisitCard({
                 className="size-5"
                 checked={isReschedule}
                 disabled={busy}
-                onChange={(e) => setIsReschedule(e.target.checked)}
+                onChange={(e) => patch({ isReschedule: e.target.checked })}
               />{' '}
               Jadwal ulang dan teruskan ke CS
             </label>
@@ -230,8 +314,7 @@ export function VisitCard({
                 disabled={busy}
                 onClick={() => {
                   setIssueOpen(false);
-                  setIssueText('');
-                  setIsReschedule(false);
+                  patch({ issueText: '', isReschedule: false });
                 }}
               >
                 Batal
@@ -239,7 +322,7 @@ export function VisitCard({
               <button
                 className="visitPrimary"
                 type="button"
-                disabled={busy || !issueText.trim()}
+                disabled={busy || offline || !issueText.trim()}
                 onClick={() => travelOrReport(true)}
               >
                 {busy ? 'Mengirim…' : 'Kirim laporan'}
@@ -248,7 +331,7 @@ export function VisitCard({
           </div>
         ) : status === 'pending' ? (
           canWork && (
-            <button className="visitPrimary" disabled={busy} onClick={() => travelOrReport()}>
+            <button className="visitPrimary" disabled={busy || offline} onClick={() => travelOrReport()}>
               <Navigation size={18} />
               {isLoading ? 'Menyimpan OTW…' : 'Mulai OTW'}
             </button>
@@ -299,7 +382,7 @@ export function VisitCard({
               {showBeforeUpload ? (
                 <button
                   className="visitPrimary"
-                  disabled={busy || !canWork || !beforePhotos.some(Boolean)}
+                  disabled={busy || offline || !canWork || !beforePhotos.some(Boolean)}
                   onClick={handleStartWork}
                 >
                   {progress || 'Mulai pengerjaan'}
@@ -307,10 +390,10 @@ export function VisitCard({
               ) : isEditing ? (
                 <button
                   className="visitPrimary"
-                  disabled={busy || photoCount < 2}
+                  disabled={busy || (offline && !canWork) || photoCount < 2}
                   onClick={handleSaveEditedPhotos}
                 >
-                  {progress || 'Simpan perubahan'}
+                  {progress || (offline ? 'Antrekan perubahan' : 'Simpan perubahan')}
                 </button>
               ) : (
                 <button
@@ -331,7 +414,7 @@ export function VisitCard({
             {reportStep === 'sign' ? (
               <SignaturePad
                 onSave={(blob) => {
-                  setSignature(blob);
+                  patch({ signature: blob });
                   setReportStep('review');
                 }}
                 onClose={() => setReportStep(signature ? 'review' : 'photos')}
@@ -366,7 +449,7 @@ export function VisitCard({
                     aria-label="Catatan teknisi"
                     disabled={busy}
                     value={note}
-                    onChange={(e) => setNote(e.target.value)}
+                    onChange={(e) => patch({ note: e.target.value })}
                   />
                 </details>
                 <div className="visitActions">
@@ -375,7 +458,7 @@ export function VisitCard({
                     disabled={busy || !canWork || photoCount < 2 || !signature}
                     onClick={handleFinishWork}
                   >
-                    {progress || 'Kirim untuk QC'}
+                    {progress || (offline ? 'Antrekan laporan' : 'Kirim untuk QC')}
                   </button>
                 </div>
               </>

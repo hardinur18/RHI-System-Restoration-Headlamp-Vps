@@ -121,8 +121,8 @@ async function checkLogin(scenario) {
     if (key === '/rest/v1/profiles') body = [{ ...profile, role }];
     if (key === '/permissions/me') body = { data: { effectivePermissions: granted } };
     if (key.startsWith('/shifts/'))
-      body = desktop ? { status: 'active', startTime: new Date().toISOString() } : null;
-    if (key.startsWith('/mobile/technician-orders/')) body = [visit];
+      body = desktop || scenario === 'pwa' ? { status: 'active', startTime: new Date().toISOString() } : null;
+    if (key.startsWith('/mobile/technician-orders/')) body = [scenario === 'pwa' ? {...visit, status:'working', revision:1} : visit];
     if (key.startsWith('/app-data'))
       body = {
         rows: [
@@ -204,6 +204,22 @@ async function checkLogin(scenario) {
       assert.equal(requests.filter((k) => k === '/rest/v1/profiles').length, 1);
       assert(!requests.some((k) => k.startsWith('/app-data/') && k !== '/app-data/wa_templates'));
       assert.deepEqual(orderFilters, []);
+      if (scenario === 'pwa') {
+        await page.evaluate(()=>window.dispatchEvent(new Event('offline')));
+        await page.waitForFunction(()=>document.body.innerText.includes('Jadwal belum terverifikasi'));
+        assert.equal(await page.$('.rhiOfflineCover'),null);
+        assert(await page.$('.visitCard input[type=file]:not(:disabled)'));
+        await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+        await page.waitForFunction(()=>!document.body.innerText.includes('Jadwal belum terverifikasi'));
+        console.log('PASS active visit editor stays available offline');
+      }
+      if (scenario === 'after') {
+        await page.tap('.technicianDock button:last-child');
+        await delay(600);
+        assert.equal(requests.filter(k=>k.startsWith('/mobile/technician-orders/')).length, 2);
+        assert.deepEqual(orderFilters, []);
+        console.log('PASS dock refresh loads the active technician schedule');
+      }
       if (desktop) {
         await page.click('button:has([aria-label="WhatsApp"])');
         await page.waitForFunction(() => document.body.innerText.includes('Pesan uji'), { timeout: 2000 });
@@ -215,6 +231,11 @@ async function checkLogin(scenario) {
       await delay(500);
       assert.deepEqual(orderFilters, ['eq.' + user.id]);
       assert(!requests.some((k) => k.includes('daily_ads') || k.includes('ad_accounts')));
+      if (scenario === 'pwa') {
+        await page.evaluate(()=>window.dispatchEvent(new Event('offline')));
+        await page.waitForSelector('.rhiOfflineCover',{timeout:3000});
+        console.log('PASS offline cover remains outside the editor');
+      }
       console.log('PASS', scenario, 'daily visits, dock, scoped dashboard');
     }
     assert.deepEqual(errors, []);

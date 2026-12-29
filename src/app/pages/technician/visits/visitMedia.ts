@@ -36,6 +36,7 @@ export async function submitVisitPhotos(
   update: UpdateVisit,
   progress: (message: string) => void,
   pending: PartialUploads,
+  location: Parameters<UpdateVisit>[2],
 ) {
   const category = submission.kind === 'start' ? 'before' : 'after';
   const uploaded: string[] = [];
@@ -65,11 +66,11 @@ export async function submitVisitPhotos(
   progress('Menyimpan status…');
   try {
     if (submission.kind === 'start') {
-      await update('working', { beforePhotos: urls });
+      await update('working', { beforePhotos: urls }, location);
     } else if (submission.kind === 'finish') {
-      await update('qc', { afterPhotos: urls, signature, notes: submission.notes });
+      await update('qc', { afterPhotos: urls, signature, notes: submission.notes }, location);
     } else {
-      await update('qc', { afterPhotos: urls });
+      await update('qc', { afterPhotos: urls }, location);
     }
   } catch (error) {
     // A lost response can follow a committed write. Never remove its evidence.

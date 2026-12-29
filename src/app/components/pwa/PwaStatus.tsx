@@ -5,12 +5,19 @@ import './pwa-status.css';
 
 export function PwaStatus() {
   const [online, setOnline] = useState(() => navigator.onLine);
+  const [visitEditor, setVisitEditor] = useState(false);
+  useEffect(() => {
+    const sync = () => setVisitEditor(!!document.querySelector('[data-visit-offline-editor]'));
+    sync();
+    window.addEventListener('rhi:visit-editor', sync);
+    return () => window.removeEventListener('rhi:visit-editor', sync);
+  }, []);
   const [reconnected, setReconnected] = useState(false);
   const update = useSyncExternalStore(pwaUpdates.subscribe, pwaUpdates.getSnapshot);
   const cover = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (online) return;
+    if (online || visitEditor) return;
     const focused = document.activeElement;
     const previous = new Map<HTMLElement, boolean>();
     const block = () => {
@@ -32,7 +39,7 @@ export function PwaStatus() {
       previous.forEach((inert, element) => { element.inert = inert; });
       if (focused instanceof HTMLElement && focused.isConnected) focused.focus();
     };
-  }, [online]);
+  }, [online, visitEditor]);
 
   useEffect(() => {
     const offline = () => setOnline(false);
@@ -49,7 +56,7 @@ export function PwaStatus() {
   };
   return (
     <>
-      {!online && createPortal(
+      {!online && !visitEditor && createPortal(
         <div className="rhiOfflineCover" role="alert" aria-live="assertive" ref={cover} tabIndex={-1}>
           <section>
             <h1>Koneksi internet terputus</h1>
@@ -58,7 +65,7 @@ export function PwaStatus() {
           </section>
         </div>, document.body
       )}
-      {online && (update.available || reconnected) && (
+      {online && (update.available || (reconnected && !visitEditor)) && (
         <aside className="rhiPwaNotice" aria-label="Status aplikasi" role="status">
           <div>
             <strong>{update.available ? 'Versi baru tersedia' : 'Koneksi internet kembali'}</strong>

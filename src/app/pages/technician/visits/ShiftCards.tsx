@@ -6,16 +6,18 @@ export function ShiftSummary({
   shift,
   isToday,
   saving,
+  disabled = false,
   onStart,
 }: {
   shift: TechnicianShift;
   isToday: boolean;
   saving: boolean;
+  disabled?: boolean;
   onStart: () => void;
 }) {
   if (shift.status === 'idle') {
     return isToday ? (
-      <button type="button" className="visitPrimary" disabled={saving} onClick={onStart}>
+      <button type="button" className="visitPrimary" disabled={saving || disabled} onClick={onStart}>
         <LogIn size={18} />
         {saving ? 'Mencatat absensi…' : 'Mulai shift'}
       </button>

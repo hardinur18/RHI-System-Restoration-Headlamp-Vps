@@ -1,3 +1,4 @@
+import { recordVisitTiming } from './visits/VisitPerformance';
 import { toast } from 'sonner';
 import type { VisitChange } from './visitChanges';
 import { describeScheduleDelta } from './visits/visitModel';
@@ -42,6 +43,7 @@ export function useTechnicianDay(userId: string, date: string) {
 
   useEffect(() => {
     if (!userId) return;
+    const start=performance.now();
     setLoadedDate(date);
     setStale(false);
     setLoad('loading');
@@ -86,6 +88,7 @@ export function useTechnicianDay(userId: string, date: string) {
         if (!Array.isArray(rows)) throw new Error('Jadwal tidak lengkap');
         if (Array.isArray(data.alerts)) setAlerts(data.alerts);
         setOrders(rows);
+        recordVisitTiming('load',performance.now()-start);
         setLoad('ready');
       })
       .catch(() => {
@@ -99,7 +102,22 @@ export function useTechnicianDay(userId: string, date: string) {
     };
   }, [userId, date, attempt]);
 
-  // Keep the itinerary live even when a detail sheet owns an unsaved report.
+  // The dock and the header must refresh the same scoped data, even after an initial failure.
+  useEffect(() => {
+    function request(event: Event) {
+      event.preventDefault();
+      if (load === 'error' || attendance === 'error') retry();
+      else if (load === 'ready' && !refreshing) void manualRefresh.current();
+    }
+    window.addEventListener('rhi:refresh-visits', request);
+    if (load === 'error') window.addEventListener('online', retry);
+    return () => {
+      window.removeEventListener('rhi:refresh-visits', request);
+      window.removeEventListener('online', retry);
+    };
+  }, [load, attendance, refreshing]);
+
+  // Keep the itinerary live while editing an unfinished report.
   useEffect(() => {
     if (load !== 'ready' || loadedDate !== date || !userId) return;
     let active: AbortController | undefined;

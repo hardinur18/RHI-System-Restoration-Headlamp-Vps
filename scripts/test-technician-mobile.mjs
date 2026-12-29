@@ -67,6 +67,7 @@ const { outputFiles } = await build({
       import {routeSections,buildItinerary} from './src/app/pages/technician/visits/visitModel';
       window.routeSections = routeSections; window.buildItinerary = buildItinerary;
       const root = createRoot(document.getElementById('root'));
+      window.unmountVisits = () => root.render(null);
       window.renderVisits = () => root.render(
         <div className="appShell sidebarHidden technicianAppMode"><main className="appMain">
           <div className="workspaceViewport flush"><TeknisiMobile /></div>
@@ -131,6 +132,9 @@ page.setDefaultTimeout(lowEnd ? 15000 : 7000);
 const wait = (text) => page.waitForFunction((t) => document.body.textContent.includes(t), {}, text);
 const click = async (text) => {
   await wait(text);
+  await page.waitForFunction(t=>[...document.querySelectorAll('button,span')].some(el=>
+    el.textContent.trim()===t && el.closest('button')?.matches(':enabled')
+  ),{},text);
   await page.evaluate((t) => {
     const el = [...document.querySelectorAll('button,span')]
       .reverse()
@@ -142,6 +146,7 @@ const click = async (text) => {
 const cameraInput = 'input[type=file][capture="environment"]:not(:disabled)';
 const galleryInput = 'input[type=file]:not([capture]):not(:disabled)';
 const photo = async (selector = cameraInput) => {
+  await page.waitForSelector(selector);
   await page.evaluate((selector) => {
     const input = document.querySelector(selector);
     if (input?.accept !== 'image/*') throw Error('Expected an image picker: ' + selector);
@@ -153,12 +158,19 @@ const photo = async (selector = cameraInput) => {
   await page.waitForFunction(() => !document.body.textContent.includes('Menyiapkan foto'));
 };
 try {
-  await page.setOfflineMode(true);
+  // A real, isolated origin enables IndexedDB. All requests stay inside this fixture.
+  await page.setRequestInterception(true);
+  page.on('request', request => {
+    if (request.isNavigationRequest()) return request.respond({
+      status:200, contentType:'text/html',
+      body:'<meta name="viewport" content="width=device-width, initial-scale=1"><div id="root" style="height:100vh"></div>',
+    });
+    if (/^(blob:|data:)/.test(request.url())) return request.continue();
+    return request.abort();
+  });
   await page.setViewport({ width: 360, height: 740, isMobile: true, hasTouch: true });
   await page.emulateCPUThrottling(lowEnd ? 6 : 4);
-  await page.setContent(
-    '<meta name="viewport" content="width=device-width, initial-scale=1"><div id="root" style="height:100vh"></div>',
-  );
+  await page.goto('http://127.0.0.1:4179/technician/mobile');
   await page.addStyleTag({ content: css.replace(/@import"[^"]+";/g, '') });
   await page.evaluate(() => {
     Object.assign(window, { reads: [], saved: [], uploads: [], removed: [], urls: new Set() });
@@ -173,7 +185,7 @@ try {
       window.urls.delete(url);
       revoke(url);
     };
-    Object.defineProperty(navigator, 'geolocation', { value: null });
+    Object.defineProperty(navigator, 'geolocation', { configurable:true, value: null });
     window.open = () => { window.openedMap = true; return null; };
     window.fetch = async (url, init) => {
       if (url === '/operations/visit-changes') {
@@ -206,11 +218,13 @@ try {
       window.reads.push(url);
       if (window.slow) await new Promise((resolve) => setTimeout(resolve, 700));
       if (url.startsWith('/shifts/tech-a/'))
-        return Response.json(null, { status: window.failAttendance ? 503 : 200 });
+        return Response.json(window.activeShift ? {status:'active'} : null, { status: window.failAttendance ? 503 : 200 });
       if (!url.startsWith('/mobile/technician-orders/tech-a?date=')) throw Error('Unexpected URL');
       if (window.failRead) return Response.json({}, { status: 503 });
       if (window.jobs) {
         if (url.includes('sync=1')) return Response.json({ revisions: window.jobs, alerts: window.alerts });
+        // Change the assignment after the first refresh, before the outbox check.
+        if (window.reassignOnCheck && ++window.inboxReads === 2) window.jobs[0].technicianId = 'tech-b';
         return Response.json({ orders: window.jobs, alerts: window.alerts });
       }
       return Response.json([
@@ -260,7 +274,7 @@ try {
     window.failRead = true;
   });
   await page.click('[aria-label="Perbarui jadwal"]');
-  await wait('Jadwal terakhir ditampilkan');
+  await wait('Jadwal belum terverifikasi');
   await wait('Kunjungan ' + today);
   await page.evaluate(() => {
     window.failRead = false;
@@ -428,20 +442,37 @@ try {
   await page.evaluate(() => {
     window.failSave = false;
   });
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'geolocation', {configurable:true, value:{
+      getCurrentPosition(done) {
+        window.releasePosition = () => done({coords:{ latitude:-6, longitude:106 }});
+      },
+    }});
+  });
   await click('Mulai pengerjaan');
+  await page.waitForFunction(()=>window.releasePosition && window.uploads.length===3);
+  assert.equal(await page.evaluate(()=>window.saved.at(-1).status),'otw');
+  await page.evaluate(()=>{
+    window.releasePosition();
+    Object.defineProperty(navigator, 'geolocation', {value:null});
+  });
+  console.log('PASS photo upload runs before GPS resolves');
   await wait('Ambil 2 foto setelah pengerjaan.');
   await photo();
   await photo(galleryInput);
   assert.equal((await page.$$('input[type=file]')).length, 0);
-  await click('Tanda tangan pelanggan');
-  await page.waitForSelector('canvas');
-  const pad = await page.$eval('canvas', (c) => c.getBoundingClientRect().toJSON());
-  await page.mouse.move(pad.x + 25, pad.y + 50);
-  await page.mouse.down();
-  await page.mouse.move(pad.x + 80, pad.y + 100, { steps: 4 });
-  await page.mouse.up();
-  await click('Simpan');
-  await page.waitForSelector('img[alt=Signature]');
+  async function signReport() {
+    await click('Tanda tangan pelanggan');
+    await page.waitForSelector('canvas');
+    const pad = await page.$eval('canvas', (c) => c.getBoundingClientRect().toJSON());
+    await page.mouse.move(pad.x + 25, pad.y + 50);
+    await page.mouse.down();
+    await page.mouse.move(pad.x + 80, pad.y + 100, { steps: 4 });
+    await page.mouse.up();
+    await click('Simpan');
+    await page.waitForSelector('img[alt=Signature]');
+  }
+  await signReport();
   await page.evaluate(() => { window.failAtUpload = 5; });
   await click('Kirim untuk QC');
   await wait('Laporan belum terkirim.');
@@ -547,7 +578,9 @@ try {
   await click('Kembali ke jadwal');
   await click('Keluar & Hapus');
   await wait('2 lokasi');
+  await page.waitForFunction(()=>!document.body.innerText.includes('Lokasi D'));
   assert(!(await page.evaluate(() => document.body.textContent.includes('Lokasi D'))));
+  await page.waitForSelector('.visitContact:not(:disabled)');
   await page.evaluate(() => {
     window.open = () => ({
       close() {
@@ -638,6 +671,92 @@ try {
   await page.waitForFunction(() => !document.body.textContent.includes('Hubungi teknisi'));
   assert.deepEqual(errors, []);
   console.log('PASS five-minute PIC reminder and acknowledgement refresh');
+
+  async function closeSchedule() {
+    await page.evaluate(() => window.unmountVisits());
+    await page.waitForSelector('.technicianMobilePage', {hidden:true});
+  }
+  async function prepareReport(id) {
+    await page.evaluate((id) => {
+      window.activeShift = true;
+      window.jobs = [{id, technicianId:'tech-a', status:'working', revision:1,
+        serviceDate:new Date(Date.now()+7*3600000).toISOString().slice(0,10),
+        serviceTime:'10:00', customerName:'Tes antrean'}];
+      window.alerts = [];
+      window.renderVisits();
+    },id);
+    await page.waitForSelector(cameraInput);
+    await page.evaluate(()=>window.dispatchEvent(new Event('offline')));
+    await wait('Jadwal belum terverifikasi');
+    await photo();
+    await photo(galleryInput);
+    await signReport();
+    await wait('Draf tersimpan di HP');
+  }
+  const savedBefore = await page.evaluate(()=>window.saved.length);
+  await prepareReport('offline');
+  await closeSchedule();
+  await page.evaluate(()=>window.renderVisits());
+  await page.waitForSelector('img[alt=Signature]');
+  assert.equal(await page.evaluate(()=>window.saved.length),savedBefore);
+  await page.evaluate(()=>window.dispatchEvent(new Event('offline')));
+  await click('Antrekan laporan');
+  await wait('Batalkan antrean');
+  await click('Batalkan antrean');
+  await page.waitForFunction(()=>!document.body.innerText.includes('Batalkan antrean'));
+  await click('Antrekan laporan');
+  await wait('Batalkan antrean');
+  assert.equal(await page.evaluate(()=>window.saved.length),savedBefore);
+  await closeSchedule();
+  await page.evaluate(()=>window.renderVisits());
+  await wait('Edit Foto Bukti');
+  assert.deepEqual(await page.evaluate(()=>window.saved.slice(-1).map(row=>[row.id,row.status,row.photos.after.length])),[['offline','qc',2]]);
+  assert.equal(await page.evaluate(()=>window.saved.length),savedBefore+1);
+  console.log('PASS offline draft photos, signature, cancellation and exactly one confirmed QC after remount');
+  await closeSchedule();
+  await prepareReport('stale');
+  await click('Antrekan laporan');
+  await wait('Batalkan antrean');
+  const uploadsBefore = await page.evaluate(()=>window.uploads.length);
+  await page.evaluate(()=>{
+    window.jobs[0].status='cancelled';
+    window.jobs[0].revision++;
+    window.dispatchEvent(new Event('online'));
+  });
+  await wait('Kunjungan berubah atau keluar dari jadwal');
+  await click('Kembali ke jadwal');
+  await click('Keluar & Hapus');
+  await wait('Jadwal kosong');
+  assert.equal(await page.evaluate(()=>window.uploads.length),uploadsBefore);
+  assert.equal(await page.evaluate(()=>window.saved.length),savedBefore+1);
+  console.log('PASS cancellation while offline blocks queued uploads');
+  await closeSchedule();
+  await prepareReport('reassigned');
+  await click('Antrekan laporan');
+  await wait('Batalkan antrean');
+  await page.evaluate(()=>{
+    window.reassignOnCheck=true;
+    window.inboxReads=0;
+    window.dispatchEvent(new Event('online'));
+  });
+  await wait('Kunjungan berubah atau keluar dari jadwal');
+  assert.equal(await page.evaluate(()=>window.uploads.length),uploadsBefore);
+  assert.equal(await page.evaluate(()=>window.saved.length),savedBefore+1);
+  await click('Kembali ke jadwal');
+  await click('Keluar & Hapus');
+  await page.waitForFunction(()=>!document.body.innerText.includes('Kunjungan berubah atau keluar dari jadwal'));
+  console.log('PASS fresh assignment check blocks stale retry after reconnect');
+  const date = await page.evaluate(()=>{
+    const now=Date.now()+86400000;
+    Date.now=()=>now;
+    document.dispatchEvent(new Event('visibilitychange'));
+    return new Date(now+7*3600000).toISOString().slice(0,10);
+  });
+  await page.waitForFunction(date=>window.reads.some(url=>url.includes('date='+date+'&inbox=1')) &&
+    document.querySelector('.visitDate h1')?.textContent==='Jadwal hari ini',{},date);
+  await wait('Performa perangkat');
+  assert.deepEqual(errors, []);
+  console.log('PASS WIB rollover after resume and local device metrics');
 } catch (e) {
   console.log(await page.evaluate(() => document.body.innerText.slice(-540)));
   throw e;

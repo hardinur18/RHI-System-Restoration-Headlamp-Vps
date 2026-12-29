@@ -102,13 +102,15 @@ export function AppLayout() {
     context?.isLeadsLoading,
   );
   const handleGlobalRefresh = React.useCallback(() => {
+    if (activeTab === 'teknisi-mobile' &&
+        !window.dispatchEvent(new Event('rhi:refresh-visits', { cancelable: true }))) return;
     if (isRefreshingData) {
       toast.info('Data masih dimuat...');
       return;
     }
 
     triggerRefresh();
-  }, [isRefreshingData, triggerRefresh]);
+  }, [activeTab, isRefreshingData, triggerRefresh]);
   const isTechnicianAppMode = isTechnicianRole(currentRole);
   const dashboardViewModes = React.useMemo(
     () => Object.keys(DASHBOARD_VIEW_PERMISSION_MAP) as DashboardViewMode[],

@@ -14,6 +14,7 @@ export type VisitReport = {
 export type UpdateVisit = (
   stage: 'otw' | 'working' | 'qc' | 'reschedule',
   report?: VisitReport,
+  location?: ReturnType<typeof getSilentLocation>,
 ) => Promise<void>;
 export type Confirmation = {
   title: string;
@@ -92,11 +93,21 @@ export function routeSections<T>(points: (T | null | undefined)[]) {
 export function getSilentLocation(): Promise<{ lat: number; lng: number } | null> {
   return new Promise((resolve) => {
     if (!navigator.geolocation) return resolve(null);
-    navigator.geolocation.getCurrentPosition(
-      (pos) => resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
-      () => resolve(null),
-      { enableHighAccuracy: true, timeout: 5000 },
-    );
+    // A permission prompt can outlive the browser's acquisition timeout.
+    const timer = window.setTimeout(() => resolve(null), 5000);
+    const done = (value: { lat: number; lng: number } | null) => {
+      window.clearTimeout(timer);
+      resolve(value);
+    };
+    try {
+      navigator.geolocation.getCurrentPosition(
+        (pos) => done({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
+        () => done(null),
+        { enableHighAccuracy: true, timeout: 5000 },
+      );
+    } catch {
+      done(null);
+    }
   });
 }
 
