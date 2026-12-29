@@ -1,0 +1,728 @@
+.operationalReportControlStack {
+  display: grid;
+  gap: 16px;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.operationalReportPage {
+  overflow-x: hidden;
+}
+
+.operationalReportTabs {
+  align-items: center;
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  border-radius: 20px;
+  box-shadow: var(--shadow-sm);
+  backdrop-filter: blur(12px);
+  display: flex;
+  gap: 7px;
+  min-height: 48px;
+  max-width: 100%;
+  overflow-x: auto;
+  padding: 6px;
+  width: fit-content;
+}
+
+.operationalReportFilterCard {
+  background: #ffffff;
+  border: 1px solid #e4ebf5;
+  border-radius: 22px;
+  box-shadow: 0 18px 42px -34px rgba(15, 23, 42, 0.44);
+  max-width: 100%;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  padding: 16px;
+  width: 100%;
+}
+
+.operationalReportTab {
+  align-items: center;
+  border: 1px solid transparent;
+  border-radius: 14px;
+  color: var(--muted);
+  display: inline-flex;
+  flex: 0 0 auto;
+  font-size: 0.82rem;
+  font-weight: 700;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 15px;
+  transition: background 180ms ease, border-color 180ms ease, color 180ms ease, box-shadow 180ms ease;
+}
+
+.operationalReportTab svg {
+  width: 16px;
+  height: 16px;
+  color: var(--muted-2);
+  stroke-width: 2;
+}
+
+.operationalReportTab:hover {
+  background: rgba(255, 255, 255, 0.86);
+  color: var(--ink-2);
+}
+
+.operationalReportTab.isActive {
+  background: #ffffff;
+  border-color: rgba(59, 130, 246, 0.16);
+  box-shadow: 0 12px 26px -20px rgba(37, 99, 235, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.82) inset;
+  color: var(--blue-ink);
+}
+
+.operationalReportTab.isActive svg {
+  color: var(--blue-ink);
+}
+
+.operationalReportControlFilters {
+  align-items: center;
+  display: inline-flex;
+  flex-wrap: nowrap;
+  gap: 10px;
+  justify-content: flex-start;
+  max-width: none;
+  min-width: max-content;
+  width: max-content;
+}
+
+.operationalReportControlFilters.isDaily,
+.operationalReportControlFilters.isSummary,
+.operationalReportControlFilters.isTransactions {
+  min-width: max-content;
+}
+
+.operationalReportFilterContent {
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-bottom: 10px;
+  scrollbar-color: rgba(148, 163, 184, 0.32) transparent;
+  scrollbar-width: thin;
+}
+
+.operationalReportFilterContent::-webkit-scrollbar {
+  height: 7px;
+}
+
+.operationalReportFilterContent::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.operationalReportFilterContent::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.28);
+  background-clip: padding-box;
+}
+
+.operationalReportFilterContent::-webkit-scrollbar-thumb:hover {
+  background: rgba(100, 116, 139, 0.36);
+  background-clip: padding-box;
+}
+
+.operationalReportFilterControl {
+  flex: 0 0 220px;
+  min-width: 0;
+  width: 220px;
+}
+
+.operationalReportFilterControl :where(.uiInput, .uiSelectTrigger, .uiPeriodPicker),
+.operationalReportFilterControl > :where(.uiInput, .uiSelectTrigger, .uiPeriodPicker),
+.operationalReportFilterControl button[role="combobox"] {
+  height: 48px;
+  min-height: 48px;
+  min-width: 0;
+  width: 100%;
+}
+
+.operationalReportFilterControl :where(.uiInput, .uiSelectTrigger, .uiPeriodPicker) {
+  border-color: #dbe4ef;
+  border-radius: 13px;
+  background: #ffffff;
+  box-shadow: 0 8px 22px -20px rgba(15, 23, 42, 0.36);
+  color: #0f172a;
+  font-size: 0.86rem;
+  font-weight: 720;
+  max-width: 100%;
+}
+
+.operationalReportFilterControl :where(.uiInput, .uiSelectTrigger, .uiPeriodPicker):hover {
+  border-color: #c8d7ea;
+}
+
+.operationalReportFilterControl :where(.uiInput, .uiSelectTrigger, .uiPeriodPicker):focus,
+.operationalReportFilterControl :where(.uiInput, .uiSelectTrigger, .uiPeriodPicker):focus-visible {
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12), 0 10px 24px -20px rgba(15, 23, 42, 0.48);
+}
+
+.operationalReportFilterSearch {
+  grid-area: search;
+  flex-basis: 320px;
+  width: 320px;
+}
+
+.operationalReportFilterDateType {
+  grid-area: dateType;
+  flex-basis: 210px;
+  width: 210px;
+}
+
+.operationalReportDateRange {
+  grid-area: dateRange;
+  flex-basis: 260px;
+  width: 260px;
+}
+
+.operationalReportFilterTechnician {
+  grid-area: technician;
+  flex-basis: 220px;
+  width: 220px;
+}
+
+.operationalReportFilterRole {
+  grid-area: role;
+  flex-basis: 220px;
+  width: 220px;
+}
+
+.operationalReportFilterStatus {
+  grid-area: status;
+  flex-basis: 220px;
+  width: 220px;
+}
+
+.operationalReportDatePicker.uiPeriodPicker {
+  gap: 9px;
+  height: 48px !important;
+  justify-content: flex-start;
+  max-width: 100%;
+  min-height: 48px !important;
+  min-width: 0;
+  padding-inline: 14px;
+  width: 100%;
+}
+
+.operationalReportDatePicker.uiPeriodPicker span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.operationalReportDateRangePopover.periodPickerContent--foundation {
+  border-color: rgba(203, 213, 225, 0.92);
+  border-radius: 18px;
+  box-shadow: 0 26px 70px -38px rgba(15, 23, 42, 0.48);
+  max-width: min(calc(100vw - 32px), 760px);
+}
+
+.operationalReportDateRangePopover .dateRangePickerLayout.isCompact {
+  display: grid;
+  grid-template-columns: 148px minmax(0, 1fr);
+}
+
+.operationalReportDateRangePopover .dateRangePresetList {
+  background: #fbfdff;
+  border-right-color: #e8eef6;
+  gap: 2px;
+  min-width: 148px;
+  padding: 12px 10px;
+}
+
+.operationalReportDateRangePopover .dateRangePresetList button {
+  background: transparent;
+  border: 0;
+  border-radius: 10px;
+  box-shadow: none;
+  color: #475569;
+  font-size: 0.82rem;
+  font-weight: 700;
+  height: 32px;
+  justify-content: flex-start;
+  padding-left: 12px;
+  padding-right: 12px;
+}
+
+.operationalReportDateRangePopover .dateRangePresetList button:hover,
+.operationalReportDateRangePopover .dateRangePresetList button:focus-visible {
+  background: #f1f6ff;
+  box-shadow: none;
+  color: #075bc7;
+}
+
+.operationalReportDateRangePopover .dateRangeCalendarPanel {
+  padding: 10px 12px 12px;
+}
+
+.operationalReportDateRangePopover .rdp {
+  margin: 0;
+}
+
+.operationalReportDateRangePopover .rdp .rdp-nav_button,
+.operationalReportDateRangePopover .rdp button[name="previous-month"],
+.operationalReportDateRangePopover .rdp button[name="next-month"] {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  color: #64748b;
+}
+
+.operationalReportDateRangePopover .rdp .rdp-nav_button:hover,
+.operationalReportDateRangePopover .rdp button[name="previous-month"]:hover,
+.operationalReportDateRangePopover .rdp button[name="next-month"]:hover {
+  background: transparent;
+  color: #0f172a;
+}
+
+.operationalReportTransactionTabs {
+  grid-area: transactionTabs;
+  flex-basis: 320px;
+  width: 320px;
+}
+
+.operationalReportTableCard {
+  overflow: hidden;
+}
+
+.operationalReportTableHeader {
+  background: #ffffff;
+  border-bottom: 1px solid #edf2f7;
+  display: flex;
+  gap: 16px;
+  justify-content: space-between;
+  padding: 24px 28px;
+}
+
+.operationalReportTableHeader.isStacked {
+  flex-direction: column;
+  gap: 18px;
+  padding-bottom: 22px;
+}
+
+.operationalReportTableTopline {
+  align-items: flex-start;
+  display: flex;
+  gap: 18px;
+  justify-content: flex-start;
+  width: 100%;
+}
+
+.operationalReportTableSubtitle {
+  color: #64748b;
+  font-size: 0.96rem;
+  font-weight: 680;
+  line-height: 1.45;
+  margin: 8px 0 0;
+}
+
+.operationalReportInlineTabs {
+  align-items: center;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  display: inline-flex;
+  flex: 0 0 auto;
+  gap: 6px;
+  height: 48px;
+  min-width: 0;
+  padding: 5px;
+  width: 100%;
+}
+
+.operationalReportInlineTab {
+  align-items: center;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  color: #64748b;
+  display: inline-flex;
+  font-size: 0.86rem;
+  font-weight: 820;
+  justify-content: center;
+  min-height: 36px;
+  min-width: 0;
+  padding: 0 16px;
+  flex: 1 1 0;
+  transition: background 160ms ease, border-color 160ms ease, color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+  white-space: nowrap;
+}
+
+.operationalReportInlineTab:hover {
+  background: #ffffff;
+  color: #0f172a;
+}
+
+.operationalReportInlineTab.isActive {
+  background: #ffffff;
+  border-color: #d7e3f4;
+  box-shadow: 0 12px 28px -22px rgba(15, 23, 42, 0.65);
+  color: #075bc7;
+}
+
+.operationalReportDataTable.uiDataTableScroller {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.operationalReportDataTable.uiDataTableScroller > table {
+  table-layout: fixed;
+}
+
+.operationalReportDataTable.uiDataTableScroller th {
+  background: #f3f6fc;
+  color: #64748b;
+  font-size: 0.78rem;
+  font-weight: 860;
+  letter-spacing: 0;
+  text-transform: uppercase;
+}
+
+.operationalReportDataTable.uiDataTableScroller td {
+  vertical-align: middle;
+}
+
+.operationalReportDataTable .tableTextStack {
+  max-width: 100%;
+}
+
+.operationalReportDataTable .items-end {
+  align-items: flex-end;
+  text-align: right;
+}
+
+.operationalReportClickableRow {
+  cursor: pointer;
+  transition: background 160ms ease;
+}
+
+.operationalReportClickableRow:hover {
+  background: #f8fbff;
+}
+
+.operationalReportDetailDialog.masterDataFormDialogContent {
+  border-radius: 26px;
+}
+
+@media (max-width: 1280px) {
+  .operationalReportControlFilters.isDaily,
+  .operationalReportControlFilters.isSummary,
+  .operationalReportControlFilters.isTransactions {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .operationalReportControlFilters.isDaily {
+    grid-template-areas:
+      "dateType dateRange search"
+      "technician role status";
+  }
+
+  .operationalReportControlFilters.isSummary {
+    grid-template-areas:
+      "dateType dateRange search"
+      "technician role status";
+  }
+
+  .operationalReportControlFilters.isTransactions {
+    grid-template-areas:
+      "transactionTabs transactionTabs transactionTabs"
+      "dateRange search search"
+      "technician role status";
+  }
+
+  .operationalReportTableTopline {
+    flex-direction: column;
+  }
+
+  .operationalReportInlineTabs {
+    width: 100%;
+  }
+}
+
+@media (max-width: 1024px) {
+  .operationalReportControlFilters.isDaily,
+  .operationalReportControlFilters.isSummary,
+  .operationalReportControlFilters.isTransactions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .operationalReportControlFilters.isDaily,
+  .operationalReportControlFilters.isSummary {
+    grid-template-areas:
+      "dateType dateRange"
+      "search search"
+      "technician role"
+      "status status";
+  }
+
+  .operationalReportControlFilters.isTransactions {
+    grid-template-areas:
+      "transactionTabs transactionTabs"
+      "dateRange dateRange"
+      "search search"
+      "technician role"
+      "status status";
+  }
+}
+
+@media (max-width: 768px) {
+  .operationalReportPage.opsPageShell {
+    padding-bottom: calc(104px + env(safe-area-inset-bottom));
+  }
+
+  .operationalReportControlStack {
+    gap: 12px;
+  }
+
+  .operationalReportFilterCard {
+    border-radius: 22px;
+    padding: 14px;
+  }
+
+  .operationalReportTabs {
+    border-radius: 20px;
+    padding: 6px;
+    width: 100%;
+  }
+
+  .operationalReportTabs::-webkit-scrollbar,
+  .operationalReportInlineTabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .operationalReportTab {
+    flex: 1 0 auto;
+    justify-content: center;
+    min-height: 36px;
+    min-width: 128px;
+    padding: 0 12px;
+  }
+
+  .operationalReportTableHeader {
+    padding-left: 18px;
+    padding-right: 18px;
+  }
+
+  .operationalReportControlFilters.isDaily,
+  .operationalReportControlFilters.isSummary,
+  .operationalReportControlFilters.isTransactions {
+    grid-template-columns: 1fr;
+  }
+
+  .operationalReportControlFilters.isDaily {
+    grid-template-areas:
+      "dateType"
+      "dateRange"
+      "search"
+      "technician"
+      "role"
+      "status";
+  }
+
+  .operationalReportControlFilters.isSummary {
+    grid-template-areas:
+      "dateType"
+      "dateRange"
+      "search"
+      "technician"
+      "role"
+      "status";
+  }
+
+  .operationalReportControlFilters.isTransactions {
+    grid-template-areas:
+      "transactionTabs"
+      "dateRange"
+      "search"
+      "technician"
+      "role"
+      "status";
+  }
+
+  .operationalReportInlineTabs {
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .operationalReportInlineTab {
+    flex: 1 0 auto;
+    min-width: 132px;
+  }
+
+  .operationalReportDetailDialog.masterDataFormDialogContent {
+    max-height: calc(100vh - 28px) !important;
+    max-width: calc(100vw - 28px) !important;
+    width: calc(100vw - 28px) !important;
+  }
+
+  .operationalReportFilterControl :where(.uiInput, .uiSelectTrigger, .uiPeriodPicker),
+  .operationalReportFilterControl > :where(.uiInput, .uiSelectTrigger, .uiPeriodPicker),
+  .operationalReportFilterControl button[role="combobox"],
+  .operationalReportDatePicker.uiPeriodPicker {
+    height: 44px !important;
+    min-height: 44px !important;
+  }
+}
+
+@media (max-width: 767px) {
+  .operationalReportPage.opsPageShell {
+    width: 100%;
+    max-width: 100%;
+    padding: 14px 12px calc(108px + env(safe-area-inset-bottom)) !important;
+    overflow-x: hidden;
+    background: linear-gradient(180deg, #f8fbff 0%, #f8fafc 42%, #ffffff 100%);
+  }
+
+  .operationalReportPage .topbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    margin-bottom: 0;
+  }
+
+  .operationalReportPage .topbar h1 {
+    margin: 0;
+    font-size: calc(0.92rem + 3px);
+    line-height: 1.12;
+    letter-spacing: 0;
+  }
+
+  .operationalReportPage .topbar p {
+    margin-top: 6px;
+    font-size: 0.8rem;
+    line-height: 1.36;
+  }
+
+  .operationalReportPage .topbarActions {
+    width: 100%;
+  }
+
+  .operationalReportPage .topbarActions .uiButton {
+    width: 100%;
+    min-height: 42px;
+    border-radius: 14px;
+  }
+
+  .operationalReportFilterCard {
+    padding: 8px;
+  }
+
+  .operationalReportPage .metricGrid {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px !important;
+  }
+
+  .operationalReportPage .metricCard {
+    grid-template-columns: 38px minmax(0, 1fr);
+    min-height: 78px;
+    gap: 9px;
+    padding: 12px !important;
+    border-radius: 18px;
+    overflow: hidden;
+    transform: none !important;
+    box-shadow: 0 14px 28px -24px rgba(15, 23, 42, 0.42);
+  }
+
+  .operationalReportPage .metricCard:hover {
+    transform: none;
+  }
+
+  .operationalReportPage .metricIcon {
+    width: 38px;
+    height: 38px;
+    border-radius: 12px;
+  }
+
+  .operationalReportPage .metricIcon svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .operationalReportPage .metricCard small {
+    font-size: 0.68rem;
+    line-height: 1.16;
+  }
+
+  .operationalReportPage .metricValue {
+    margin-top: 3px;
+    font-size: 1.05rem;
+    line-height: 1.1;
+    word-break: normal;
+    overflow-wrap: normal;
+  }
+
+  .operationalReportTableCard {
+    border-radius: 20px;
+  }
+
+  .operationalReportTableHeader {
+    padding: 16px;
+  }
+
+  .operationalReportTableSubtitle {
+    margin-top: 5px;
+    font-size: 0.78rem;
+    line-height: 1.35;
+  }
+
+  .operationalReportMobileList {
+    display: grid;
+    gap: 12px;
+    min-height: 360px;
+    padding: 12px;
+    background: transparent;
+  }
+
+  .operationalReportMobileCard {
+    position: relative;
+    display: grid;
+    gap: 12px;
+    overflow: hidden;
+    border-color: rgba(203, 213, 225, 0.88) !important;
+    border-radius: 20px !important;
+    padding: 14px !important;
+    box-shadow: 0 18px 38px -31px rgba(15, 23, 42, 0.5);
+  }
+
+  .operationalReportMobileCard::before {
+    position: absolute;
+    inset: 0 0 auto;
+    height: 3px;
+    background: linear-gradient(90deg, #2563eb, #14b8a6, #f59e0b);
+    content: "";
+  }
+
+  .operationalReportMobileCardHeader,
+  .operationalReportMobileTechnician,
+  .operationalReportMobileStats,
+  .operationalReportMobileSettlement,
+  .operationalReportMobileActions {
+    min-width: 0;
+  }
+
+  .operationalReportMobileTechnician {
+    padding-bottom: 10px !important;
+  }
+
+  .operationalReportMobileStats {
+    gap: 10px !important;
+  }
+
+  .operationalReportMobileSettlement {
+    border-radius: 16px !important;
+    padding: 12px !important;
+  }
+
+  .operationalReportMobileActions {
+    padding-top: 0 !important;
+  }
+
+  .operationalReportMobileActions .uiButton {
+    height: 38px;
+    min-height: 38px;
+    border-radius: 12px;
+  }
+}

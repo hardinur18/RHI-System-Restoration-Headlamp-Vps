@@ -1,3 +1,4 @@
+import '@/styles/sales-dashboards.css';
 import { CsDashboardFilters } from './components/CsDashboardFilters';
 import React, { useState, useMemo } from 'react';
 import { useMasterData } from '../master-data/context';

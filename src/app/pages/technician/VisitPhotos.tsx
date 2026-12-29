@@ -9,6 +9,7 @@ async function preparePhoto(file: File) {
   if (file.type !== 'image/jpeg' || file.size <= 520 * 1024) return file;
   const src = URL.createObjectURL(file);
   const image = new Image();
+  image.decoding = 'async';
   const canvas = document.createElement('canvas');
   try {
     await new Promise<void>((resolve, reject) => {
@@ -21,7 +22,30 @@ async function preparePhoto(file: File) {
     canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
     const context = canvas.getContext('2d');
     if (!context) return file;
-    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    // Let capable browsers downsample while decoding. Older WebViews may
+    // ignore resize options or reject bitmaps, so keep the canvas fallback.
+    let bitmap: ImageBitmap | undefined;
+    if (scale < 1 && typeof createImageBitmap === 'function') {
+      try {
+        bitmap = await createImageBitmap(file, {
+          resizeWidth: canvas.width,
+          resizeHeight: canvas.height,
+          resizeQuality: 'medium',
+          imageOrientation: 'from-image',
+        });
+      } catch {
+        // The image element already has the correct display orientation.
+      }
+    }
+    try {
+      const source = bitmap && bitmap.width === canvas.width && bitmap.height === canvas.height
+        ? bitmap
+        : image;
+      context.drawImage(source, 0, 0, canvas.width, canvas.height);
+    } finally {
+      bitmap?.close();
+      image.removeAttribute('src');
+    }
     const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.82));
     if (!blob || blob.size >= file.size || blob.type !== 'image/jpeg') return file;
     return new File([blob], file.name, { type: blob.type, lastModified: file.lastModified });

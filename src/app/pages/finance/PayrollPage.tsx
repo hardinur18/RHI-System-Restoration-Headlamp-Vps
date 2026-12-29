@@ -1,3 +1,4 @@
+import '@/styles/payroll.css';
 import React, { useState, useEffect, useMemo } from 'react';
 import {
   DollarSign, Users, Briefcase, Plus, Trash2, Edit,

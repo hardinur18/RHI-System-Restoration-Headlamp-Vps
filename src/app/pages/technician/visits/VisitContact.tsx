@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { MessageCircle } from 'lucide-react';
 import { Button } from '@/app/components/ui/button';
 import type { WATemplate } from '../../master-data/data';
@@ -10,7 +11,7 @@ import {
   DropdownMenuTrigger,
 } from '@/app/components/ui/dropdown-menu';
 
-export function VisitContact({
+export const VisitContact = memo(function VisitContact({
   order,
   templates,
   disabled,
@@ -53,7 +54,7 @@ export function VisitContact({
       </DropdownMenuContent>
     </DropdownMenu>
   );
-}
+});
 
 // Radix mounts this subtree only while the menu is open. Avoid expanding
 // every message for every visit when the schedule first appears.

@@ -1,0 +1,760 @@
+@container (max-width: 980px) {
+  .csOkrPage .topbarActions,
+  .csOkrPage .topbarActions > .csOkrHeaderActions {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .csOkrPage .topbarActions {
+    display: block;
+  }
+
+  .csOkrHeaderActions {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px !important;
+  }
+
+  .csOkrHeaderActions:has(.csOkrHeaderButton:nth-child(3)) .csOkrHeaderButton:last-child {
+    grid-column: 1 / -1;
+  }
+
+  .csOkrHeaderButton.uiButton {
+    width: 100%;
+    min-width: 0;
+    height: 44px !important;
+    min-height: 44px !important;
+    border-radius: 14px !important;
+    font-size: 0.78rem !important;
+    font-weight: 820;
+    padding-inline: 10px !important;
+  }
+
+  .csOkrFilterGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 9px !important;
+  }
+
+  .csOkrFilterControl.uiInput,
+  .csOkrFilterControl.uiSelectTrigger {
+    height: 44px !important;
+    min-height: 44px !important;
+    border-radius: 14px !important;
+    font-size: 0.78rem !important;
+    font-weight: 760;
+  }
+
+  .csOkrPage .csOkrKpiGrid.metricGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px !important;
+  }
+
+  .csOkrPage .csOkrKpiGrid.metricGrid > .metricCard {
+    min-height: 104px;
+    padding: 14px !important;
+    border-radius: 18px !important;
+  }
+
+  .csOkrPage .csOkrKpiGrid.metricGrid .metricIcon {
+    width: 38px;
+    height: 38px;
+    border-radius: 13px;
+  }
+
+  .csOkrPage .csOkrKpiGrid.metricGrid .metricIcon svg {
+    width: 17px;
+    height: 17px;
+  }
+
+  .csOkrPage .csOkrKpiGrid.metricGrid .metricCard small {
+    font-size: 0.68rem;
+    line-height: 1.15;
+  }
+
+  .csOkrPage .csOkrKpiGrid.metricGrid .metricValue {
+    font-size: clamp(0.94rem, 5.8cqi, 1.16rem) !important;
+    line-height: 1.12;
+  }
+
+  .csOkrDesktopTable {
+    display: none;
+  }
+
+  .csOkrMetricCards,
+  .csOkrCsCards,
+  .csOkrTargetCards {
+    display: grid;
+    gap: 10px;
+    padding: 12px;
+  }
+
+  .csOkrTargetTable {
+    display: none;
+  }
+}
+
+@container (max-width: 560px) {
+  .csOkrPage .csOkrKpiGrid.metricGrid {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 10px !important;
+  }
+
+  .csOkrPage .csOkrKpiGrid.metricGrid > .metricCard {
+    min-height: 92px;
+    grid-template-columns: minmax(38px, 42px) minmax(0, 1fr);
+    gap: 12px;
+    padding: 13px 14px !important;
+  }
+
+  .csOkrPage .csOkrKpiGrid.metricGrid .metricIcon {
+    width: 38px;
+    height: 38px;
+    border-radius: 13px;
+  }
+
+  .csOkrPage .csOkrKpiGrid.metricGrid .metricCard small {
+    font-size: 0.67rem;
+    line-height: 1.12;
+  }
+
+  .csOkrPage .csOkrKpiGrid.metricGrid .metricValue {
+    font-size: clamp(0.98rem, 5.2cqi, 1.14rem) !important;
+    line-height: 1.1;
+  }
+
+  .csOkrPage .csOkrKpiGrid.metricGrid .metricValue p {
+    margin-top: 3px !important;
+    font-size: 0.68rem !important;
+    line-height: 1.15;
+  }
+}
+
+@container (max-width: 430px) {
+  .csOkrHeaderActions,
+  .csOkrFilterGrid,
+  .csOkrPage .csOkrKpiGrid.metricGrid,
+  .csOkrMetricCardValues,
+  .csOkrCsStats,
+  .csOkrTargetCardGrid {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  .csOkrHeaderActions:has(.csOkrHeaderButton:nth-child(3)) .csOkrHeaderButton:last-child,
+  .csOkrTargetFieldWide {
+    grid-column: auto;
+  }
+}
+
+/* CS OKR PWA/mobile final polish */
+.csOkrHeaderActions {
+  min-width: 0;
+}
+
+.csOkrHeaderButton.uiButton {
+  min-width: 128px;
+  height: 42px;
+  min-height: 42px;
+  border-radius: 14px;
+  font-size: 0.82rem;
+  font-weight: 820;
+  box-shadow: 0 12px 26px rgba(15, 23, 42, 0.075);
+}
+
+.csOkrHeaderButtonPrimary.uiButton {
+  min-width: 154px;
+}
+
+.csOkrFilterPanel.filterPanel {
+  overflow: hidden;
+  border: 1px solid rgba(226, 232, 240, 0.82);
+  padding: 12px;
+  border-radius: 18px;
+  box-shadow: 0 16px 34px rgba(15, 23, 42, 0.045);
+}
+
+.csOkrFilterGrid {
+  gap: 10px !important;
+}
+
+.csOkrFilterField {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+}
+
+.csOkrFilterField > label {
+  margin: 0;
+  color: #64748b;
+  font-size: 0.69rem;
+  font-weight: 820;
+  line-height: 1.1;
+}
+
+.csOkrFilterControl.uiInput,
+.csOkrFilterControl.uiSelectTrigger {
+  width: 100%;
+  min-width: 0;
+  height: 42px;
+  min-height: 42px;
+  border-radius: 14px;
+  border-color: rgba(203, 213, 225, 0.86);
+  padding-inline: 12px;
+  font-size: 0.82rem;
+  font-weight: 760;
+}
+
+.csOkrFilterControl.uiSelectTrigger > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.csOkrPage .csOkrKpiGrid.metricGrid {
+  gap: 12px !important;
+}
+
+.csOkrPage .csOkrKpiGrid.metricGrid > .metricCard {
+  border-radius: 18px;
+  box-shadow: 0 15px 34px rgba(15, 23, 42, 0.055);
+}
+
+@media (max-width: 767px) {
+  .csOkrPage .topbar {
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+
+  .csOkrPage .topbar h1 {
+    font-size: calc(0.92rem + 3px);
+    line-height: 1.06;
+  }
+
+  .csOkrPage .topbar p {
+    max-width: 100%;
+    font-size: 0.78rem;
+    line-height: 1.35;
+  }
+
+  .csOkrHeaderActions {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+  }
+
+  .csOkrHeaderButton.uiButton {
+    min-width: 0;
+    height: 42px !important;
+    min-height: 42px !important;
+    border-radius: 14px !important;
+    padding-inline: 10px !important;
+    font-size: 0.78rem !important;
+  }
+
+  .csOkrHeaderButtonPrimary.uiButton {
+    grid-column: 1 / -1;
+  }
+
+  .csOkrFilterPanel.filterPanel {
+    padding: 10px !important;
+    border-radius: 18px !important;
+    box-shadow: 0 14px 30px rgba(15, 23, 42, 0.045) !important;
+  }
+
+  .csOkrFilterGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+  }
+
+  .csOkrFilterField {
+    gap: 5px;
+  }
+
+  .csOkrFilterField > label {
+    font-size: 0.66rem;
+  }
+
+  .csOkrFilterControl.uiInput,
+  .csOkrFilterControl.uiSelectTrigger {
+    height: 42px !important;
+    min-height: 42px !important;
+    border-radius: 14px !important;
+    padding-inline: 11px !important;
+    font-size: 0.78rem !important;
+  }
+
+  .csOkrPage .csOkrKpiGrid.metricGrid {
+    gap: 10px !important;
+  }
+
+  .csOkrPage .csOkrKpiGrid.metricGrid > .metricCard {
+    min-height: 88px !important;
+    border-radius: 17px !important;
+    padding: 12px 14px !important;
+    box-shadow: 0 14px 28px rgba(15, 23, 42, 0.045) !important;
+  }
+
+  .csOkrPage .csOkrKpiGrid.metricGrid .metricCard small {
+    font-size: 0.66rem !important;
+    line-height: 1.1;
+  }
+
+  .csOkrPage .csOkrKpiGrid.metricGrid .metricValue {
+    margin-top: 2px;
+    font-size: clamp(0.98rem, 5cqi, 1.12rem) !important;
+  }
+}
+
+@media (max-width: 430px) {
+  .csOkrHeaderActions,
+  .csOkrFilterGrid {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  .csOkrHeaderButtonPrimary.uiButton {
+    grid-column: auto;
+  }
+}
+
+@container (max-width: 980px) {
+  .csOkrHeaderActions {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+  }
+
+  .csOkrHeaderButtonPrimary.uiButton {
+    grid-column: 1 / -1;
+  }
+
+  .csOkrFilterPanel.filterPanel {
+    padding: 10px !important;
+    border-radius: 18px !important;
+  }
+
+  .csOkrFilterGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+  }
+
+  .csOkrFilterControl.uiInput,
+  .csOkrFilterControl.uiSelectTrigger {
+    height: 42px !important;
+    min-height: 42px !important;
+  }
+
+  .csOkrPage .csOkrKpiGrid.metricGrid > .metricCard {
+    min-height: 88px !important;
+    padding: 12px 14px !important;
+  }
+}
+
+@container (max-width: 430px) {
+  .csOkrHeaderActions,
+  .csOkrFilterGrid {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  .csOkrHeaderButtonPrimary.uiButton {
+    grid-column: auto;
+  }
+}
+
+/* CS OKR compact PWA standard override */
+@media (max-width: 767px) {
+  .csOkrPage.opsPageShell {
+    padding: 16px 12px calc(108px + env(safe-area-inset-bottom)) !important;
+  }
+
+  .csOkrStack {
+    gap: 12px;
+  }
+
+  .csOkrHeaderActions {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 7px !important;
+  }
+
+  .csOkrHeaderButton.uiButton,
+  .csOkrHeaderButtonPrimary.uiButton {
+    grid-column: auto !important;
+    width: 100%;
+    height: 40px !important;
+    min-height: 40px !important;
+    min-width: 0;
+    gap: 6px;
+    border-radius: 13px !important;
+    padding-inline: 7px !important;
+    font-size: 0.72rem !important;
+    line-height: 1;
+    box-shadow: 0 10px 20px rgba(15, 23, 42, 0.055);
+  }
+
+  .csOkrHeaderButton.uiButton svg {
+    width: 15px;
+    height: 15px;
+  }
+
+  .csOkrFilterPanel.filterPanel {
+    padding: 10px !important;
+    border-radius: 17px !important;
+  }
+
+  .csOkrFilterGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+  }
+
+  .csOkrFilterField > label {
+    font-size: 0.65rem;
+    font-weight: 820;
+  }
+
+  .csOkrFilterControl.uiInput,
+  .csOkrFilterControl.uiSelectTrigger {
+    height: 40px !important;
+    min-height: 40px !important;
+    border-radius: 13px !important;
+    font-size: 0.76rem !important;
+  }
+
+  .csOkrPage .csOkrKpiGrid.metricGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 9px !important;
+  }
+
+  .csOkrPage .csOkrKpiGrid.metricGrid > .metricCard {
+    min-height: 94px !important;
+    grid-template-columns: minmax(36px, 38px) minmax(0, 1fr);
+    gap: 10px;
+    padding: 12px !important;
+    border-radius: 16px !important;
+  }
+
+  .csOkrPage .csOkrKpiGrid.metricGrid .metricIcon {
+    width: 36px;
+    height: 36px;
+    border-radius: 12px;
+  }
+
+  .csOkrPage .csOkrKpiGrid.metricGrid .metricIcon svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  .csOkrPage .csOkrKpiGrid.metricGrid .metricCard small {
+    font-size: 0.64rem !important;
+    line-height: 1.12;
+  }
+
+  .csOkrPage .csOkrKpiGrid.metricGrid .metricValue {
+    font-size: clamp(0.88rem, 6cqi, 1.06rem) !important;
+    line-height: 1.1;
+  }
+
+  .csOkrPage .csOkrKpiGrid.metricGrid .metricValue p {
+    font-size: 0.62rem !important;
+    line-height: 1.12;
+  }
+}
+
+@media (max-width: 374px) {
+  .csOkrHeaderActions,
+  .csOkrFilterGrid,
+  .csOkrPage .csOkrKpiGrid.metricGrid {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+}
+
+@container (max-width: 767px) {
+  .csOkrHeaderActions {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 7px !important;
+  }
+
+  .csOkrHeaderButton.uiButton,
+  .csOkrHeaderButtonPrimary.uiButton {
+    grid-column: auto !important;
+    height: 40px !important;
+    min-height: 40px !important;
+    gap: 6px;
+    padding-inline: 7px !important;
+    font-size: 0.72rem !important;
+  }
+
+  .csOkrFilterGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+
+  .csOkrPage .csOkrKpiGrid.metricGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 9px !important;
+  }
+
+  .csOkrPage .csOkrKpiGrid.metricGrid > .metricCard {
+    min-height: 94px !important;
+    grid-template-columns: minmax(36px, 38px) minmax(0, 1fr);
+    gap: 10px;
+    padding: 12px !important;
+    border-radius: 16px !important;
+  }
+
+  .csOkrPage .csOkrKpiGrid.metricGrid .metricValue {
+    font-size: clamp(0.88rem, 6cqi, 1.06rem) !important;
+  }
+}
+
+@container (max-width: 374px) {
+  .csOkrHeaderActions,
+  .csOkrFilterGrid,
+  .csOkrPage .csOkrKpiGrid.metricGrid {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+}
+
+/* CS OKR PWA balanced spacing */
+@media (max-width: 767px) {
+  .csOkrPage.opsPageShell {
+    padding: 18px 14px calc(112px + env(safe-area-inset-bottom)) !important;
+  }
+
+  .csOkrStack {
+    gap: 14px;
+  }
+
+  .csOkrPage .topbar {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px !important;
+    margin-bottom: 2px !important;
+  }
+
+  .csOkrPage .topbarTitle,
+  .csOkrPage .topbarActions,
+  .csOkrPage .topbarActions > .csOkrHeaderActions {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .csOkrPage .topbar h1 {
+    font-size: calc(0.92rem + 3px) !important;
+    line-height: 1.08 !important;
+  }
+
+  .csOkrPage .topbar p {
+    max-width: 92%;
+    font-size: 0.78rem !important;
+    line-height: 1.42 !important;
+  }
+
+  .csOkrHeaderActions {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 9px !important;
+  }
+
+  .csOkrHeaderButton.uiButton,
+  .csOkrHeaderButtonPrimary.uiButton {
+    height: 44px !important;
+    min-height: 44px !important;
+    border-radius: 14px !important;
+    padding-inline: 10px !important;
+    font-size: 0.78rem !important;
+    box-shadow: 0 12px 24px rgba(15, 23, 42, 0.06);
+  }
+
+  .csOkrHeaderButtonPrimary.uiButton {
+    grid-column: 1 / -1 !important;
+  }
+
+  .csOkrFilterPanel.filterPanel {
+    padding: 12px !important;
+    border-radius: 18px !important;
+  }
+
+  .csOkrFilterGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px !important;
+  }
+
+  .csOkrFilterField {
+    gap: 6px;
+  }
+
+  .csOkrFilterField > label {
+    font-size: 0.68rem;
+  }
+
+  .csOkrFilterControl.uiInput,
+  .csOkrFilterControl.uiSelectTrigger {
+    height: 44px !important;
+    min-height: 44px !important;
+    border-radius: 14px !important;
+    font-size: 0.8rem !important;
+  }
+
+  .csOkrPage .csOkrKpiGrid.metricGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 12px !important;
+  }
+
+  .csOkrPage .csOkrKpiGrid.metricGrid > .metricCard {
+    min-height: 112px !important;
+    grid-template-columns: minmax(38px, 42px) minmax(0, 1fr);
+    gap: 12px;
+    padding: 14px !important;
+    border-radius: 18px !important;
+    box-shadow: 0 15px 30px rgba(15, 23, 42, 0.045) !important;
+  }
+
+  .csOkrPage .csOkrKpiGrid.metricGrid .metricIcon {
+    width: 40px;
+    height: 40px;
+    border-radius: 13px;
+  }
+
+  .csOkrPage .csOkrKpiGrid.metricGrid .metricCard small {
+    font-size: 0.68rem !important;
+    line-height: 1.15;
+  }
+
+  .csOkrPage .csOkrKpiGrid.metricGrid .metricValue {
+    margin-top: 4px;
+    font-size: clamp(0.98rem, 5.8cqi, 1.16rem) !important;
+    line-height: 1.12;
+  }
+
+  .csOkrPage .csOkrKpiGrid.metricGrid .metricValue p {
+    margin-top: 4px !important;
+    font-size: 0.68rem !important;
+    line-height: 1.16;
+  }
+}
+
+@media (max-width: 374px) {
+  .csOkrHeaderActions,
+  .csOkrFilterGrid,
+  .csOkrPage .csOkrKpiGrid.metricGrid {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  .csOkrHeaderButtonPrimary.uiButton {
+    grid-column: auto !important;
+  }
+}
+
+@container (max-width: 767px) {
+  .csOkrPage .topbar {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px !important;
+  }
+
+  .csOkrHeaderActions {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 9px !important;
+  }
+
+  .csOkrHeaderButtonPrimary.uiButton {
+    grid-column: 1 / -1 !important;
+  }
+
+  .csOkrPage .csOkrKpiGrid.metricGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 12px !important;
+  }
+
+  .csOkrPage .csOkrKpiGrid.metricGrid > .metricCard {
+    min-height: 112px !important;
+    gap: 12px;
+    padding: 14px !important;
+  }
+}
+
+@container (max-width: 374px) {
+  .csOkrHeaderActions,
+  .csOkrFilterGrid,
+  .csOkrPage .csOkrKpiGrid.metricGrid {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  .csOkrHeaderButtonPrimary.uiButton {
+    grid-column: auto !important;
+  }
+}
+
+/* CS OKR PWA one-line action bar */
+@media (max-width: 767px) {
+  .csOkrHeaderActions {
+    grid-template-columns: 44px 44px minmax(0, 1fr) !important;
+    gap: 8px !important;
+    align-items: center;
+  }
+
+  .csOkrHeaderButton.uiButton {
+    width: 100%;
+    height: 44px !important;
+    min-height: 44px !important;
+    min-width: 0;
+    border-radius: 14px !important;
+    padding-inline: 0 !important;
+  }
+
+  .csOkrHeaderButton.uiButton:not(.csOkrHeaderButtonPrimary) {
+    aspect-ratio: 1;
+  }
+
+  .csOkrHeaderButton.uiButton:not(.csOkrHeaderButtonPrimary) .csOkrHeaderLabel {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
+
+  .csOkrHeaderButton.uiButton svg {
+    width: 16px;
+    height: 16px;
+    margin: 0 !important;
+  }
+
+  .csOkrHeaderButtonPrimary.uiButton {
+    grid-column: auto !important;
+    justify-content: center;
+    gap: 7px;
+    padding-inline: 12px !important;
+    font-size: 0.78rem !important;
+  }
+}
+
+@media (max-width: 374px) {
+  .csOkrHeaderActions {
+    grid-template-columns: 42px 42px minmax(0, 1fr) !important;
+    gap: 7px !important;
+  }
+
+  .csOkrHeaderButton.uiButton {
+    height: 42px !important;
+    min-height: 42px !important;
+  }
+}
+
+@container (max-width: 767px) {
+  .csOkrHeaderActions {
+    grid-template-columns: 44px 44px minmax(0, 1fr) !important;
+    gap: 8px !important;
+  }
+
+  .csOkrHeaderButton.uiButton:not(.csOkrHeaderButtonPrimary) .csOkrHeaderLabel {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
+
+  .csOkrHeaderButtonPrimary.uiButton {
+    grid-column: auto !important;
+  }
+}

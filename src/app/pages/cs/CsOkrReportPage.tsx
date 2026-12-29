@@ -1,3 +1,4 @@
+import '@/styles/cs-okr.css';
 import React from 'react';
 import { endOfMonth, format, startOfMonth } from 'date-fns';
 import { id as localeId } from 'date-fns/locale';

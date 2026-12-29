@@ -34,6 +34,20 @@ import {
   type Confirmation,
 } from './technician/visits/visitModel';
 
+// Some mobile browsers delay :active while deciding whether the gesture is a scroll.
+// Paint only the pressed state here. A cancelled gesture must never submit a visit.
+function showTouchFeedback(event: React.PointerEvent<HTMLDivElement>) {
+  if (event.pointerType !== 'touch' || !event.isPrimary) return;
+  const button = (event.target as Element).closest('button.visitPrimary');
+  if (!button || button.matches(':disabled')) return;
+  button.setAttribute('data-touch-pressed', '');
+}
+
+function clearTouchFeedback(event: React.PointerEvent<HTMLDivElement>) {
+  if (event.pointerType !== 'touch' || !event.isPrimary) return;
+  event.currentTarget.querySelector('[data-touch-pressed]')?.removeAttribute('data-touch-pressed');
+}
+
 function destination({ order, point }: Visit) {
   if (/^https?:\/\//i.test(order.mapsUrl || '')) return order.mapsUrl;
   const target = point ? point.lat + ',' + point.lng : order.address?.trim();
@@ -253,7 +267,13 @@ function TechnicianVisits({
     <div className="technicianMobilePage">
       {alerts[0] && <VisitAlert key={alerts[0].id} item={alerts[0]} acknowledge={acknowledge} />}
       <div className="visitScroll" ref={page}>
-        <div className="visitContent">
+        <div
+          className="visitContent"
+          onPointerDownCapture={showTouchFeedback}
+          onPointerUpCapture={clearTouchFeedback}
+          onPointerCancelCapture={clearTouchFeedback}
+          onLostPointerCapture={clearTouchFeedback}
+        >
           <header className="visitDate">
             <button type="button" aria-label="Hari sebelumnya" disabled={busy} onClick={() => moveDate(-1)}>
               <ChevronLeft size={20} />

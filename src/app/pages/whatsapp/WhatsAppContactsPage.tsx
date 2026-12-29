@@ -1,3 +1,4 @@
+import '@/styles/wa-contacts.css';
 import React from 'react';
 import {
   AlertTriangle,

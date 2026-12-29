@@ -1,0 +1,317 @@
+/* CRM contacts PWA/mobile polish */
+.contactsPage.opsPageShell {
+  overflow-x: hidden;
+}
+
+.contactsPageStack {
+  gap: 16px;
+}
+
+.contactsHeaderActions,
+.contactsFilterGrid,
+.contactsFilterStack,
+.contactsSearchField,
+.contactsTableCard,
+.contactsTableHeader {
+  min-width: 0;
+}
+
+.contactsHeaderActions {
+  justify-content: flex-end;
+}
+
+.contactsHeaderButton.uiButton,
+.contactsResetButton.uiButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.contactsHeaderButton.uiButton svg,
+.contactsResetButton.uiButton svg {
+  flex: 0 0 auto;
+  margin: 0;
+}
+
+.contactsKpiGrid.metricGrid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.contactsKpiGrid.metricGrid > .metricCard {
+  min-height: 104px;
+  padding: 18px;
+}
+
+.contactsKpiGrid.metricGrid .metricValue {
+  font-size: clamp(1.04rem, 4cqi, 1.34rem);
+}
+
+.contactsFilterPanel.filterPanel {
+  overflow: hidden;
+  border-radius: 18px;
+  padding: 14px;
+}
+
+.contactsTabScroller {
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  flex-wrap: nowrap !important;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.contactsTabScroller::-webkit-scrollbar {
+  display: none;
+}
+
+.contactsFilterTab {
+  flex: 0 0 auto;
+  min-width: 118px;
+  max-width: max-content;
+}
+
+.contactsFilterTab span:last-child {
+  flex: 0 0 auto;
+}
+
+.contactsFilterGrid {
+  align-items: center;
+  display: grid;
+  grid-template-columns:
+    minmax(220px, 1.35fr)
+    minmax(128px, 0.74fr)
+    minmax(128px, 0.78fr)
+    minmax(148px, 0.95fr)
+    minmax(148px, 0.95fr)
+    minmax(92px, 0.55fr);
+  width: 100%;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+.contactsFilterControl.uiInput,
+.contactsFilterControl.uiSelectTrigger,
+.contactsResetButton.uiButton {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+.contactsFilterControl.uiSelectTrigger > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.contactsTableCard.tablePanel {
+  overflow: hidden;
+  border-radius: 18px;
+}
+
+@media (max-width: 1180px) {
+  .contactsKpiGrid.metricGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 768px) and (max-width: 1100px) {
+  .contactsFilterGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .contactsSearchField,
+  .contactsResetButton.uiButton {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 767px) {
+  .contactsPage.opsPageShell {
+    padding: 16px 12px calc(108px + env(safe-area-inset-bottom));
+  }
+
+  .contactsPageStack {
+    gap: 12px;
+    padding-bottom: 0;
+  }
+
+  .contactsPage .topbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+    margin-bottom: 0;
+  }
+
+  .contactsPage .topbarTitle {
+    min-width: 0;
+  }
+
+  .contactsPage .eyebrowLine {
+    font-size: 0.72rem;
+    line-height: 1.2;
+  }
+
+  .contactsPage .topbar h1 {
+    font-size: calc(0.92rem + 3px);
+    line-height: 1.1;
+  }
+
+  .contactsPage .topbar p {
+    max-width: 100%;
+    font-size: 0.82rem;
+    line-height: 1.42;
+  }
+
+  .contactsPage .topbarActions,
+  .contactsPage .topbarActions > div,
+  .contactsHeaderActions {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .contactsHeaderActions {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 9px !important;
+  }
+
+  .contactsHeaderButton.uiButton {
+    width: 100%;
+    min-width: 0;
+    height: 44px !important;
+    min-height: 44px !important;
+    border-radius: 14px !important;
+    padding-inline: 10px !important;
+    font-size: 0.78rem !important;
+    font-weight: 820;
+  }
+
+  .contactsHeaderButton.uiButton svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  .contactsHeaderButton.uiButton span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .contactsKpiGrid.metricGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px !important;
+  }
+
+  .contactsKpiGrid.metricGrid > .metricCard {
+    min-height: 104px;
+    padding: 14px !important;
+    border-radius: 18px !important;
+  }
+
+  .contactsKpiGrid.metricGrid .metricIcon {
+    width: 38px;
+    height: 38px;
+    border-radius: 13px;
+  }
+
+  .contactsKpiGrid.metricGrid .metricIcon svg {
+    width: 17px;
+    height: 17px;
+  }
+
+  .contactsKpiGrid.metricGrid .metricCard small {
+    font-size: 0.68rem;
+    line-height: 1.15;
+  }
+
+  .contactsKpiGrid.metricGrid .metricValue {
+    font-size: clamp(1.02rem, 6.2vw, 1.22rem) !important;
+    line-height: 1.12;
+  }
+
+  .contactsFilterPanel.filterPanel {
+    padding: 12px !important;
+    border-radius: 18px !important;
+    box-shadow: 0 16px 34px -30px rgba(15, 23, 42, 0.42) !important;
+  }
+
+  .contactsFilterStack {
+    gap: 10px !important;
+  }
+
+  .contactsTabScroller {
+    margin-inline: -2px;
+    padding: 6px;
+    gap: 7px !important;
+    border-radius: 16px !important;
+  }
+
+  .contactsFilterTab {
+    min-width: 104px !important;
+    height: 36px !important;
+    border-radius: 12px !important;
+    padding-inline: 10px !important;
+    font-size: 0.76rem !important;
+  }
+
+  .contactsFilterTab .rounded-full,
+  .contactsFilterTab [class*="rounded-full"] {
+    font-size: 0.62rem !important;
+    padding-inline: 7px !important;
+  }
+
+  .contactsFilterGrid {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 9px !important;
+  }
+
+  .contactsSearchField {
+    grid-column: 1 / -1;
+  }
+
+  .contactsFilterControl.uiInput,
+  .contactsFilterControl.uiSelectTrigger,
+  .contactsResetButton.uiButton {
+    height: 44px !important;
+    min-height: 44px !important;
+    border-radius: 14px !important;
+    font-size: 0.78rem !important;
+    font-weight: 760;
+    padding-inline: 12px !important;
+  }
+
+  .contactsFilterControl.uiInput {
+    padding-left: 40px !important;
+  }
+
+  .contactsResetButton.uiButton {
+    grid-column: 1 / -1;
+  }
+
+  .contactsTableCard.tablePanel {
+    border-radius: 18px !important;
+  }
+
+  .contactsTableHeader {
+    gap: 10px !important;
+    padding: 14px 12px !important;
+  }
+}
+
+@media (max-width: 374px) {
+  .contactsHeaderActions,
+  .contactsFilterGrid {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  .contactsSearchField,
+  .contactsResetButton.uiButton {
+    grid-column: auto;
+  }
+}

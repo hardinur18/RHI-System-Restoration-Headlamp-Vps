@@ -1,3 +1,4 @@
+import '@/styles/daily-ads.css';
 import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { 
   Edit, Trash2, Download, TrendingUp, Users, ShoppingCart, DollarSign,

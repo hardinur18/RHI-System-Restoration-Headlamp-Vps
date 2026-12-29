@@ -110,10 +110,15 @@ const executablePath = [
   '/usr/bin/chromium',
   '/usr/bin/google-chrome',
 ].find((file) => file && existsSync(file));
+// RHI_LOW_END=1 exercises 12 MP photos under CPU and V8 heap pressure.
+const lowEnd = process.env.RHI_LOW_END === '1';
 const browser = await puppeteer.launch({
   executablePath,
   headless: true,
-  args: ['--disable-extensions', '--disable-background-networking'],
+  args: [
+    '--disable-extensions', '--disable-background-networking',
+    ...(lowEnd ? ['--enable-low-end-device-mode','--js-flags=--max-old-space-size=128'] : []),
+  ],
 });
 const page = await browser.newPage();
 await page.bringToFront();
@@ -122,7 +127,7 @@ page.on('pageerror', (error) => {
   console.error(error.message);
   errors.push(error.message);
 });
-page.setDefaultTimeout(7000);
+page.setDefaultTimeout(lowEnd ? 15000 : 7000);
 const wait = (text) => page.waitForFunction((t) => document.body.textContent.includes(t), {}, text);
 const click = async (text) => {
   await wait(text);
@@ -150,7 +155,7 @@ const photo = async (selector = cameraInput) => {
 try {
   await page.setOfflineMode(true);
   await page.setViewport({ width: 360, height: 740, isMobile: true, hasTouch: true });
-  await page.emulateCPUThrottling(4);
+  await page.emulateCPUThrottling(lowEnd ? 6 : 4);
   await page.setContent(
     '<meta name="viewport" content="width=device-width, initial-scale=1"><div id="root" style="height:100vh"></div>',
   );
@@ -316,6 +321,20 @@ try {
     }
     await page.tap('.visitCard .visitPrimary');
   }
+  // Scrolling from the button gives immediate feedback without saving an OTW.
+  await wait('Mulai OTW');
+  const start = await page.$eval('.visitCard .visitPrimary', button => {
+    const box = button.getBoundingClientRect();
+    return { x: box.left + box.width/2, y: box.top + box.height/2, color: getComputedStyle(button).backgroundColor };
+  });
+  const client = await page.createCDPSession();
+  await client.send('Input.dispatchTouchEvent', { type:'touchStart', touchPoints:[{x:start.x, y:start.y}] });
+  await page.waitForSelector('.visitPrimary[data-touch-pressed]');
+  assert.notEqual(await page.$eval('.visitCard .visitPrimary', el=>getComputedStyle(el).backgroundColor),start.color);
+  await client.send('Input.dispatchTouchEvent', { type:'touchCancel', touchPoints:[] });
+  await page.waitForSelector('[data-touch-pressed]', {hidden:true});
+  await client.detach();
+  assert.equal(await page.evaluate(()=>window.saved.length), 0);
   await checkAction('Mulai OTW');
   await checkAction('Sudah sampai');
   assert.deepEqual(await page.evaluate(() => [!!window.openedMap,!!window.nav]),[false,false]);
@@ -345,10 +364,10 @@ try {
       ),
     ),
   );
-  await page.evaluate(async () => {
+  await page.evaluate(async (stress) => {
     const canvas = document.createElement('canvas');
-    canvas.width = 3000;
-    canvas.height = 1800;
+    canvas.width = stress ? 4000 : 3000;
+    canvas.height = stress ? 3000 : 1800;
     const ctx = canvas.getContext('2d');
     const pixels = ctx.createImageData(canvas.width, canvas.height);
     for (let i = 0; i < pixels.data.length; i += 4) {
@@ -359,10 +378,27 @@ try {
     ctx.putImageData(pixels, 0, 0);
     const jpeg = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.98));
     window.photo = new File([jpeg], 'test.jpg', { type: jpeg.type });
-  });
+    canvas.width = canvas.height = 0;
+    const open = window.createImageBitmap.bind(window);
+    window.createImageBitmap = async (...args) => {
+      const bitmap = await open(...args);
+      window.lastBitmap = bitmap;
+      return bitmap;
+    };
+  }, lowEnd);
   await photo('[aria-label="Ambil foto 2 dengan kamera"]');
   await page.waitForSelector('img[alt="Foto 2"]');
+  assert.deepEqual(await page.evaluate(() => [window.lastBitmap.width, window.lastBitmap.height]), [0,0]);
+  // Browser without bitmap resizing still needs an oriented canvas preview.
+  await page.evaluate(() => { window.createImageBitmap = undefined; });
   await photo(galleryInput);
+  const dimensions = await page.evaluate(async () => Promise.all(
+    [...document.querySelectorAll('.visitPhotoSlot img')].map(async img => {
+      await img.decode();
+      return [img.naturalWidth, img.naturalHeight];
+    }),
+  ));
+  assert.deepEqual(dimensions, Array(2).fill([1600, lowEnd ? 1200 : 960]));
   assert.equal((await page.$$('input[type=file]')).length, 0);
   await page.click('[aria-label="Hapus foto 2"]');
   await page.waitForSelector(galleryInput);

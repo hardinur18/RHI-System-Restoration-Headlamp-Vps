@@ -1,0 +1,1464 @@
+.dailyAdsPage {
+  padding-bottom: 7rem;
+}
+
+.dailyAdsPage .topbar {
+  margin-bottom: 18px;
+}
+
+.dailyAdsPage .topbarActions {
+  gap: 8px;
+}
+
+.dailyAdsFilterPanel.filterPanel {
+  padding: 14px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 14px 36px rgba(15, 23, 42, 0.055);
+  backdrop-filter: none;
+}
+
+.dailyAdsDesktopFilters {
+  align-items: stretch;
+  gap: 12px;
+}
+
+.dailyAdsFilterControls {
+  display: grid !important;
+  flex: 1 1 auto;
+  grid-template-columns: minmax(230px, 280px) repeat(auto-fit, minmax(152px, 1fr));
+  align-items: center;
+  gap: 10px;
+}
+
+.dailyAdsDateRange,
+.dailyAdsSearchBox {
+  min-width: 0;
+}
+
+.dailyAdsSearchBox {
+  flex: 0 1 420px;
+  max-width: 420px;
+}
+
+.dailyAdsDateRange.uiPeriodPicker,
+.dailyAdsDateRange .filterDateButton,
+.dailyAdsFilterControl.uiSelectTrigger,
+.dailyAdsSearchInput.uiInput {
+  min-height: 44px;
+  border-radius: 12px;
+  background: #ffffff;
+  box-shadow: none;
+}
+
+.dailyAdsDateRange.uiPeriodPicker,
+.dailyAdsDateRange .filterDateButton {
+  width: 100%;
+  min-width: 0;
+}
+
+.dailyAdsFilterControl.uiSelectTrigger {
+  width: 100% !important;
+}
+
+.dailyAdsMobileFilterButton.iconButton {
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  min-height: 44px;
+  border-radius: 12px;
+}
+
+.dailyAdsTableCard.tablePanel {
+  min-height: 0;
+  border-radius: 18px;
+  box-shadow: 0 16px 42px rgba(15, 23, 42, 0.06);
+}
+
+.dailyAdsDesktopTable {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  touch-action: pan-y;
+}
+
+.dailyAdsDesktopTable .uiDataTableScroller {
+  cursor: grab;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-overflow-scrolling: touch;
+  -webkit-user-select: none;
+}
+
+.dailyAdsDesktopTable .uiDataTableScroller[data-dragging="true"] {
+  cursor: grabbing;
+}
+
+.dailyAdsDesktopTable .uiDataTableScroller[data-dragging="true"] * {
+  cursor: grabbing !important;
+}
+
+.dailyAdsDesktopTable table {
+  width: max(100%, 1520px);
+  min-width: 1520px;
+  table-layout: fixed;
+}
+
+.dailyAdsDesktopTable .dailyAdsColDate {
+  width: 150px;
+}
+
+.dailyAdsDesktopTable .dailyAdsColPeople {
+  width: 200px;
+}
+
+.dailyAdsDesktopTable .dailyAdsColInfo {
+  width: 250px;
+}
+
+.dailyAdsDesktopTable .dailyAdsColMoney {
+  width: 180px;
+}
+
+.dailyAdsDesktopTable .dailyAdsColMetric {
+  width: 150px;
+}
+
+.dailyAdsDesktopTable .dailyAdsColEfficiency {
+  width: 330px;
+}
+
+.dailyAdsDesktopTable .dailyAdsColAction {
+  width: 110px;
+}
+
+.dailyAdsDesktopTable thead th {
+  white-space: nowrap;
+  letter-spacing: 0;
+}
+
+.dailyAdsDesktopTable th,
+.dailyAdsDesktopTable td {
+  min-width: 0;
+}
+
+.dailyAdsDesktopTable td {
+  overflow: hidden;
+}
+
+.dailyAdsDesktopTable tbody tr {
+  background: #ffffff;
+}
+
+.dailyAdsDesktopTable tbody tr:hover {
+  background: rgba(248, 250, 252, 0.9);
+}
+
+.dark .dailyAdsFilterPanel.filterPanel,
+.dark .dailyAdsDesktopTable tbody tr {
+  background: rgba(15, 23, 42, 0.92);
+}
+
+.dark .dailyAdsDateRange .filterDateButton,
+.dark .dailyAdsFilterControl.uiSelectTrigger,
+.dark .dailyAdsSearchInput.uiInput,
+.dark .dailyAdsFormSheet .uiInput,
+.dark .dailyAdsFormSheet .uiSelectTrigger {
+  background: #0f172a;
+}
+
+.dark .dailyAdsDesktopTable tbody tr:hover {
+  background: rgba(30, 41, 59, 0.72);
+}
+
+.dailyAdsDesktopTable .uiButton.iconButton {
+  width: 34px;
+  min-width: 34px;
+  height: 34px;
+  min-height: 34px;
+  border-radius: 10px;
+}
+
+.dailyAdsPlatformLogo.platformLogo {
+  width: 28px;
+  height: 28px;
+  padding: 3px;
+  border-color: rgba(226, 232, 240, 0.9);
+  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.06);
+}
+
+.dailyAdsMetricStack,
+.dailyAdsEfficiencyStack,
+.dailyAdsMetricStack > div,
+.dailyAdsEfficiencyStack > div {
+  max-width: 100%;
+  min-width: 0;
+}
+
+.dailyAdsCplRow {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+
+.dailyAdsEfficiencyStack span {
+  max-width: 100%;
+}
+
+.dailyAdsMobileList {
+  padding-bottom: calc(92px + env(safe-area-inset-bottom));
+}
+
+.dailyAdsMobileCard {
+  border-radius: 16px;
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.06);
+}
+
+.dailyAdsFormSheet .uiInput,
+.dailyAdsFormSheet .uiSelectTrigger {
+  min-height: 44px;
+  border-radius: 12px;
+  background: #ffffff;
+}
+
+.dailyAdsFormSheet .uiButton {
+  border-radius: 12px;
+}
+
+.dailyAdsWideDialog,
+.dailyAdsImportDialog {
+  max-height: calc(100vh - 28px) !important;
+  border-radius: 18px !important;
+}
+
+.dailyAdsWideDialog {
+  height: min(86vh, 900px) !important;
+}
+
+.dailyAdsRecapDialog {
+  width: min(calc(100vw - 40px), 1280px) !important;
+  max-width: min(calc(100vw - 40px), 1280px) !important;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: min(86dvh, 840px) !important;
+}
+
+.dailyAdsRecapDialog > button {
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 0;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+.dailyAdsRecapControlGrid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 12px;
+  align-items: end;
+}
+
+.dailyAdsRecapControlGrid > div {
+  min-width: 0;
+}
+
+.dailyAdsRecapControlGrid .uiInput,
+.dailyAdsRecapControlGrid .uiSelectTrigger {
+  min-height: 42px;
+  border-radius: 12px;
+}
+
+.dailyAdsRecapSummaryBar {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 20px;
+  border-radius: 12px;
+  background: #f8fafc;
+  padding: 10px 14px;
+}
+
+.dailyAdsRecapSummaryBar label {
+  min-width: 0;
+}
+
+.dailyAdsRecapSummaryBar > div:last-child {
+  min-width: 0;
+}
+
+.dailyAdsRecapLastCheck {
+  display: flex;
+  margin-left: auto;
+  min-width: 150px;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  color: #64748b;
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.dailyAdsRecapLastCheck strong {
+  color: #0f172a;
+  font-weight: 850;
+}
+
+.dailyAdsApiProviderStatusGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 8px;
+}
+
+.dailyAdsApiProviderStatus {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+  border: 1px solid #dbe4ef;
+  border-radius: 12px;
+  background: #ffffff;
+  padding: 10px 12px;
+}
+
+.dailyAdsApiProviderStatus div {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.dailyAdsApiProviderStatus span,
+.dailyAdsApiProviderStatus strong {
+  color: #0f172a;
+  font-size: 0.78rem;
+  font-weight: 850;
+  letter-spacing: 0;
+  line-height: 1.2;
+}
+
+.dailyAdsApiProviderStatus small {
+  display: -webkit-box;
+  min-width: 0;
+  overflow: hidden;
+  color: #64748b;
+  font-size: 0.72rem;
+  font-weight: 650;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.dailyAdsApiProviderStatus.is-success {
+  border-color: #bbf7d0;
+  background: #f0fdf4;
+}
+
+.dailyAdsApiProviderStatus.is-empty {
+  border-color: #e2e8f0;
+  background: #f8fafc;
+}
+
+.dailyAdsApiProviderStatus.is-pending {
+  border-color: #e2e8f0;
+  background: #ffffff;
+}
+
+.dailyAdsApiProviderStatus.is-pending strong {
+  color: #64748b;
+}
+
+.dailyAdsApiProviderStatus.is-loading {
+  position: relative;
+  overflow: hidden;
+  border-color: #bfdbfe;
+  background: #eff6ff;
+}
+
+.dailyAdsApiProviderStatus.is-loading::after {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.6), transparent);
+  content: "";
+  transform: translateX(-100%);
+  animation: dailyAdsLoadingSweep 1.35s ease-in-out infinite;
+}
+
+.dailyAdsApiProviderStatus.is-error {
+  border-color: #fed7aa;
+  background: #fff7ed;
+}
+
+.dailyAdsApiProviderStatus.is-success strong {
+  color: #047857;
+}
+
+.dailyAdsApiProviderStatus.is-empty strong {
+  color: #64748b;
+}
+
+.dailyAdsApiProviderStatus.is-loading strong {
+  color: #2563eb;
+}
+
+.dailyAdsApiProviderStatus.is-error strong {
+  color: #c2410c;
+}
+
+.dailyAdsRecapLoadingBanner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid #dbeafe;
+  border-radius: 12px;
+  background: #eff6ff;
+  color: #1d4ed8;
+  font-size: 0.78rem;
+  font-weight: 750;
+  line-height: 1.35;
+  padding: 9px 12px;
+}
+
+.dailyAdsRecapTableViewport {
+  min-height: 180px;
+  max-height: min(46dvh, 460px);
+  overflow: auto;
+}
+
+.dailyAdsRecapTableWrap {
+  overflow: auto;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  background: #ffffff;
+}
+
+.dailyAdsRecapTableWrap .tableScroller {
+  width: 100%;
+  max-height: inherit;
+  overflow: auto;
+  cursor: default;
+  scrollbar-gutter: auto;
+  touch-action: pan-x pan-y;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.dailyAdsRecapTableWrap .uiDataTableScroller > table.dailyAdsRecapTable {
+  width: 1228px;
+  min-width: 1228px;
+  max-width: 1228px;
+  table-layout: fixed;
+}
+
+.dailyAdsRecapColDate {
+  width: 118px;
+}
+
+.dailyAdsRecapColSource {
+  width: 92px;
+}
+
+.dailyAdsRecapColAccount {
+  width: 190px;
+}
+
+.dailyAdsRecapColAdvertiser {
+  width: 212px;
+}
+
+.dailyAdsRecapColCs {
+  width: 180px;
+}
+
+.dailyAdsRecapColSpend {
+  width: 150px;
+}
+
+.dailyAdsRecapColLeads {
+  width: 96px;
+}
+
+.dailyAdsRecapColStatus {
+  width: 190px;
+}
+
+.dailyAdsRecapTable th,
+.dailyAdsRecapTable td {
+  padding: 13px 14px;
+  vertical-align: middle;
+}
+
+.dailyAdsRecapTableWrap .dailyAdsRecapTable th:nth-child(6),
+.dailyAdsRecapTableWrap .dailyAdsRecapTable td:nth-child(6),
+.dailyAdsRecapTableWrap .dailyAdsRecapTable th:nth-child(7),
+.dailyAdsRecapTableWrap .dailyAdsRecapTable td:nth-child(7) {
+  text-align: right !important;
+  font-variant-numeric: tabular-nums;
+}
+
+.dailyAdsRecapTable th {
+  color: #64748b;
+  font-size: 0.72rem;
+  font-weight: 850;
+  letter-spacing: 0;
+  text-transform: uppercase;
+}
+
+.dailyAdsRecapTable td {
+  color: #334155;
+  font-size: 0.84rem;
+  font-weight: 620;
+}
+
+.dailyAdsRecapSkeletonLine {
+  display: block;
+  width: 100%;
+  max-width: 150px;
+  height: 12px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #e2e8f0, #f8fafc, #e2e8f0);
+  background-size: 220% 100%;
+  animation: dailyAdsSkeletonPulse 1.25s ease-in-out infinite;
+}
+
+@keyframes dailyAdsLoadingSweep {
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes dailyAdsSkeletonPulse {
+  0% {
+    background-position: 220% 0;
+  }
+
+  100% {
+    background-position: -220% 0;
+  }
+}
+
+.dailyAdsRecapText {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dailyAdsRecapEmptyState {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  max-width: 520px;
+  margin: 0 auto;
+  color: #64748b;
+  line-height: 1.4;
+}
+
+.dailyAdsRecapEmptyState strong {
+  color: #0f172a;
+  font-size: 0.9rem;
+  font-weight: 850;
+}
+
+.dailyAdsRecapEmptyState span {
+  color: #64748b;
+  font-size: 0.8rem;
+  font-weight: 650;
+}
+
+.dailyAdsRecapStatusCell {
+  display: grid;
+  min-width: 0;
+  justify-items: start;
+  gap: 4px;
+}
+
+.dailyAdsRecapStatusCell [data-slot="badge"] {
+  border-radius: 8px;
+  text-transform: capitalize;
+}
+
+.dailyAdsRecapReasonText {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  color: #64748b;
+  font-size: 0.72rem;
+  font-weight: 620;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dailyAdsRecapMappingButton.uiButton {
+  width: fit-content;
+  min-height: 28px;
+  margin-top: 7px;
+  border-radius: 9px;
+  padding-inline: 9px;
+  color: #075bb5;
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+
+.dailyAdsRecapFooter {
+  align-items: center;
+  gap: 10px;
+}
+
+.dailyAdsRecapFooterNote {
+  min-width: 220px;
+  flex: 1 1 auto;
+  padding-right: 10px;
+  color: #64748b;
+  font-size: 0.82rem;
+  font-weight: 650;
+  line-height: 1.35;
+  text-align: left;
+}
+
+.dailyAdsImportDialog {
+  height: auto;
+}
+
+.dailyAdsImportDialog[class*="h-"] {
+  height: min(90vh, 920px) !important;
+}
+
+@media (max-width: 1180px) {
+  .dailyAdsRecapDialog {
+    width: calc(100vw - 32px) !important;
+    max-width: calc(100vw - 32px) !important;
+  }
+
+  .dailyAdsSyncHealthPanel {
+    grid-template-columns: minmax(0, 1fr);
+    align-items: stretch;
+  }
+
+  .dailyAdsSyncHealthActions {
+    justify-content: flex-start;
+  }
+
+  .dailyAdsRecapControlGrid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .dailyAdsDesktopFilters {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .dailyAdsSearchBox {
+    width: 100% !important;
+    max-width: none;
+  }
+}
+
+@media (max-width: 767px) {
+  .dailyAdsPage {
+    padding: 22px 14px 7rem;
+  }
+
+  .dailyAdsPage .topbar {
+    gap: 14px;
+    margin-bottom: 16px;
+  }
+
+  .dailyAdsPage .topbarActions {
+    display: grid;
+    width: 100%;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .dailyAdsFilterPanel.filterPanel {
+    padding: 12px;
+    border-radius: 16px;
+  }
+
+.dailyAdsDateRange.uiPeriodPicker,
+.dailyAdsDateRange .filterDateButton,
+.dailyAdsSearchInput.uiInput {
+    min-height: 42px;
+  }
+
+  .dailyAdsFilterSheet {
+    height: min(82vh, 680px) !important;
+    border-radius: 18px 18px 0 0 !important;
+  }
+
+  .dailyAdsTableCard.tablePanel {
+    border-radius: 16px;
+  }
+
+  .dailyAdsMobileList {
+    padding: 12px 12px calc(96px + env(safe-area-inset-bottom));
+  }
+
+  .dailyAdsFormSheet {
+    height: min(88vh, 720px) !important;
+    border-radius: 20px 20px 0 0 !important;
+  }
+
+  .dailyAdsWideDialog,
+  .dailyAdsImportDialog {
+    width: calc(100vw - 24px) !important;
+    max-width: calc(100vw - 24px) !important;
+    max-height: calc(100vh - 24px) !important;
+    border-radius: 16px !important;
+  }
+
+  .dailyAdsRecapDialog {
+    width: calc(100vw - 18px) !important;
+    max-width: calc(100vw - 18px) !important;
+  }
+
+  .dailyAdsRecapControlGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .dailyAdsRecapSummaryBar {
+    gap: 9px 12px;
+    padding: 10px 12px;
+  }
+
+  .dailyAdsRecapLastCheck {
+    width: 100%;
+    margin-left: 0;
+    justify-content: flex-start;
+  }
+
+  .dailyAdsApiProviderStatusGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .dailyAdsApiProviderStatus small {
+    white-space: normal;
+  }
+
+  .dailyAdsRecapTableViewport {
+    min-height: 220px;
+    max-height: min(52dvh, 520px);
+    padding: 12px !important;
+  }
+
+  .dailyAdsRecapTableWrap .uiDataTableScroller > table.dailyAdsRecapTable {
+    width: 1080px;
+    min-width: 1080px;
+    max-width: 1080px;
+  }
+
+  .dailyAdsRecapFooter {
+    align-items: stretch;
+    flex-direction: column !important;
+  }
+
+  .dailyAdsRecapFooterNote {
+    min-width: 0;
+    padding-right: 0;
+  }
+
+  .dailyAdsRecapColDate {
+    width: 112px;
+  }
+
+  .dailyAdsRecapColSource {
+    width: 82px;
+  }
+
+  .dailyAdsRecapColAccount {
+    width: 160px;
+  }
+
+  .dailyAdsRecapColAdvertiser {
+    width: 180px;
+  }
+
+  .dailyAdsRecapColCs {
+    width: 160px;
+  }
+
+  .dailyAdsRecapColSpend {
+    width: 128px;
+  }
+
+  .dailyAdsRecapColLeads {
+    width: 88px;
+  }
+
+  .dailyAdsRecapColStatus {
+    width: 170px;
+  }
+}
+
+/* Iklan Harian final UI/UX guard */
+
+.dailyAdsKpiGrid.metricGrid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.dailyAdsKpiGrid.metricGrid > .metricCard {
+  min-height: 104px;
+  padding: 18px;
+}
+
+.dailyAdsKpiGrid.metricGrid .metricValue {
+  font-size: clamp(1.05rem, 4cqi, 1.34rem);
+}
+
+.dailyAdsSyncHealthPanel {
+  display: grid;
+  grid-template-columns: minmax(240px, 1fr) minmax(260px, 1.2fr) auto;
+  align-items: center;
+  gap: 14px;
+  border: 1px solid #dbe4ef;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 14px 34px rgba(15, 23, 42, 0.055);
+  padding: 14px 16px;
+}
+
+.dailyAdsSyncHealthPanel.is-success {
+  border-color: #bbf7d0;
+  background: linear-gradient(180deg, #ffffff, #f7fef9);
+}
+
+.dailyAdsSyncHealthPanel.is-error {
+  border-color: #fed7aa;
+  background: linear-gradient(180deg, #ffffff, #fff8ed);
+}
+
+.dailyAdsSyncHealthMain {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 12px;
+}
+
+.dailyAdsSyncHealthIcon {
+  display: inline-flex;
+  width: 38px;
+  min-width: 38px;
+  height: 38px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+  background: #e0ecff;
+  color: #0b63ce;
+}
+
+.dailyAdsSyncHealthPanel.is-success .dailyAdsSyncHealthIcon {
+  background: #dcfce7;
+  color: #047857;
+}
+
+.dailyAdsSyncHealthPanel.is-error .dailyAdsSyncHealthIcon {
+  background: #ffedd5;
+  color: #c2410c;
+}
+
+.dailyAdsSyncHealthCopy {
+  min-width: 0;
+}
+
+.dailyAdsSyncHealthTitle {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+.dailyAdsSyncHealthTitle span {
+  color: #64748b;
+  font-size: 0.74rem;
+  font-weight: 850;
+  letter-spacing: 0;
+  text-transform: uppercase;
+}
+
+.dailyAdsSyncHealthTitle strong {
+  color: #0f172a;
+  font-size: 0.94rem;
+  font-weight: 850;
+  letter-spacing: 0;
+}
+
+.dailyAdsSyncHealthCopy p {
+  margin: 3px 0 0;
+  overflow: hidden;
+  color: #64748b;
+  font-size: 0.78rem;
+  font-weight: 650;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dailyAdsSyncHealthProviders {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.dailyAdsSyncHealthProvider {
+  display: inline-flex;
+  max-width: 180px;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid #e2e8f0;
+  border-radius: 999px;
+  background: #f8fafc;
+  color: #64748b;
+  font-size: 0.74rem;
+  font-weight: 780;
+  line-height: 1;
+  padding: 7px 9px;
+}
+
+.dailyAdsSyncHealthProvider strong {
+  color: #0f172a;
+  font-size: 0.72rem;
+  font-weight: 850;
+}
+
+.dailyAdsSyncHealthProvider.is-success {
+  border-color: #bbf7d0;
+  background: #ecfdf5;
+  color: #047857;
+}
+
+.dailyAdsSyncHealthProvider.is-error {
+  border-color: #fed7aa;
+  background: #fff7ed;
+  color: #c2410c;
+}
+
+.dailyAdsSyncHealthProvider.is-loading {
+  border-color: #bfdbfe;
+  background: #eff6ff;
+  color: #2563eb;
+}
+
+.dailyAdsSyncHealthActions {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.dailyAdsSyncHealthMeta {
+  white-space: nowrap;
+  color: #64748b;
+  font-size: 0.76rem;
+  font-weight: 750;
+}
+
+.dailyAdsSyncHealthButton.uiButton {
+  min-height: 38px;
+  border-radius: 12px;
+  padding-inline: 13px;
+}
+
+.dailyAdsSyncHistoryList {
+  display: flex;
+  grid-column: 1 / -1;
+  min-width: 0;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.dailyAdsSyncHistoryList span {
+  display: inline-flex;
+  max-width: 100%;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid #e2e8f0;
+  border-radius: 999px;
+  background: #f8fafc;
+  color: #64748b;
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1;
+  padding: 7px 9px;
+}
+
+.dailyAdsSyncHistoryList strong {
+  color: #334155;
+  font-weight: 850;
+}
+
+.dailyAdsFilterPanel.filterPanel {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+}
+
+.dailyAdsFilterBar {
+  display: grid;
+  grid-template-columns: minmax(230px, 290px) minmax(260px, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+}
+
+.dailyAdsFilterBar > * {
+  min-width: 0;
+}
+
+.dailyAdsDateRange,
+.dailyAdsSearchBox {
+  width: 100%;
+  max-width: none;
+}
+
+.dailyAdsFilterBar .dailyAdsDateRange.uiPeriodPicker.uiPeriodPicker--foundation,
+.dailyAdsFilterBar .dailyAdsSearchInput.uiInput,
+.dailyAdsFilterBar .dailyAdsFilterButton.uiButton {
+  height: 52px !important;
+  min-height: 52px !important;
+  border-radius: 16px;
+}
+
+.dailyAdsSearchBox > .relative {
+  width: 100%;
+}
+
+.dailyAdsFilterButton.uiButton {
+  position: relative;
+  min-width: 112px;
+  justify-content: center;
+  gap: 8px;
+  background: #ffffff;
+  color: #0f172a;
+  box-shadow: 0 8px 22px rgba(15, 23, 42, 0.045);
+}
+
+.dailyAdsFilterButton.uiButton.isActive {
+  border-color: #bfdbfe;
+  color: #075bb5;
+  background: #eff6ff;
+}
+
+.dailyAdsFilterCount {
+  display: inline-grid;
+  min-width: 18px;
+  height: 18px;
+  place-items: center;
+  border-radius: 999px;
+  background: #0b63ce;
+  color: #ffffff;
+  font-size: 0.68rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.dailyAdsActiveFilterRow {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+}
+
+.dailyAdsActiveFilterLabel {
+  color: #64748b;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0;
+  text-transform: uppercase;
+}
+
+.dailyAdsActiveFilterRow [data-slot="badge"] {
+  max-width: 220px;
+  height: 24px;
+  border-color: #dbe4ef;
+  border-radius: 999px;
+  color: #334155;
+  background: #ffffff;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-overflow: ellipsis;
+}
+
+.dailyAdsResetInline.uiButton {
+  min-height: 28px !important;
+  height: 28px;
+  padding-inline: 8px;
+  border-radius: 999px;
+  color: #075bb5;
+  background: transparent;
+  box-shadow: none;
+  font-size: 0.72rem;
+}
+
+.dailyAdsFilterDialog {
+  display: flex !important;
+  width: min(calc(100vw - 32px), 900px) !important;
+  max-width: min(calc(100vw - 32px), 900px) !important;
+  max-height: min(84dvh, 720px) !important;
+  flex-direction: column;
+  gap: 0 !important;
+  overflow: hidden;
+  padding: 0 !important;
+  border-radius: 22px !important;
+  box-shadow: 0 30px 80px -46px rgba(15, 23, 42, 0.62);
+}
+
+.dailyAdsFilterDialog > button {
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 0;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+.dailyAdsFilterDialogHeader {
+  padding: 24px 28px 20px;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.dailyAdsFilterDialogHeader h2 {
+  color: #0f172a;
+  font-size: 1.08rem;
+  font-weight: 800;
+  letter-spacing: 0;
+  line-height: 1.2;
+}
+
+.dailyAdsFilterDialogHeader p {
+  margin-top: 7px;
+  color: #64748b;
+  font-size: 0.88rem;
+  font-weight: 560;
+  line-height: 1.45;
+}
+
+.dailyAdsFilterDialogBody {
+  min-height: 0;
+  overflow-y: auto;
+  padding: 22px 28px 24px;
+  background: #f8fafc;
+}
+
+.dailyAdsAdvancedFilterGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.dailyAdsFilterField {
+  display: grid;
+  min-width: 0;
+  gap: 8px;
+}
+
+.dailyAdsFilterField label {
+  color: #526179;
+  font-size: 0.7rem;
+  font-weight: 850;
+  letter-spacing: 0;
+  line-height: 1;
+  text-transform: uppercase;
+}
+
+.dailyAdsFilterDialogFooter {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  padding: 16px 28px 20px;
+  border-top: 1px solid #e2e8f0;
+  background: #ffffff;
+}
+
+.dailyAdsFilterDialogFooter .uiButton {
+  width: 100%;
+  min-height: 46px;
+  margin: 0 !important;
+  border-radius: 13px;
+}
+
+.dailyAdsMobileCard {
+  overflow: hidden;
+}
+
+@media (max-width: 1180px) {
+  .dailyAdsKpiGrid.metricGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .dailyAdsFilterBar {
+    grid-template-columns: minmax(220px, 280px) minmax(240px, 1fr) auto;
+  }
+}
+
+@media (max-width: 767px) {
+  .dailyAdsPage.opsPageShell {
+    width: 100%;
+    max-width: 100%;
+    padding: 14px 12px calc(108px + env(safe-area-inset-bottom)) !important;
+    overflow-x: hidden;
+    background: linear-gradient(180deg, #f8fbff 0%, #f8fafc 36%, #ffffff 100%);
+  }
+
+  .dailyAdsPage.opsPageShell > .flex {
+    gap: 13px !important;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .dailyAdsPage .topbar {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) auto !important;
+    align-items: start;
+    gap: 10px 12px !important;
+    margin-bottom: 0 !important;
+  }
+
+  .dailyAdsPage .eyebrowLine {
+    margin-bottom: 7px;
+    font-size: 0.68rem;
+    font-weight: 820;
+    line-height: 1.2;
+  }
+
+  .dailyAdsPage .topbar h1 {
+    margin: 0;
+    font-size: calc(0.92rem + 3px);
+    line-height: 1.12;
+  }
+
+  .dailyAdsPage .topbar p {
+    margin-top: 6px;
+    max-width: 26rem;
+    font-size: 0.8rem;
+    font-weight: 560;
+    line-height: 1.36;
+  }
+
+  .dailyAdsPage .topbarActions {
+    display: flex !important;
+    width: auto !important;
+    min-width: 0;
+    flex-wrap: nowrap;
+    gap: 8px;
+  }
+
+  .dailyAdsKpiGrid.metricGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px !important;
+  }
+
+  .dailyAdsKpiGrid.metricGrid > .metricCard {
+    min-height: 78px;
+    grid-template-columns: 38px minmax(0, 1fr);
+    gap: 9px;
+    padding: 12px !important;
+    border-radius: 18px;
+    box-shadow: 0 14px 28px -24px rgba(15, 23, 42, 0.42);
+    transform: none !important;
+  }
+
+  .dailyAdsKpiGrid.metricGrid > .metricCard:hover {
+    transform: none !important;
+  }
+
+  .dailyAdsKpiGrid.metricGrid .metricIcon {
+    width: 38px !important;
+    height: 38px !important;
+    border-radius: 12px !important;
+  }
+
+  .dailyAdsKpiGrid.metricGrid .metricIcon svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .dailyAdsKpiGrid.metricGrid .metricCard small {
+    font-size: 0.68rem;
+    font-weight: 700;
+    line-height: 1.16;
+  }
+
+  .dailyAdsKpiGrid.metricGrid .metricValue {
+    margin-top: 3px;
+    font-size: 1.05rem;
+    line-height: 1.1;
+    overflow-wrap: normal;
+    word-break: normal;
+  }
+
+  .dailyAdsKpiGrid.metricGrid .metricValue > div {
+    min-width: 0;
+  }
+
+  .dailyAdsKpiGrid.metricGrid .metricValue .text-xs {
+    font-size: 0.62rem;
+    line-height: 1.18;
+  }
+
+  .dailyAdsFilterPanel.filterPanel {
+    gap: 10px;
+    padding: 12px !important;
+    border-radius: 18px !important;
+    box-shadow: 0 16px 34px -30px rgba(15, 23, 42, 0.4) !important;
+  }
+
+  .dailyAdsSyncHealthPanel {
+    gap: 12px;
+    border-radius: 16px;
+    padding: 12px;
+  }
+
+  .dailyAdsSyncHealthProviders,
+  .dailyAdsSyncHealthActions {
+    width: 100%;
+  }
+
+  .dailyAdsSyncHealthActions {
+    flex-wrap: wrap;
+  }
+
+  .dailyAdsSyncHealthButton.uiButton {
+    flex: 1 1 120px;
+  }
+
+  .dailyAdsSyncHealthMeta {
+    width: 100%;
+  }
+
+  .dailyAdsSyncHealthCopy p {
+    white-space: normal;
+  }
+
+  .dailyAdsFilterBar {
+    grid-template-areas:
+      "date filter"
+      "search search";
+    grid-template-columns: minmax(0, 1fr) 96px;
+    gap: 10px;
+  }
+
+  .dailyAdsDateRange.uiPeriodPicker {
+    grid-area: date;
+    width: 100% !important;
+    justify-content: flex-start;
+  }
+
+  .dailyAdsSearchBox {
+    grid-area: search;
+    grid-column: 1 / -1 !important;
+    width: 100% !important;
+    min-width: 0;
+  }
+
+  .dailyAdsFilterButton.uiButton {
+    grid-area: filter;
+  }
+
+  .dailyAdsDateRange.uiPeriodPicker,
+  .dailyAdsDateRange .filterDateButton,
+  .dailyAdsSearchInput.uiInput,
+  .dailyAdsFilterButton.uiButton {
+    min-height: 40px !important;
+    height: 40px !important;
+    border-radius: 13px !important;
+    font-size: 0.78rem;
+  }
+
+  .dailyAdsFilterButton.uiButton {
+    width: 100%;
+    min-width: 0;
+    padding: 0 11px;
+    justify-content: center;
+    white-space: nowrap;
+  }
+
+  .dailyAdsFilterButtonText {
+    display: inline;
+  }
+
+  .dailyAdsFilterCount {
+    position: static;
+    min-width: 17px;
+    height: 17px;
+    font-size: 0.62rem;
+  }
+
+  .dailyAdsActiveFilterRow {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 2px;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .dailyAdsActiveFilterRow::-webkit-scrollbar {
+    display: none;
+  }
+
+  .dailyAdsActiveFilterRow [data-slot="badge"] {
+    max-width: 170px;
+  }
+
+  .dailyAdsFilterDialog {
+    width: calc(100vw - 18px) !important;
+    max-width: calc(100vw - 18px) !important;
+    max-height: min(86dvh, 680px) !important;
+    border-radius: 22px !important;
+  }
+
+  .dailyAdsFilterDialogHeader {
+    padding: 20px 20px 16px;
+  }
+
+  .dailyAdsFilterDialogBody {
+    padding: 18px 20px 20px;
+  }
+
+  .dailyAdsAdvancedFilterGrid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 13px;
+  }
+
+  .dailyAdsFilterDialogFooter {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+    padding: 14px 20px calc(18px + env(safe-area-inset-bottom));
+  }
+
+  .dailyAdsMobileList {
+    padding: 12px 12px calc(100px + env(safe-area-inset-bottom));
+  }
+
+  .dailyAdsMobileCard {
+    border-radius: 18px !important;
+  }
+}
+
+@media (max-width: 390px) {
+  .dailyAdsPage .topbar {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  .dailyAdsPage .topbarActions {
+    justify-content: flex-start;
+  }
+
+  .dailyAdsKpiGrid.metricGrid {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+}

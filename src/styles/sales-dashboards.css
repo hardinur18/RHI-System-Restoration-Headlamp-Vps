@@ -1,0 +1,2230 @@
+/* Advertiser Dashboard polish */
+.advertiserDashboardPage.opsPageShell,
+.csDashboardPage.opsPageShell {
+  --dashboard-panel-radius: 18px;
+  --dashboard-inner-radius: 12px;
+  container-type: inline-size;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: clip;
+  padding-bottom: 7rem;
+}
+
+.advertiserDashboardPage .topbar {
+  margin-bottom: 18px;
+}
+
+.advertiserDashboardHeaderActions,
+.advertiserDashboardFilterGrid,
+.advertiserDashboardTabs,
+.advertiserDashboardTabsViewport,
+.advertiserDashboardTableCard,
+.advertiserDashboardSummaryCard,
+.advertiserDashboardDateGroup,
+.advertiserDashboardDateGroupButton,
+.csDashboardTabs,
+.csDashboardTabsViewport,
+.csDashboardTableCard,
+.csDashboardPerformanceCard,
+.csDashboardDateGroup,
+.csDashboardDateGroupFrame,
+.csDashboardDateGroupButton {
+  min-width: 0;
+}
+
+.advertiserDashboardDateGroup,
+.csDashboardDateGroupFrame {
+  overflow: hidden;
+}
+
+.advertiserDashboardSectionHeader.uiCardHeader,
+.advertiserDashboardSectionHeader[data-slot="card-header"] {
+  display: flex;
+  min-width: 0;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 18px 20px !important;
+}
+
+.advertiserDashboardPage .tablePanel .rounded-lg,
+.advertiserDashboardPage .tablePanel .rounded-sm,
+.csDashboardPage .tablePanel .rounded-lg,
+.csDashboardPage .tablePanel .rounded-sm {
+  border-radius: var(--dashboard-inner-radius) !important;
+}
+
+.advertiserDashboardPage .tablePanel .rounded-full,
+.csDashboardPage .tablePanel .rounded-full,
+.advertiserDashboardPage .tablePanel [class*="uppercase"][class*="text-"],
+.csDashboardPage .tablePanel [class*="uppercase"][class*="text-"] {
+  border-radius: 999px;
+}
+
+.advertiserDashboardPage :where(.tablePanel, .uiCard, [data-slot="card"]),
+.csDashboardPage :where(.tablePanel, .uiCard, [data-slot="card"]) {
+  border-radius: var(--dashboard-panel-radius);
+}
+
+.advertiserDashboardPage :where(.uiCardHeader, [data-slot="card-header"]),
+.csDashboardPage :where(.uiCardHeader, [data-slot="card-header"]) {
+  padding: 16px 20px;
+  border-bottom: 1px solid rgba(226, 232, 240, 0.86);
+  background: #ffffff;
+}
+
+.advertiserDashboardPage :where(.uiCardTitle, [data-slot="card-title"]),
+.csDashboardPage :where(.uiCardTitle, [data-slot="card-title"]) {
+  color: #0f172a;
+  font-size: 0.98rem !important;
+  font-weight: 840;
+  line-height: 1.22;
+  letter-spacing: 0;
+}
+
+.advertiserDashboardSectionHeader .uiCardTitle,
+.advertiserDashboardSectionHeader [data-slot="card-title"] {
+  color: #0f172a;
+  font-size: 0.98rem !important;
+  font-weight: 840;
+  line-height: 1.2;
+}
+
+.advertiserDashboardSectionHeader p {
+  max-width: 720px;
+  margin-top: 5px !important;
+  color: #64748b;
+  font-size: 0.86rem !important;
+  font-weight: 560;
+  line-height: 1.45;
+}
+
+.advertiserDashboardBreakdownDesktop,
+.advertiserDashboardCsDetailDesktop.uiHorizontalDragScrollArea,
+.csDashboardDetailScroller.uiHorizontalDragScrollArea {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.advertiserDashboardCsDetailDesktop.uiHorizontalDragScrollArea {
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
+  border-radius: 0 !important;
+  border: 0 !important;
+  background: #ffffff;
+  outline: none !important;
+  box-shadow: none !important;
+  scrollbar-gutter: stable;
+  cursor: default;
+  user-select: auto;
+  -webkit-user-select: auto;
+}
+
+.advertiserDashboardCsDetailDesktop.uiHorizontalDragScrollArea:focus,
+.advertiserDashboardCsDetailDesktop.uiHorizontalDragScrollArea:focus-visible {
+  outline: none !important;
+}
+
+.advertiserDashboardCsDetailDesktop.uiHorizontalDragScrollArea table {
+  overflow: hidden;
+  border-radius: 0 !important;
+  border: 0 !important;
+  background: #ffffff;
+  box-shadow: none !important;
+}
+
+.advertiserDashboardCsDetailDesktop.uiHorizontalDragScrollArea thead {
+  position: relative;
+  z-index: 1;
+}
+
+.advertiserDashboardBreakdownFoundationTable {
+  width: 100%;
+  min-width: 0;
+  border-top: 1px solid rgba(226, 232, 240, 0.86);
+  background: #ffffff;
+}
+
+.advertiserDashboardBreakdownFoundationTable .tableScroller,
+.advertiserDashboardBreakdownFoundationTable.uiDataTableScroller {
+  border-radius: 0 !important;
+  background: #ffffff;
+  box-shadow: none !important;
+}
+
+.advertiserDashboardBreakdownFoundationTable .tableScroller:focus-visible {
+  outline-offset: -2px;
+}
+
+.advertiserDashboardBreakdownFoundationTable table {
+  min-width: max(100%, 1120px) !important;
+}
+
+.advertiserDashboardBreakdownFoundationTable th {
+  background: #f5f7fb !important;
+  color: #6b7c94 !important;
+  font-size: 0.68rem !important;
+  font-weight: 820 !important;
+  line-height: 1.15;
+  vertical-align: middle !important;
+}
+
+.advertiserDashboardBreakdownFoundationTable td {
+  color: #475569;
+  font-size: 0.8rem !important;
+  line-height: 1.3;
+  vertical-align: top !important;
+  white-space: normal !important;
+}
+
+.advertiserDashboardBreakdownGroupRow td {
+  height: auto !important;
+  border-top: 1px solid rgba(226, 232, 240, 0.92) !important;
+  background: #f8fafc !important;
+}
+
+.advertiserDashboardBreakdownGroupSummary {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.advertiserDashboardBreakdownGroupSummary > div:first-child {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
+.advertiserDashboardBreakdownGroupSummary strong {
+  color: #0f172a;
+  font-size: 0.82rem;
+  font-weight: 850;
+  line-height: 1.18;
+}
+
+.advertiserDashboardBreakdownGroupSummary span {
+  color: #71809a;
+  font-size: 0.7rem;
+  font-weight: 650;
+  line-height: 1.2;
+}
+
+.advertiserDashboardBreakdownGroupSummary > div:last-child {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.advertiserDashboardBreakdownGroupSummary > div:last-child span,
+.advertiserDashboardBreakdownCategory,
+.advertiserDashboardBreakdownRoas {
+  display: inline-flex;
+  width: fit-content;
+  max-width: 100%;
+  align-items: center;
+  border: 1px solid rgba(203, 213, 225, 0.84);
+  border-radius: 10px;
+  background: #ffffff;
+  color: #475569;
+  font-size: 0.68rem;
+  font-weight: 760;
+  line-height: 1;
+  padding: 6px 8px;
+}
+
+.advertiserDashboardBreakdownCategory {
+  background: #eef6ff;
+  border-color: rgba(147, 197, 253, 0.72);
+  color: #0f6bdc;
+}
+
+.advertiserDashboardBreakdownNameCell {
+  display: flex;
+  min-width: 0;
+  align-items: flex-start;
+  gap: 9px;
+}
+
+.advertiserDashboardBreakdownLogo {
+  display: inline-flex;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 28px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(203, 213, 225, 0.82);
+  border-radius: 10px;
+  background: #ffffff;
+}
+
+.advertiserDashboardBreakdownNameCell strong,
+.advertiserDashboardBreakdownNameCell small {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.advertiserDashboardBreakdownNameCell strong {
+  color: #0f172a;
+  font-size: 0.82rem;
+  font-weight: 820;
+  line-height: 1.2;
+}
+
+.advertiserDashboardBreakdownNameCell small {
+  margin-top: 4px;
+  color: #71809a;
+  font-size: 0.72rem;
+  font-weight: 620;
+  line-height: 1.2;
+}
+
+.advertiserDashboardBreakdownRoas {
+  margin: 0 auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  font-size: 0.7rem;
+  font-weight: 800;
+}
+
+.advertiserDashboardDateSummary {
+  grid-template-columns: 150px 118px 92px 76px 84px 102px 116px 116px 116px 88px 66px;
+}
+
+.csDashboardTabsViewport,
+.csDashboardTabsRail.uiTabsRail {
+  max-width: 100%;
+}
+
+.csDashboardTabsRail.uiTabsRail {
+  border-color: rgba(226, 232, 240, 0.92);
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.045);
+}
+
+.csDashboardKpiGrid.metricGrid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.csDashboardDateGroup {
+  border-radius: 16px;
+}
+
+.csDashboardDateSummary {
+  grid-template-columns: 150px 108px 88px 66px 82px 54px 76px 98px 112px 112px 116px 74px;
+}
+
+.csDashboardDetailScroller.uiHorizontalDragScrollArea {
+  background: #ffffff;
+  border-radius: 0 !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+
+.advertiserDashboardHeaderActions {
+  grid-template-columns: repeat(2, minmax(190px, max-content));
+}
+
+.advertiserDashboardHeaderControl {
+  width: min(100%, 236px);
+}
+
+.advertiserDashboardHeaderDate {
+  width: min(100%, 286px);
+}
+
+.advertiserDashboardHeaderDate .uiPeriodPicker,
+.advertiserDashboardHeaderDate .advertiserDashboardDatePicker {
+  width: 100%;
+}
+
+.advertiserDashboardControl.uiInput,
+.advertiserDashboardControl.uiSelectTrigger,
+.advertiserDashboardHeaderDate .uiPeriodPicker {
+  min-width: 0;
+  height: 44px !important;
+  min-height: 44px !important;
+  border-color: rgba(203, 213, 225, 0.88);
+  border-radius: 14px;
+  background: #ffffff;
+  box-shadow: 0 10px 22px rgba(15, 23, 42, 0.045);
+  font-size: 0.82rem;
+  font-weight: 760;
+}
+
+.advertiserDashboardControl.uiSelectTrigger > span,
+.advertiserDashboardHeaderDate .uiPeriodPicker > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.advertiserDashboardFilterPanel.filterPanel {
+  overflow: hidden;
+  padding: 14px;
+  border-radius: 18px;
+  border-color: rgba(226, 232, 240, 0.86);
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 16px 38px rgba(15, 23, 42, 0.052);
+}
+
+.advertiserDashboardFilterGrid.adFilterGrid {
+  grid-template-columns: minmax(260px, 1.3fr) repeat(4, minmax(148px, 0.9fr));
+  gap: 10px;
+}
+
+.advertiserDashboardFilterGrid.adFilterGrid.csMode,
+.advertiserDashboardFilterGridCs {
+  grid-template-columns: repeat(3, minmax(190px, 1fr)) !important;
+  max-width: 840px;
+}
+
+.advertiserDashboardFilterField {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+}
+
+.advertiserDashboardFilterField .filterFieldLabel {
+  color: #64748b;
+  font-size: 0.68rem;
+  font-weight: 820;
+  line-height: 1.1;
+}
+
+.advertiserDashboardTabsViewport {
+  max-width: 100%;
+}
+
+.advertiserDashboardTabsRail.uiTabsRail,
+.advertiserDashboardTabsRail.uiTabsList {
+  border-color: rgba(226, 232, 240, 0.92);
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.045);
+}
+
+.advertiserDashboardKpiGrid.metricGrid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.advertiserDashboardCsKpiGrid.metricGrid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.advertiserDashboardKpiGrid.metricGrid > .metricCard,
+.csDashboardKpiGrid.metricGrid > .metricCard {
+  min-width: 0;
+  min-height: 108px;
+  border-radius: 18px;
+  padding: 17px;
+  box-shadow: 0 16px 36px rgba(15, 23, 42, 0.055);
+}
+
+.advertiserDashboardKpiGrid.metricGrid .metricValue,
+.csDashboardKpiGrid.metricGrid .metricValue {
+  font-size: clamp(0.95rem, 4.8cqi, 1.24rem);
+  line-height: 1.12;
+}
+
+.advertiserDashboardKpiGrid.metricGrid .metricValue > div,
+.csDashboardKpiGrid.metricGrid .metricValue > div {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+
+.advertiserDashboardKpiGrid.metricGrid .metricValue .text-2xl,
+.csDashboardKpiGrid.metricGrid .metricValue .text-2xl {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: clamp(0.98rem, 4.8cqi, 1.32rem) !important;
+  line-height: 1.12;
+}
+
+.advertiserDashboardKpiGrid.metricGrid .metricValue .text-xs,
+.advertiserDashboardKpiGrid.metricGrid .metricValue span:not(.text-2xl),
+.csDashboardKpiGrid.metricGrid .metricValue .text-xs,
+.csDashboardKpiGrid.metricGrid .metricValue span:not(.text-2xl) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.advertiserDashboardChartCard,
+.advertiserDashboardTableCard.tablePanel,
+.csDashboardTableCard.tablePanel,
+.csDashboardPerformanceCard.tablePanel {
+  overflow: hidden;
+  border-radius: var(--dashboard-panel-radius);
+  box-shadow: 0 16px 38px rgba(15, 23, 42, 0.055);
+}
+
+.advertiserDashboardBreakdownCard.tablePanel {
+  border-radius: var(--dashboard-panel-radius);
+}
+
+.advertiserDashboardChartCard .uiCardHeader,
+.advertiserDashboardChartCard [data-slot="card-header"] {
+  padding: 16px 18px 10px;
+}
+
+.advertiserDashboardChartCard .uiCardTitle,
+.advertiserDashboardChartCard [data-slot="card-title"] {
+  font-size: 0.96rem !important;
+  line-height: 1.22;
+}
+
+.advertiserDashboardChartBody {
+  padding: 8px 12px 16px !important;
+}
+
+.advertiserDashboardSummaryMobileList,
+.advertiserDashboardBreakdownMobileList,
+.advertiserDashboardCsDetailMobileList {
+  display: none;
+}
+
+.advertiserDashboardSummaryCard,
+.advertiserDashboardBreakdownMobileCard,
+.advertiserDashboardCsDetailMobileCard {
+  min-width: 0;
+  border: 1px solid rgba(226, 232, 240, 0.88);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.052);
+}
+
+.advertiserDashboardSummaryCard {
+  display: grid;
+  gap: 12px;
+  padding: 13px;
+}
+
+.advertiserDashboardSummaryCardHeader,
+.advertiserDashboardBreakdownMobileHeader,
+.advertiserDashboardCsDetailHeader {
+  display: flex;
+  min-width: 0;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.advertiserDashboardSummaryCardHeader p,
+.advertiserDashboardBreakdownMobileHeader p,
+.advertiserDashboardCsDetailHeader p {
+  margin: 0;
+  color: #0f172a;
+  font-size: 0.86rem;
+  font-weight: 840;
+  line-height: 1.16;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.advertiserDashboardSummaryCardHeader span,
+.advertiserDashboardBreakdownMobileHeader span,
+.advertiserDashboardCsDetailHeader span,
+.advertiserDashboardCsDetailPeople span {
+  color: #71809a;
+  font-size: 0.7rem;
+  font-weight: 640;
+  line-height: 1.22;
+}
+
+.advertiserDashboardWarningPill {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid rgba(254, 202, 202, 0.9);
+  border-radius: 999px;
+  background: #fef2f2;
+  color: #dc2626 !important;
+  font-size: 0.66rem !important;
+  font-weight: 800 !important;
+  line-height: 1;
+  padding: 6px 8px;
+}
+
+.advertiserDashboardSummaryCardMeta,
+.advertiserDashboardCsDetailPeople {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.advertiserDashboardSummaryCardMeta span,
+.advertiserDashboardCsDetailPeople span {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #f8fafc;
+  color: #64748b;
+  font-size: 0.68rem;
+  font-weight: 720;
+  line-height: 1;
+  padding: 6px 8px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.advertiserDashboardSummaryMetricGrid,
+.advertiserDashboardBreakdownMobileMetrics,
+.advertiserDashboardCsDetailMetrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.advertiserDashboardSummaryMetricGrid > div,
+.advertiserDashboardBreakdownMobileMetrics > div,
+.advertiserDashboardCsDetailMetrics > div {
+  min-width: 0;
+  border-radius: 12px;
+  background: #f8fafc;
+  padding: 9px;
+}
+
+.advertiserDashboardSummaryMetricGrid span,
+.advertiserDashboardBreakdownMobileMetrics span,
+.advertiserDashboardCsDetailMetrics span {
+  display: block;
+  color: #7c8da6;
+  font-size: 0.64rem;
+  font-weight: 820;
+  line-height: 1.14;
+}
+
+.advertiserDashboardSummaryMetricGrid strong,
+.advertiserDashboardBreakdownMobileMetrics strong,
+.advertiserDashboardCsDetailMetrics strong,
+.advertiserDashboardBreakdownMobileHeader > strong {
+  display: block;
+  min-width: 0;
+  margin-top: 4px;
+  color: #0f172a;
+  font-size: 0.84rem;
+  font-weight: 860;
+  line-height: 1.15;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.advertiserDashboardSummaryMetricGrid small,
+.advertiserDashboardCsDetailMetrics small {
+  display: block;
+  min-width: 0;
+  margin-top: 3px;
+  color: #94a3b8;
+  font-size: 0.66rem;
+  font-weight: 650;
+  line-height: 1.15;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.advertiserDashboardBreakdownMobileCard,
+.advertiserDashboardCsDetailMobileCard {
+  display: grid;
+  gap: 11px;
+  padding: 12px;
+}
+
+.advertiserDashboardBreakdownMobileHeader > strong {
+  margin-top: 0;
+  flex: 0 0 auto;
+  border: 1px solid rgba(226, 232, 240, 0.9);
+  border-radius: 10px;
+  background: #ffffff;
+  color: #475569;
+  font-size: 0.76rem;
+  padding: 5px 8px;
+}
+
+.advertiserDashboardScopeGrid {
+  min-width: 0;
+}
+
+.advertiserDashboardScopeCard {
+  min-width: 0;
+  border-radius: 8px !important;
+  box-shadow: none !important;
+}
+
+.advertiserDashboardLegacyCprCard.tablePanel,
+.advertiserDashboardCsPerformanceCard.tablePanel {
+  min-height: 0 !important;
+  border: 1px solid #e2e8f0 !important;
+  border-radius: 8px !important;
+  background: #ffffff !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05) !important;
+  backdrop-filter: none !important;
+}
+
+.advertiserDashboardLegacyCprHeader,
+.advertiserDashboardLegacyCprHeader.uiCardHeader,
+.advertiserDashboardLegacyCprHeader[data-slot="card-header"] {
+  min-height: 0 !important;
+  padding: 18px 24px !important;
+  border-bottom: 1px solid #f1f5f9 !important;
+  background: #ffffff !important;
+}
+
+.advertiserDashboardLegacyCprHeader .uiCardTitle,
+.advertiserDashboardLegacyCprHeader [data-slot="card-title"] {
+  color: #0f172a;
+  font-size: 1.02rem !important;
+  font-weight: 820 !important;
+  line-height: 1.25 !important;
+}
+
+.advertiserDashboardLegacyCprHeader p {
+  max-width: 48rem;
+  margin-top: 4px !important;
+  color: #64748b;
+  font-size: 0.76rem !important;
+  font-weight: 500;
+  line-height: 1.45;
+}
+
+.advertiserDashboardLegacyCprGrid {
+  padding: 18px 20px 20px !important;
+}
+
+.advertiserDashboardLegacyCprPanel {
+  min-height: 0;
+  border-radius: 8px !important;
+  box-shadow: none !important;
+}
+
+.advertiserDashboardLegacyCprPanelHeader {
+  min-height: 0;
+  padding: 12px 16px !important;
+  background: #fbfdff;
+}
+
+.advertiserDashboardLegacyCprPanelHeader > div:first-child > div:first-child {
+  color: #64748b !important;
+  font-size: 0.74rem !important;
+  font-weight: 760 !important;
+  letter-spacing: 0.02em !important;
+}
+
+.advertiserDashboardLegacyCprPanelHeader > div:first-child > div:last-child {
+  color: #94a3b8 !important;
+  font-size: 0.7rem !important;
+  font-weight: 520 !important;
+}
+
+.advertiserDashboardLegacyCprBadges {
+  align-items: center;
+}
+
+.advertiserDashboardLegacyCprBadge {
+  border-radius: 6px !important;
+}
+
+.advertiserDashboardLegacyCprBadge > div:first-child {
+  font-size: 0.625rem !important;
+  line-height: 1.1;
+}
+
+.advertiserDashboardLegacyCprBadge > div:last-child {
+  font-size: 0.875rem !important;
+  line-height: 1.2;
+}
+
+.advertiserDashboardLegacyCprCard table th {
+  height: auto !important;
+  padding-top: 10px !important;
+  padding-bottom: 10px !important;
+  background: #f8fafc !important;
+  color: #64748b !important;
+  font-size: 0.625rem !important;
+  font-weight: 500 !important;
+  letter-spacing: 0.025em;
+}
+
+.advertiserDashboardLegacyCprCard table td {
+  padding-top: 12px !important;
+  padding-bottom: 12px !important;
+  color: #475569;
+  font-size: 0.75rem !important;
+  line-height: 1.35;
+}
+
+@media (min-width: 640px) {
+  .advertiserDashboardLegacyCprGrid {
+    padding: 22px 24px 24px !important;
+  }
+}
+
+.advertiserDashboardCsPerformanceCard > .space-y-3 {
+  padding: 20px 24px 24px !important;
+  container-type: inline-size;
+}
+
+@media (max-width: 639px) {
+  .advertiserDashboardLegacyCprHeader,
+  .advertiserDashboardSectionHeader,
+  .csDashboardSectionHeader {
+    padding: 16px 18px !important;
+  }
+
+  .advertiserDashboardLegacyCprGrid,
+  .advertiserDashboardCsPerformanceCard > .space-y-3 {
+    padding: 16px !important;
+  }
+}
+
+.advertiserDashboardDateGroup {
+  border-radius: 8px !important;
+}
+
+.advertiserDashboardCsDetailHeader p {
+  max-width: min(100%, 220px);
+}
+
+.advertiserDashboardCsDetailMetrics strong {
+  font-size: 0.82rem;
+}
+
+/* Dashboard advertiser / CS final cleanup */
+.advertiserDashboardPage .tablePanel,
+.csDashboardPage .tablePanel,
+.advertiserDashboardChartCard,
+.csDashboardChartCard {
+  border-color: rgba(226, 232, 240, 0.88) !important;
+  background: #ffffff !important;
+  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.048) !important;
+}
+
+.advertiserDashboardPage .tablePanel,
+.csDashboardPage .tablePanel {
+  min-height: 0;
+}
+
+.advertiserDashboardSectionHeader,
+.advertiserDashboardSectionHeader.uiCardHeader,
+.advertiserDashboardSectionHeader[data-slot="card-header"],
+.csDashboardSectionHeader,
+.csDashboardSectionHeader.uiCardHeader,
+.csDashboardSectionHeader[data-slot="card-header"] {
+  min-height: 76px;
+  padding: 18px 24px !important;
+  border-bottom: 1px solid rgba(226, 232, 240, 0.88) !important;
+  background: #ffffff !important;
+}
+
+.advertiserDashboardSectionHeader .uiCardTitle,
+.advertiserDashboardSectionHeader [data-slot="card-title"],
+.csDashboardSectionHeader .uiCardTitle,
+.csDashboardSectionHeader [data-slot="card-title"] {
+  color: #0f172a !important;
+  font-size: 1.02rem !important;
+  font-weight: 820 !important;
+  line-height: 1.22 !important;
+}
+
+.advertiserDashboardSectionHeader p,
+.csDashboardSectionHeader p {
+  max-width: 780px;
+  margin-top: 5px !important;
+  color: #64748b;
+  font-size: 0.76rem !important;
+  font-weight: 500;
+  line-height: 1.42;
+}
+
+.advertiserDashboardScopeCard,
+.csDashboardScopeCard {
+  min-width: 0;
+  border-radius: 8px !important;
+  border-color: rgba(226, 232, 240, 0.88) !important;
+  background: #ffffff !important;
+  box-shadow: none !important;
+}
+
+.advertiserDashboardScopeCard > div:first-child,
+.csDashboardScopeCard > div:first-child {
+  color: #64748b !important;
+  font-size: 0.72rem !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.025em !important;
+}
+
+.advertiserDashboardScopeCard > div:last-child,
+.csDashboardScopeCard > div:last-child {
+  color: #0f172a !important;
+  font-size: 0.96rem !important;
+  font-weight: 760 !important;
+  line-height: 1.25 !important;
+}
+
+.csDashboardScopeGrid {
+  align-items: stretch;
+}
+
+.advertiserDashboardMappingHealth {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 10px;
+  border: 1px solid;
+  border-radius: 8px;
+  padding: 12px 14px;
+}
+
+.advertiserDashboardMappingHealth.isClean {
+  border-color: #bbf7d0;
+  background: #f0fdf4;
+  color: #166534;
+}
+
+.advertiserDashboardMappingHealth.hasIssues {
+  border-color: #fed7aa;
+  background: #fff7ed;
+  color: #9a3412;
+}
+
+.advertiserDashboardMappingHealthHeader {
+  display: flex;
+  min-width: 0;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.advertiserDashboardMappingHealthHeader svg {
+  margin-top: 2px;
+  flex: 0 0 auto;
+}
+
+.advertiserDashboardMappingHealthHeader strong {
+  display: block;
+  color: inherit;
+  font-size: 0.82rem;
+  font-weight: 780;
+  line-height: 1.25;
+}
+
+.advertiserDashboardMappingHealthHeader span {
+  display: block;
+  margin-top: 2px;
+  color: inherit;
+  font-size: 0.74rem;
+  font-weight: 520;
+  line-height: 1.35;
+  opacity: 0.82;
+}
+
+.advertiserDashboardMappingHealthItems {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.advertiserDashboardMappingHealthItem {
+  min-width: 0;
+  border: 1px solid rgba(251, 146, 60, 0.38);
+  border-radius: 7px;
+  background: #ffffff;
+  padding: 10px;
+}
+
+.advertiserDashboardMappingHealthItemLabel {
+  color: #9a3412;
+  font-size: 0.68rem;
+  font-weight: 760;
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+
+.advertiserDashboardMappingHealthItemValue {
+  margin-top: 4px;
+  color: #0f172a;
+  font-size: 0.9rem;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.advertiserDashboardMappingHealthItemList {
+  margin-top: 5px;
+  color: #64748b;
+  font-size: 0.72rem;
+  font-weight: 520;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.advertiserDashboardDateGroup,
+.csDashboardDateGroupFrame {
+  border-radius: 8px !important;
+  border-color: rgba(226, 232, 240, 0.88) !important;
+  box-shadow: none !important;
+}
+
+.advertiserDashboardDateGroupButton,
+.csDashboardDateGroupButton {
+  border-radius: inherit !important;
+}
+
+.advertiserDashboardPage :where(table) th,
+.csDashboardPage :where(table) th {
+  height: 44px;
+  background: #f8fafc !important;
+  color: #64748b !important;
+  font-size: 0.68rem !important;
+  font-weight: 780 !important;
+  letter-spacing: 0.025em;
+  text-transform: uppercase;
+  vertical-align: middle !important;
+}
+
+.advertiserDashboardPage :where(table) td,
+.csDashboardPage :where(table) td {
+  color: #475569;
+  font-size: 0.8rem;
+  line-height: 1.35;
+}
+
+.advertiserDashboardPage :where(tbody tr),
+.csDashboardPage :where(tbody tr) {
+  border-color: rgba(226, 232, 240, 0.82) !important;
+}
+
+.advertiserDashboardPage :where(tbody tr:hover),
+.csDashboardPage :where(tbody tr:hover) {
+  background: #f8fbff !important;
+}
+
+.advertiserDashboardDateSummary,
+.csDashboardDateSummary {
+  width: 100%;
+  min-width: 0;
+  align-items: stretch;
+}
+
+.advertiserDashboardDateSummary {
+  grid-template-columns:
+    minmax(150px, 1.32fr)
+    minmax(120px, 1fr)
+    minmax(98px, 0.78fr)
+    minmax(70px, 0.55fr)
+    minmax(86px, 0.68fr)
+    minmax(92px, 0.72fr)
+    minmax(116px, 0.9fr)
+    minmax(112px, 0.88fr)
+    minmax(74px, 0.58fr) !important;
+}
+
+.csDashboardDateSummary {
+  grid-template-columns:
+    minmax(150px, 1.28fr)
+    minmax(120px, 0.98fr)
+    minmax(104px, 0.82fr)
+    minmax(70px, 0.56fr)
+    minmax(82px, 0.66fr)
+    minmax(88px, 0.68fr)
+    minmax(116px, 0.9fr)
+    minmax(116px, 0.9fr)
+    minmax(78px, 0.6fr) !important;
+}
+
+.advertiserDashboardDateGroupButton,
+.csDashboardDateGroupButton {
+  overflow: hidden;
+  position: relative;
+}
+
+.advertiserDashboardDateSummary > div,
+.csDashboardDateSummary > div {
+  min-width: 0;
+  overflow: hidden;
+}
+
+.advertiserDashboardDateSummary > div:not(:first-child),
+.csDashboardDateSummary > div:not(:first-child) {
+  padding-left: clamp(8px, 0.7vw, 14px) !important;
+  padding-right: clamp(8px, 0.7vw, 14px) !important;
+}
+
+.advertiserDashboardDateSummary :where(.font-mono.font-bold),
+.csDashboardDateSummary :where(.font-mono.font-bold) {
+  max-width: 100%;
+  font-size: clamp(0.78rem, 0.72vw, 0.875rem) !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+
+.advertiserDashboardDateSummary :where(.font-mono),
+.csDashboardDateSummary :where(.font-mono) {
+  letter-spacing: 0;
+}
+
+@media (min-width: 1024px) {
+  .advertiserDashboardCsPerformanceCard > .space-y-3 > .advertiserDashboardDateGroup,
+  .advertiserDashboardCsPerformanceCard > .space-y-3 > .csDashboardDateGroupFrame {
+    border-width: 1px !important;
+    border-radius: 16px !important;
+    border-color: rgba(226, 232, 240, 0.9) !important;
+    background: #ffffff !important;
+    box-shadow: 0 14px 34px rgba(15, 23, 42, 0.045) !important;
+  }
+
+  .dark .advertiserDashboardCsPerformanceCard > .space-y-3 > .advertiserDashboardDateGroup,
+  .dark .advertiserDashboardCsPerformanceCard > .space-y-3 > .csDashboardDateGroupFrame {
+    border-color: rgba(30, 41, 59, 0.9) !important;
+    background: rgba(15, 23, 42, 0.94) !important;
+    box-shadow: none !important;
+  }
+
+  .advertiserDashboardCsPerformanceCard > .space-y-3 > .advertiserDashboardDateGroup > .advertiserDashboardDateGroupButton,
+  .advertiserDashboardCsPerformanceCard > .space-y-3 > .csDashboardDateGroupFrame > .csDashboardDateGroupButton {
+    min-height: 76px;
+    border-radius: inherit !important;
+    padding: 14px 16px !important;
+  }
+
+  .advertiserDashboardDateSummary > div:not(:first-child),
+  .csDashboardDateSummary > div:not(:first-child) {
+    padding-left: clamp(6px, 0.55vw, 12px) !important;
+    padding-right: clamp(6px, 0.55vw, 12px) !important;
+  }
+}
+
+@container (max-width: 1180px) {
+  .advertiserDashboardDateSummary,
+  .csDashboardDateSummary {
+    grid-template-columns: minmax(150px, 0.86fr) repeat(4, minmax(0, 1fr)) !important;
+    grid-auto-flow: row;
+    row-gap: 0;
+  }
+
+  .advertiserDashboardDateSummary > div:first-child,
+  .csDashboardDateSummary > div:first-child {
+    grid-row: 1 / span 2;
+    align-self: stretch;
+    justify-content: center;
+    border-left-width: 0 !important;
+    border-top-width: 0 !important;
+  }
+
+  .advertiserDashboardDateSummary > div:not(:first-child),
+  .csDashboardDateSummary > div:not(:first-child) {
+    border-left-width: 1px !important;
+    border-left-color: rgba(226, 232, 240, 0.72) !important;
+  }
+
+  .advertiserDashboardDateSummary > div:not(:first-child),
+  .csDashboardDateSummary > div:not(:first-child) {
+    padding-left: clamp(8px, 0.9cqw, 14px) !important;
+    padding-right: clamp(8px, 0.9cqw, 14px) !important;
+  }
+
+  .advertiserDashboardDateSummary > div:nth-child(n + 6),
+  .csDashboardDateSummary > div:nth-child(n + 6) {
+    border-top: 1px solid rgba(226, 232, 240, 0.72);
+    padding-top: 12px !important;
+  }
+
+  .advertiserDashboardDateSummary > div:not(:first-child):nth-child(-n + 5),
+  .csDashboardDateSummary > div:not(:first-child):nth-child(-n + 5) {
+    padding-bottom: 12px !important;
+  }
+
+  .dark .advertiserDashboardDateSummary > div:nth-child(n + 6),
+  .dark .csDashboardDateSummary > div:nth-child(n + 6) {
+    border-top-color: rgba(30, 41, 59, 0.88);
+  }
+
+  .dark .advertiserDashboardDateSummary > div:not(:first-child),
+  .dark .csDashboardDateSummary > div:not(:first-child) {
+    border-left-color: rgba(30, 41, 59, 0.88) !important;
+  }
+}
+
+@media (min-width: 1024px) and (max-width: 1180px) {
+  .advertiserDashboardDateSummary,
+  .csDashboardDateSummary {
+    grid-template-columns: minmax(150px, 0.86fr) repeat(4, minmax(0, 1fr)) !important;
+    row-gap: 0;
+  }
+
+  .advertiserDashboardDateSummary > div:first-child,
+  .csDashboardDateSummary > div:first-child {
+    grid-row: 1 / span 2;
+    align-self: stretch;
+    justify-content: center;
+    border-left-width: 0 !important;
+    border-top-width: 0 !important;
+  }
+
+  .advertiserDashboardDateSummary > div:not(:first-child),
+  .csDashboardDateSummary > div:not(:first-child) {
+    border-left-width: 1px !important;
+    border-left-color: rgba(226, 232, 240, 0.72) !important;
+  }
+
+  .advertiserDashboardDateSummary > div:nth-child(n + 6),
+  .csDashboardDateSummary > div:nth-child(n + 6) {
+    border-top: 1px solid rgba(226, 232, 240, 0.72);
+    padding-top: 12px !important;
+  }
+
+  .advertiserDashboardDateSummary > div:not(:first-child):nth-child(-n + 5),
+  .csDashboardDateSummary > div:not(:first-child):nth-child(-n + 5) {
+    padding-bottom: 12px !important;
+  }
+}
+
+.advertiserDashboardDateSummary,
+.csDashboardDateSummary {
+  grid-template-columns: minmax(170px, 0.74fr) repeat(4, minmax(0, 1fr)) !important;
+  grid-auto-flow: row;
+}
+
+.advertiserDashboardDateSummary > div:first-child,
+.csDashboardDateSummary > div:first-child {
+  grid-row: 1 / span 2;
+  align-self: stretch;
+  justify-content: center;
+  padding-left: clamp(14px, 1vw, 18px) !important;
+  padding-right: clamp(14px, 1vw, 18px) !important;
+  border-left-width: 0 !important;
+  border-top-width: 0 !important;
+}
+
+.advertiserDashboardDateSummary > div:not(:first-child),
+.csDashboardDateSummary > div:not(:first-child) {
+  min-height: 86px;
+  align-items: flex-end !important;
+  justify-content: center !important;
+  text-align: right !important;
+  border-left: 1px solid rgba(226, 232, 240, 0.72) !important;
+}
+
+.advertiserDashboardDateSummary > div:not(:first-child) > *,
+.csDashboardDateSummary > div:not(:first-child) > * {
+  max-width: 100%;
+  text-align: right !important;
+}
+
+.advertiserDashboardDateSummary > div:nth-child(n + 6),
+.csDashboardDateSummary > div:nth-child(n + 6) {
+  border-top: 1px solid rgba(226, 232, 240, 0.72);
+}
+
+.dark .advertiserDashboardDateSummary > div:not(:first-child),
+.dark .csDashboardDateSummary > div:not(:first-child) {
+  border-left-color: rgba(30, 41, 59, 0.88) !important;
+}
+
+.dark .advertiserDashboardDateSummary > div:nth-child(n + 6),
+.dark .csDashboardDateSummary > div:nth-child(n + 6) {
+  border-top-color: rgba(30, 41, 59, 0.88);
+}
+
+.dark .advertiserDashboardFilterPanel.filterPanel,
+.dark .advertiserDashboardControl.uiInput,
+.dark .advertiserDashboardControl.uiSelectTrigger,
+.dark .advertiserDashboardHeaderDate .uiPeriodPicker,
+.dark .advertiserDashboardSummaryCard,
+.dark .advertiserDashboardBreakdownMobileCard,
+.dark .advertiserDashboardCsDetailMobileCard,
+.dark .advertiserDashboardBreakdownMobileHeader > strong,
+.dark .csDashboardDetailScroller.uiHorizontalDragScrollArea {
+  background: rgba(15, 23, 42, 0.94);
+}
+
+.dark .advertiserDashboardSummaryCard,
+.dark .advertiserDashboardBreakdownMobileCard,
+.dark .advertiserDashboardCsDetailMobileCard {
+  border-color: rgba(30, 41, 59, 0.9);
+}
+
+.dark .advertiserDashboardSectionHeader.uiCardHeader,
+.dark .advertiserDashboardSectionHeader[data-slot="card-header"],
+.dark .advertiserDashboardPage :where(.uiCardHeader, [data-slot="card-header"]),
+.dark .csDashboardPage :where(.uiCardHeader, [data-slot="card-header"]),
+.dark .advertiserDashboardBreakdownFoundationTable,
+.dark .advertiserDashboardBreakdownFoundationTable .tableScroller,
+.dark .advertiserDashboardCsDetailDesktop.uiHorizontalDragScrollArea,
+.dark .advertiserDashboardBreakdownFoundationTable table,
+.dark .advertiserDashboardCsDetailDesktop.uiHorizontalDragScrollArea table {
+  background: #0f172a;
+}
+
+.dark .advertiserDashboardLegacyCprHeader .uiCardTitle,
+.dark .advertiserDashboardLegacyCprHeader [data-slot="card-title"],
+.dark .advertiserDashboardSectionHeader .uiCardTitle,
+.dark .advertiserDashboardSectionHeader [data-slot="card-title"],
+.dark .csDashboardSectionHeader .uiCardTitle,
+.dark .csDashboardSectionHeader [data-slot="card-title"],
+.dark .advertiserDashboardScopeCard > div:last-child,
+.dark .csDashboardScopeCard > div:last-child {
+  color: #f8fafc !important;
+}
+
+.dark .advertiserDashboardLegacyCprPanelHeader {
+  background: #111827;
+}
+
+.dark .advertiserDashboardLegacyCprPanelHeader > div:first-child > div:first-child,
+.dark .advertiserDashboardScopeCard > div:first-child,
+.dark .csDashboardScopeCard > div:first-child {
+  color: #94a3b8 !important;
+}
+
+.dark .advertiserDashboardBreakdownFoundationTable {
+  border-top-color: rgba(30, 41, 59, 0.9);
+}
+
+.dark .advertiserDashboardBreakdownFoundationTable th,
+.dark .advertiserDashboardBreakdownGroupRow td {
+  background: #111c2e !important;
+}
+
+.dark .advertiserDashboardBreakdownGroupSummary strong,
+.dark .advertiserDashboardBreakdownNameCell strong {
+  color: #f8fafc;
+}
+
+.dark .advertiserDashboardBreakdownGroupSummary span,
+.dark .advertiserDashboardBreakdownNameCell small {
+  color: #94a3b8;
+}
+
+.dark .advertiserDashboardBreakdownGroupSummary > div:last-child span,
+.dark .advertiserDashboardBreakdownRoas,
+.dark .advertiserDashboardBreakdownLogo {
+  border-color: rgba(51, 65, 85, 0.9);
+  background: #0f172a;
+  color: #cbd5e1;
+}
+
+.dark .advertiserDashboardBreakdownCategory {
+  border-color: rgba(37, 99, 235, 0.56);
+  background: rgba(37, 99, 235, 0.16);
+  color: #93c5fd;
+}
+
+.dark .advertiserDashboardSummaryCardHeader p,
+.dark .advertiserDashboardBreakdownMobileHeader p,
+.dark .advertiserDashboardCsDetailHeader p,
+.dark .advertiserDashboardSectionHeader .uiCardTitle,
+.dark .advertiserDashboardSectionHeader [data-slot="card-title"],
+.dark .advertiserDashboardPage :where(.uiCardTitle, [data-slot="card-title"]),
+.dark .csDashboardPage :where(.uiCardTitle, [data-slot="card-title"]),
+.dark .advertiserDashboardSummaryMetricGrid strong,
+.dark .advertiserDashboardBreakdownMobileMetrics strong,
+.dark .advertiserDashboardCsDetailMetrics strong,
+.dark .advertiserDashboardBreakdownMobileHeader > strong {
+  color: #f8fafc;
+}
+
+.dark .advertiserDashboardSummaryCardMeta span,
+.dark .advertiserDashboardSummaryMetricGrid > div,
+.dark .advertiserDashboardBreakdownMobileMetrics > div,
+.dark .advertiserDashboardCsDetailMetrics > div,
+.dark .advertiserDashboardCsDetailPeople span {
+  background: rgba(30, 41, 59, 0.72);
+}
+
+.dark .advertiserDashboardPage .tablePanel,
+.dark .csDashboardPage .tablePanel,
+.dark .advertiserDashboardChartCard,
+.dark .csDashboardChartCard,
+.dark .advertiserDashboardScopeCard,
+.dark .csDashboardScopeCard {
+  border-color: rgba(30, 41, 59, 0.92) !important;
+  background: #0f172a !important;
+}
+
+.dark .advertiserDashboardPage :where(table) th,
+.dark .csDashboardPage :where(table) th {
+  background: #111c2e !important;
+  color: #94a3b8 !important;
+}
+
+.dark .advertiserDashboardPage :where(table) td,
+.dark .csDashboardPage :where(table) td {
+  color: #cbd5e1;
+}
+
+.dark .advertiserDashboardPage :where(tbody tr:hover),
+.dark .csDashboardPage :where(tbody tr:hover) {
+  background: rgba(30, 41, 59, 0.72) !important;
+}
+
+.dark .advertiserDashboardMappingHealth.isClean {
+  border-color: rgba(16, 185, 129, 0.36);
+  background: rgba(6, 78, 59, 0.22);
+  color: #86efac;
+}
+
+.dark .advertiserDashboardMappingHealth.hasIssues {
+  border-color: rgba(251, 146, 60, 0.42);
+  background: rgba(124, 45, 18, 0.22);
+  color: #fdba74;
+}
+
+.dark .advertiserDashboardMappingHealthItem {
+  border-color: rgba(251, 146, 60, 0.28);
+  background: rgba(15, 23, 42, 0.78);
+}
+
+.dark .advertiserDashboardMappingHealthItemLabel {
+  color: #fdba74;
+}
+
+.dark .advertiserDashboardMappingHealthItemValue {
+  color: #f8fafc;
+}
+
+.dark .advertiserDashboardMappingHealthItemList {
+  color: #cbd5e1;
+}
+
+@media (max-width: 1180px) {
+  .advertiserDashboardKpiGrid.metricGrid,
+  .advertiserDashboardCsKpiGrid.metricGrid,
+  .csDashboardKpiGrid.metricGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 900px) {
+  .advertiserDashboardMappingHealthItems {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 767px) {
+  .advertiserDashboardPage.opsPageShell,
+  .csDashboardPage.opsPageShell {
+    padding: 16px 12px calc(108px + env(safe-area-inset-bottom)) !important;
+  }
+
+  .csDashboardTabsRail.uiTabsRail {
+    width: 100%;
+    min-width: 0;
+    padding: 4px;
+  }
+
+  .csDashboardTabsRail .uiTabsTrigger {
+    flex: 1 1 0;
+    min-width: 0;
+    height: 38px;
+    min-height: 38px;
+    font-size: 0.76rem;
+    font-weight: 820;
+  }
+
+  .advertiserDashboardPage .topbar {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+
+  .advertiserDashboardPage .topbar h1 {
+    font-size: calc(0.92rem + 3px);
+    line-height: 1.06;
+  }
+
+  .advertiserDashboardPage .topbar p {
+    max-width: 100%;
+    margin-top: 8px;
+    font-size: 0.82rem;
+    line-height: 1.36;
+  }
+
+  .advertiserDashboardPage .topbarActions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    justify-self: stretch;
+    justify-items: stretch;
+    max-width: 100%;
+    width: 100%;
+  }
+
+  .advertiserDashboardPage .topbarActions .dailyAdsHeaderButton {
+    justify-self: end;
+    width: 40px;
+    min-width: 40px;
+    padding-inline: 0;
+  }
+
+  .advertiserDashboardPage .topbarActions .dailyAdsHeaderButtonText {
+    display: none;
+  }
+
+  .advertiserDashboardHeaderActions {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    width: 100%;
+  }
+
+  .advertiserDashboardHeaderControl,
+  .advertiserDashboardHeaderDate {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .advertiserDashboardHeaderDate > div,
+  .advertiserDashboardHeaderDate .uiPeriodPicker,
+  .advertiserDashboardHeaderDate .uiPeriodPicker.uiPeriodPicker--foundation {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+  }
+
+  .advertiserDashboardControl.uiInput,
+  .advertiserDashboardControl.uiSelectTrigger,
+  .advertiserDashboardHeaderDate .uiPeriodPicker {
+    height: 42px !important;
+    min-height: 42px !important;
+    border-radius: 14px !important;
+    font-size: 0.78rem !important;
+    box-shadow: 0 10px 20px rgba(15, 23, 42, 0.038);
+  }
+
+  .advertiserDashboardFilterPanel.filterPanel {
+    padding: 10px !important;
+    border-radius: 18px !important;
+  }
+
+  .advertiserDashboardFilterGrid.adFilterGrid,
+  .advertiserDashboardFilterGrid.adFilterGrid.csMode,
+  .advertiserDashboardFilterGridCs {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+    max-width: none !important;
+  }
+
+  .advertiserDashboardSearchField {
+    grid-column: 1 / -1;
+  }
+
+  .advertiserDashboardFilterField {
+    gap: 5px;
+  }
+
+  .advertiserDashboardFilterField .filterFieldLabel {
+    font-size: 0.65rem;
+  }
+
+  .advertiserDashboardTabs {
+    gap: 12px !important;
+  }
+
+  .advertiserDashboardTabsRail.uiTabsRail {
+    width: 100%;
+    min-width: 0;
+    padding: 4px;
+  }
+
+  .advertiserDashboardTabsRail .uiTabsTrigger {
+    flex: 1 1 0;
+    min-width: 0;
+    height: 38px;
+    min-height: 38px;
+    font-size: 0.76rem;
+    font-weight: 820;
+  }
+
+  .advertiserDashboardKpiGrid.metricGrid,
+  .advertiserDashboardCsKpiGrid.metricGrid,
+  .csDashboardKpiGrid.metricGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 9px !important;
+  }
+
+  .advertiserDashboardKpiGrid.metricGrid > .metricCard,
+  .csDashboardKpiGrid.metricGrid > .metricCard {
+    min-height: 94px !important;
+    grid-template-columns: minmax(36px, 38px) minmax(0, 1fr);
+    gap: 10px;
+    padding: 12px !important;
+    border-radius: 16px !important;
+    box-shadow: 0 14px 28px rgba(15, 23, 42, 0.045) !important;
+  }
+
+  .advertiserDashboardKpiGrid.metricGrid .metricIcon,
+  .csDashboardKpiGrid.metricGrid .metricIcon {
+    width: 36px;
+    height: 36px;
+    border-radius: 12px;
+  }
+
+  .advertiserDashboardKpiGrid.metricGrid .metricIcon svg,
+  .csDashboardKpiGrid.metricGrid .metricIcon svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  .advertiserDashboardKpiGrid.metricGrid .metricCard small,
+  .csDashboardKpiGrid.metricGrid .metricCard small {
+    font-size: 0.64rem !important;
+    line-height: 1.12;
+  }
+
+  .advertiserDashboardKpiGrid.metricGrid .metricValue,
+  .csDashboardKpiGrid.metricGrid .metricValue {
+    margin-top: 2px;
+    font-size: clamp(0.88rem, 6cqi, 1.06rem) !important;
+    line-height: 1.1;
+  }
+
+  .advertiserDashboardKpiGrid.metricGrid .metricValue .text-2xl,
+  .csDashboardKpiGrid.metricGrid .metricValue .text-2xl {
+    font-size: clamp(0.9rem, 5.8cqi, 1.08rem) !important;
+  }
+
+  .advertiserDashboardKpiGrid.metricGrid .metricValue .text-xs,
+  .csDashboardKpiGrid.metricGrid .metricValue .text-xs {
+    height: auto !important;
+    display: block !important;
+    font-size: 0.62rem !important;
+    line-height: 1.12;
+  }
+
+  .advertiserDashboardChartGrid {
+    gap: 12px !important;
+  }
+
+  .advertiserDashboardChartCard {
+    border-radius: 16px !important;
+  }
+
+  .advertiserDashboardChartCard [data-slot="card-header"],
+  .advertiserDashboardChartCard .uiCardHeader {
+    padding: 13px 14px 6px !important;
+  }
+
+  .advertiserDashboardChartCard [data-slot="card-title"],
+  .advertiserDashboardChartCard .uiCardTitle {
+    font-size: 0.86rem !important;
+    line-height: 1.2;
+  }
+
+  .advertiserDashboardChartCard [data-slot="card-title"] svg,
+  .advertiserDashboardChartCard .uiCardTitle svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  .advertiserDashboardChartBody {
+    padding: 6px 6px 12px !important;
+  }
+
+  .advertiserDashboardChartCanvas {
+    height: 220px !important;
+  }
+
+  .advertiserDashboardChartCard .recharts-legend-wrapper {
+    display: none;
+  }
+
+  .advertiserDashboardTableCard.tablePanel {
+    min-height: 0;
+    border-radius: 18px !important;
+  }
+
+  .advertiserDashboardBreakdownCard.tablePanel {
+    border-radius: 18px !important;
+  }
+
+  .advertiserDashboardSummaryMobileList,
+  .advertiserDashboardBreakdownMobileList,
+  .advertiserDashboardCsDetailMobileList {
+    display: grid;
+    gap: 10px;
+    padding: 12px;
+  }
+
+  .advertiserDashboardSummaryDesktop,
+  .advertiserDashboardBreakdownDesktop,
+  .advertiserDashboardCsDetailDesktop {
+    display: none !important;
+  }
+
+  .advertiserDashboardScopeGrid {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 8px !important;
+  }
+
+  .advertiserDashboardScopeCard {
+    padding: 11px 12px !important;
+  }
+
+  .advertiserDashboardDateGroup {
+    border-radius: 16px !important;
+  }
+
+  .advertiserDashboardDateGroupButton {
+    padding: 12px !important;
+  }
+
+  .advertiserDashboardCsDetailMobileList {
+    border-top: 1px solid rgba(226, 232, 240, 0.86);
+    background: #f8fafc;
+  }
+
+  .advertiserDashboardCsDetailMetrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 374px) {
+  .advertiserDashboardFilterGrid.adFilterGrid,
+  .advertiserDashboardFilterGrid.adFilterGrid.csMode,
+  .advertiserDashboardFilterGridCs,
+  .advertiserDashboardKpiGrid.metricGrid,
+  .advertiserDashboardCsKpiGrid.metricGrid,
+  .csDashboardKpiGrid.metricGrid,
+  .advertiserDashboardSummaryMetricGrid,
+  .advertiserDashboardBreakdownMobileMetrics,
+  .advertiserDashboardCsDetailMetrics {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  .advertiserDashboardSearchField {
+    grid-column: auto;
+  }
+}
+
+/* Advertiser dashboard UX refinement: visual/layout only. */
+.advertiserDashboardPage.opsPageShell {
+  --advertiser-dashboard-shadow: 0 18px 44px -34px rgba(15, 23, 42, 0.36);
+  --advertiser-dashboard-shadow-soft: 0 10px 28px -24px rgba(15, 23, 42, 0.35);
+  --advertiser-dashboard-border: rgba(203, 213, 225, 0.78);
+}
+
+.advertiserDashboardPage .topbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 18px 24px;
+  margin-bottom: 18px;
+}
+
+.advertiserDashboardPage .topbarTitle {
+  padding-top: 2px;
+}
+
+.advertiserDashboardPage .eyebrowLine {
+  margin-bottom: 9px;
+  color: #2454d8;
+  font-size: 0.66rem;
+  font-weight: 850;
+  letter-spacing: 0.12em;
+}
+
+.advertiserDashboardPage .eyebrowLine svg {
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  color: #2454d8;
+}
+
+.advertiserDashboardPage .topbar h1 {
+  font-size: clamp(1.2rem, 1.35vw, 1.48rem);
+  font-weight: 850;
+  line-height: 1.08;
+}
+
+.advertiserDashboardPage .topbar p {
+  max-width: 620px;
+  margin-top: 9px;
+  color: #64748b;
+  font-size: 0.9rem;
+  font-weight: 650;
+  line-height: 1.48;
+}
+
+.advertiserDashboardPage .topbarActions {
+  display: flex;
+  min-width: min(100%, 420px);
+}
+
+.advertiserDashboardPage .topbarActions > .dailyAdsHeaderButton.uiButton {
+  grid-column: 2;
+  grid-row: 1;
+  align-self: start;
+  justify-self: end;
+  width: 36px;
+  min-width: 36px;
+  height: 36px;
+  min-height: 36px;
+  margin-top: 23px;
+  padding: 0;
+  border-color: transparent;
+  border-radius: 12px;
+  background: transparent;
+  color: #0f4ecf;
+  box-shadow: none;
+}
+
+.advertiserDashboardPage .topbarActions > .dailyAdsHeaderButton.uiButton:hover:not(:disabled) {
+  border-color: transparent;
+  background: rgba(37, 99, 235, 0.08);
+  box-shadow: none;
+  color: #0b47bd;
+}
+
+.advertiserDashboardPage .topbarActions > .dailyAdsHeaderButton.uiButton svg {
+  width: 18px;
+  height: 18px;
+}
+
+.advertiserDashboardPage .dailyAdsHeaderButtonText {
+  display: none;
+}
+
+.advertiserDashboardHeaderActions {
+  display: contents;
+}
+
+.advertiserDashboardFilterContent {
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-bottom: 12px;
+  scrollbar-color: rgba(148, 163, 184, 0.32) transparent;
+  scrollbar-width: thin;
+}
+
+.advertiserDashboardFilterContent::-webkit-scrollbar {
+  height: 7px;
+}
+
+.advertiserDashboardFilterContent::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.advertiserDashboardFilterContent::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.28);
+  background-clip: padding-box;
+}
+
+.advertiserDashboardFilterContent::-webkit-scrollbar-thumb:hover {
+  background: rgba(100, 116, 139, 0.36);
+  background-clip: padding-box;
+}
+
+.advertiserDashboardFilterContent {
+  display: grid;
+  grid-template-columns: minmax(252px, 272px) minmax(190px, 218px) minmax(260px, 1.25fr) repeat(4, minmax(138px, 0.86fr));
+  align-items: center;
+  gap: 10px;
+}
+
+.advertiserDashboardHeaderControl,
+.advertiserDashboardHeaderDate {
+  width: 100%;
+}
+
+.advertiserDashboardHeaderControl {
+  max-width: 236px;
+}
+
+.advertiserDashboardHeaderDate {
+  max-width: 272px;
+}
+
+.advertiserDashboardHeaderActions.dateOnly {
+  grid-template-columns: minmax(252px, 272px);
+}
+
+.advertiserDashboardControl.uiInput,
+.advertiserDashboardControl.uiSelectTrigger,
+.advertiserDashboardHeaderDate .uiPeriodPicker {
+  box-sizing: border-box;
+  height: 46px !important;
+  max-height: 46px;
+  min-height: 46px !important;
+  border-color: var(--advertiser-dashboard-border);
+  border-radius: 15px;
+  background: #ffffff;
+  box-shadow: none;
+}
+
+.advertiserDashboardHeaderDate .uiPeriodPicker.uiPeriodPicker--foundation {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  width: 100% !important;
+  padding: 0 14px !important;
+  line-height: 1;
+}
+
+.advertiserDashboardHeaderDate .uiPeriodPicker > span {
+  display: inline-flex;
+  min-width: 0;
+  min-height: 0;
+  align-items: center;
+  overflow: hidden;
+  line-height: 1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.advertiserDashboardHeaderDate .uiPeriodPicker svg {
+  width: 17px;
+  height: 17px;
+}
+
+.advertiserDashboardControl.uiInput:focus,
+.advertiserDashboardControl.uiSelectTrigger:focus-visible,
+.advertiserDashboardHeaderDate .uiPeriodPicker:focus-visible {
+  border-color: rgba(37, 99, 235, 0.42);
+  box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.08);
+}
+
+.advertiserDashboardFilterPanel.filterPanel {
+  margin-top: 2px;
+  padding: 13px;
+  border-color: rgba(203, 213, 225, 0.7);
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: var(--advertiser-dashboard-shadow);
+}
+
+.advertiserDashboardFilterGrid.adFilterGrid {
+  display: contents;
+  grid-template-columns: none;
+  gap: 10px;
+  padding-top: 2px;
+}
+
+.advertiserDashboardFilterField .filterFieldLabel {
+  display: none;
+}
+
+.advertiserDashboardSearchField .relative svg {
+  color: #64748b;
+}
+
+.advertiserDashboardTabs {
+  margin-top: 17px;
+}
+
+.advertiserDashboardTabsRail.uiTabsRail,
+.advertiserDashboardTabsRail.uiTabsList {
+  min-height: 44px;
+  padding: 4px;
+  border-radius: 15px;
+  box-shadow: none;
+}
+
+.advertiserDashboardTabsRail .uiTabsTrigger {
+  min-height: 34px;
+  border-radius: 11px;
+  font-weight: 820;
+}
+
+.advertiserDashboardKpiGrid.metricGrid {
+  gap: 14px;
+}
+
+.advertiserDashboardKpiGrid.metricGrid > .metricCard,
+.csDashboardKpiGrid.metricGrid > .metricCard {
+  min-height: 106px;
+  border-color: rgba(226, 232, 240, 0.86);
+  border-radius: 17px;
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: var(--advertiser-dashboard-shadow-soft);
+}
+
+.advertiserDashboardKpiGrid.metricGrid > .metricCard:hover,
+.csDashboardKpiGrid.metricGrid > .metricCard:hover {
+  box-shadow: 0 18px 40px -28px rgba(15, 23, 42, 0.42);
+  transform: translateY(-2px);
+}
+
+.advertiserDashboardKpiGrid.metricGrid .metricIcon,
+.csDashboardKpiGrid.metricGrid .metricIcon {
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+}
+
+.advertiserDashboardKpiGrid.metricGrid .metricCard small,
+.csDashboardKpiGrid.metricGrid .metricCard small {
+  color: #64748b;
+  font-size: 0.74rem;
+  font-weight: 720;
+}
+
+.advertiserDashboardKpiGrid.metricGrid .metricValue .text-2xl,
+.csDashboardKpiGrid.metricGrid .metricValue .text-2xl {
+  font-size: clamp(1rem, 3.2cqi, 1.18rem) !important;
+  font-weight: 850 !important;
+}
+
+.advertiserDashboardKpiGrid.metricGrid .metricValue .text-xs,
+.advertiserDashboardKpiGrid.metricGrid .metricValue span:not(.text-2xl),
+.csDashboardKpiGrid.metricGrid .metricValue .text-xs,
+.csDashboardKpiGrid.metricGrid .metricValue span:not(.text-2xl) {
+  font-size: 0.74rem;
+  font-weight: 650;
+}
+
+.advertiserDashboardKpiGrid.metricGrid .metricValue .text-xs.flex {
+  flex-wrap: wrap;
+  gap: 4px 7px;
+  height: auto;
+}
+
+.advertiserDashboardChartGrid {
+  gap: 16px !important;
+}
+
+.advertiserDashboardChartCard {
+  border-color: rgba(226, 232, 240, 0.88) !important;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.96) !important;
+  box-shadow: var(--advertiser-dashboard-shadow);
+}
+
+.advertiserDashboardChartCard .uiCardHeader,
+.advertiserDashboardChartCard [data-slot="card-header"] {
+  padding: 18px 18px 8px !important;
+  border-bottom: 0;
+  background: transparent;
+}
+
+.advertiserDashboardChartCard .uiCardTitle,
+.advertiserDashboardChartCard [data-slot="card-title"] {
+  align-items: center;
+  font-size: 1rem !important;
+  font-weight: 850;
+}
+
+.advertiserDashboardChartBody {
+  padding: 6px 14px 17px !important;
+}
+
+.dark .advertiserDashboardPage.opsPageShell {
+  --advertiser-dashboard-shadow: 0 18px 44px -32px rgba(0, 0, 0, 0.44);
+  --advertiser-dashboard-shadow-soft: 0 12px 30px -24px rgba(0, 0, 0, 0.58);
+  --advertiser-dashboard-border: rgba(51, 65, 85, 0.82);
+}
+
+.dark .advertiserDashboardFilterPanel.filterPanel,
+.dark .advertiserDashboardKpiGrid.metricGrid > .metricCard,
+.dark .csDashboardKpiGrid.metricGrid > .metricCard,
+.dark .advertiserDashboardChartCard {
+  border-color: rgba(51, 65, 85, 0.82) !important;
+  background: rgba(15, 23, 42, 0.94) !important;
+}
+
+.dark .advertiserDashboardControl.uiInput,
+.dark .advertiserDashboardControl.uiSelectTrigger,
+.dark .advertiserDashboardHeaderDate .uiPeriodPicker {
+  border-color: rgba(51, 65, 85, 0.82);
+  background: rgba(15, 23, 42, 0.96);
+}
+
+@media (max-width: 767px) {
+  .advertiserDashboardPage.opsPageShell,
+  .csDashboardPage.opsPageShell {
+    padding: 14px 12px calc(124px + env(safe-area-inset-bottom)) !important;
+  }
+
+  .advertiserDashboardPage .topbar {
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+
+  .advertiserDashboardPage .eyebrowLine {
+    margin-bottom: 7px;
+    font-size: 0.62rem;
+  }
+
+  .advertiserDashboardPage .topbar h1 {
+    font-size: 1.16rem;
+    line-height: 1.1;
+  }
+
+  .advertiserDashboardPage .topbar p {
+    margin-top: 8px;
+    font-size: 0.8rem;
+    line-height: 1.38;
+  }
+
+  .advertiserDashboardPage .topbarActions {
+    width: 100%;
+    min-width: 0;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+
+  .advertiserDashboardPage .topbarActions > .dailyAdsHeaderButton.uiButton {
+    justify-self: end;
+    width: 42px;
+    min-width: 42px;
+    height: 42px;
+    padding-inline: 0;
+    border-radius: 14px;
+  }
+
+  .advertiserDashboardHeaderActions {
+    display: contents;
+  }
+
+  .advertiserDashboardHeaderControl,
+  .advertiserDashboardHeaderDate {
+    max-width: none;
+  }
+
+  .advertiserDashboardControl.uiInput,
+  .advertiserDashboardControl.uiSelectTrigger,
+  .advertiserDashboardHeaderDate .uiPeriodPicker {
+    height: 42px !important;
+    max-height: 42px;
+    min-height: 42px !important;
+    border-radius: 14px !important;
+    font-size: 0.78rem !important;
+  }
+
+  .advertiserDashboardHeaderDate .uiPeriodPicker.uiPeriodPicker--foundation {
+    padding: 0 12px !important;
+  }
+
+  .advertiserDashboardFilterPanel.filterPanel {
+    padding: 10px !important;
+    border-radius: 18px !important;
+    box-shadow: 0 14px 34px -30px rgba(15, 23, 42, 0.48);
+  }
+
+  .advertiserDashboardFilterGrid.adFilterGrid,
+  .advertiserDashboardFilterGrid.adFilterGrid.csMode,
+  .advertiserDashboardFilterGridCs {
+    grid-template-columns: none !important;
+    gap: 8px !important;
+    padding-top: 0;
+  }
+
+  .advertiserDashboardSearchField {
+    grid-column: auto;
+  }
+
+  .advertiserDashboardFilterField .filterFieldLabel {
+    display: none;
+  }
+
+  .advertiserDashboardTabs {
+    margin-top: 12px;
+  }
+
+  .advertiserDashboardTabsRail.uiTabsRail {
+    width: 100%;
+    padding: 3px;
+    border-radius: 14px;
+  }
+
+  .advertiserDashboardTabsRail .uiTabsTrigger {
+    height: 36px;
+    min-height: 36px;
+    font-size: 0.76rem;
+  }
+
+  .advertiserDashboardKpiGrid.metricGrid,
+  .advertiserDashboardCsKpiGrid.metricGrid,
+  .csDashboardKpiGrid.metricGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+  }
+
+  .advertiserDashboardKpiGrid.metricGrid > .metricCard,
+  .csDashboardKpiGrid.metricGrid > .metricCard {
+    min-height: 90px !important;
+    grid-template-columns: minmax(34px, 36px) minmax(0, 1fr);
+    gap: 9px;
+    padding: 11px !important;
+    border-radius: 15px !important;
+    box-shadow: 0 12px 28px -24px rgba(15, 23, 42, 0.5) !important;
+  }
+
+  .advertiserDashboardKpiGrid.metricGrid .metricIcon,
+  .csDashboardKpiGrid.metricGrid .metricIcon {
+    width: 36px;
+    height: 36px;
+    border-radius: 12px;
+  }
+
+  .advertiserDashboardKpiGrid.metricGrid .metricCard small,
+  .csDashboardKpiGrid.metricGrid .metricCard small {
+    font-size: 0.62rem !important;
+    line-height: 1.1;
+  }
+
+  .advertiserDashboardKpiGrid.metricGrid .metricValue .text-2xl,
+  .csDashboardKpiGrid.metricGrid .metricValue .text-2xl {
+    font-size: clamp(0.88rem, 5.8cqi, 1.02rem) !important;
+  }
+
+  .advertiserDashboardKpiGrid.metricGrid .metricValue .text-xs,
+  .advertiserDashboardKpiGrid.metricGrid .metricValue span:not(.text-2xl),
+  .csDashboardKpiGrid.metricGrid .metricValue .text-xs,
+  .csDashboardKpiGrid.metricGrid .metricValue span:not(.text-2xl) {
+    font-size: 0.61rem !important;
+    line-height: 1.16;
+  }
+
+  .advertiserDashboardChartCard [data-slot="card-header"],
+  .advertiserDashboardChartCard .uiCardHeader {
+    padding: 12px 13px 5px !important;
+  }
+
+  .advertiserDashboardChartCard [data-slot="card-title"],
+  .advertiserDashboardChartCard .uiCardTitle {
+    font-size: 0.84rem !important;
+  }
+
+  .advertiserDashboardChartCanvas {
+    height: 230px !important;
+  }
+}
+
+@media (max-width: 390px) {
+  .advertiserDashboardKpiGrid.metricGrid,
+  .advertiserDashboardCsKpiGrid.metricGrid,
+  .csDashboardKpiGrid.metricGrid {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  .advertiserDashboardKpiGrid.metricGrid > .metricCard,
+  .csDashboardKpiGrid.metricGrid > .metricCard {
+    min-height: 82px !important;
+  }
+}

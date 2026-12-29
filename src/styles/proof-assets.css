@@ -1,0 +1,610 @@
+/* Proof Asset Library */
+.proofAssetFilterPanel {
+  overflow: hidden;
+}
+
+.proofAssetFilterGrid {
+  align-items: center;
+  display: grid;
+  gap: 14px;
+  grid-template-columns: minmax(280px, 1fr) minmax(210px, 240px) minmax(170px, 190px);
+}
+
+.proofAssetSearchWrap {
+  min-width: 0;
+  position: relative;
+}
+
+.proofAssetFilterControl {
+  min-height: 52px;
+}
+
+.proofAssetTablePanel {
+  overflow: hidden;
+}
+
+.proofAssetGalleryGrid {
+  display: grid;
+  gap: 18px;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  padding: 20px;
+}
+
+.proofAssetCard {
+  background: #ffffff;
+  border: 1px solid rgba(226, 232, 240, 0.88);
+  border-radius: 20px;
+  box-shadow: 0 20px 46px -36px rgba(15, 23, 42, 0.5);
+  cursor: pointer;
+  min-width: 0;
+  overflow: hidden;
+  transition:
+    background 180ms ease,
+    border-color 180ms ease,
+    box-shadow 180ms ease,
+    transform 180ms ease;
+}
+
+.proofAssetCard:hover,
+.proofAssetCard:focus-visible {
+  background: #fbfdff;
+  border-color: rgba(148, 163, 184, 0.52);
+  box-shadow: 0 24px 56px -34px rgba(15, 23, 42, 0.56);
+  outline: none;
+  transform: translateY(-2px);
+}
+
+.proofAssetImageWrap {
+  aspect-ratio: 4 / 3;
+  background: #f1f5f9;
+  border-radius: 18px 18px 0 0;
+  overflow: hidden;
+  position: relative;
+}
+
+.proofAssetImage {
+  display: block;
+  height: 100%;
+  object-fit: cover;
+  width: 100%;
+}
+
+.proofAssetImageSkeleton {
+  animation: proofAssetImagePulse 1.2s ease-in-out infinite;
+  background: linear-gradient(90deg, #eef2f7 0%, #f8fafc 48%, #e2e8f0 100%);
+  background-size: 220% 100%;
+  inset: 0;
+  opacity: 1;
+  pointer-events: none;
+  position: absolute;
+  transition: opacity 180ms ease;
+  z-index: 1;
+}
+
+.proofAssetImageSkeleton.isLoaded {
+  opacity: 0;
+}
+
+.proofAssetImageFallback {
+  align-items: center;
+  background: #f8fafc;
+  color: #94a3b8;
+  display: flex;
+  flex-direction: column;
+  font-size: 12px;
+  font-weight: 700;
+  gap: 8px;
+  height: 100%;
+  justify-content: center;
+  min-height: 180px;
+  padding: 16px;
+  position: relative;
+  text-align: center;
+  width: 100%;
+  z-index: 1;
+}
+
+.proofAssetImage,
+.proofAssetDetailImage,
+.proofAssetForwardImage {
+  opacity: 1;
+  transition: opacity 180ms ease;
+}
+
+.proofAssetImage.isLoading,
+.proofAssetDetailImage.isLoading,
+.proofAssetForwardImage.isLoading {
+  opacity: 0;
+}
+
+@keyframes proofAssetImagePulse {
+  0% {
+    background-position: 120% 0;
+  }
+
+  100% {
+    background-position: -120% 0;
+  }
+}
+
+.proofAssetImageShade {
+  background:
+    linear-gradient(180deg, rgba(15, 23, 42, 0.28), rgba(15, 23, 42, 0.02) 34%, rgba(15, 23, 42, 0.18)),
+    linear-gradient(90deg, rgba(15, 23, 42, 0.2), transparent 34%, rgba(15, 23, 42, 0.16));
+  inset: 0;
+  pointer-events: none;
+  position: absolute;
+}
+
+.proofAssetCardStatus,
+.proofAssetCardMenu {
+  position: absolute;
+  top: 12px;
+  z-index: 2;
+}
+
+.proofAssetCardStatus {
+  left: 12px;
+}
+
+.proofAssetCardMenu {
+  right: 12px;
+}
+
+.proofAssetCardMenu .iconButton {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  color: rgba(255, 255, 255, 0.92);
+  height: 32px;
+  text-shadow: 0 1px 8px rgba(15, 23, 42, 0.5);
+  width: 32px;
+}
+
+.proofAssetCardMenu .iconButton:hover,
+.proofAssetCardMenu .iconButton:focus-visible {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  color: #ffffff;
+}
+
+.proofAssetStatusPill,
+.proofAssetStatusBadge {
+  align-items: center;
+  border-radius: 999px;
+  display: inline-flex;
+  gap: 7px;
+  min-height: 28px;
+  padding: 0 11px;
+  white-space: nowrap;
+}
+
+.proofAssetStatusPill {
+  background: transparent;
+  color: #ffffff;
+  font-size: 0.74rem;
+  font-weight: 820;
+  letter-spacing: 0;
+  padding: 0;
+  text-shadow: 0 1px 8px rgba(15, 23, 42, 0.5);
+}
+
+.proofAssetCardBody {
+  padding: 15px 16px 17px;
+}
+
+.proofAssetCardTitle {
+  color: #0f172a;
+  font-size: 0.98rem;
+  font-weight: 760;
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.proofAssetCardMeta {
+  align-items: center;
+  color: #64748b;
+  display: flex;
+  font-size: 0.82rem;
+  font-weight: 600;
+  gap: 7px;
+  min-width: 0;
+}
+
+.proofAssetFormDialog.masterDataFormDialogContent,
+.proofAssetDetailDialog.masterDataFormDialogContent,
+.proofAssetForwardDialog.masterDataFormDialogContent {
+  max-height: min(90dvh, calc(100dvh - 24px));
+  width: min(calc(100vw - 48px), 1040px);
+  max-width: min(calc(100vw - 48px), 1040px);
+  overflow: hidden;
+}
+
+.proofAssetFormDialog .masterDataFormHeader,
+.proofAssetDetailDialog .masterDataFormHeader,
+.proofAssetForwardDialog .masterDataFormHeader {
+  padding: 30px 44px 24px;
+}
+
+.proofAssetManagedForm {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 0;
+  min-height: 0;
+  overflow: hidden;
+  padding-top: 0;
+}
+
+.proofAssetFormBody {
+  display: grid;
+  flex: 1 1 auto;
+  gap: 24px;
+  grid-template-columns: minmax(230px, 300px) minmax(0, 1fr);
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 28px 44px 8px;
+  -webkit-overflow-scrolling: touch;
+}
+
+.proofAssetUploadPanel {
+  align-self: start;
+  background: #f8fafc;
+  border: 1px solid rgba(226, 232, 240, 0.92);
+  border-radius: 20px;
+  display: grid;
+  gap: 13px;
+  padding: 16px;
+}
+
+.proofAssetUploadPreview {
+  aspect-ratio: 4 / 3;
+  background: #eef2f7;
+  border: 1px solid rgba(203, 213, 225, 0.78);
+  border-radius: 16px;
+  overflow: hidden;
+}
+
+.proofAssetUploadPreview img {
+  display: block;
+  height: 100%;
+  object-fit: cover;
+  width: 100%;
+}
+
+.proofAssetUploadEmpty {
+  align-items: center;
+  color: #94a3b8;
+  display: flex;
+  height: 100%;
+  justify-content: center;
+}
+
+.proofAssetUploadButton {
+  justify-content: center;
+  width: 100%;
+}
+
+.proofAssetUploadPanel p {
+  color: #64748b;
+  font-size: 0.82rem;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.proofAssetComboboxTrigger {
+  justify-content: space-between;
+  min-height: 44px;
+  text-align: left;
+}
+
+.proofAssetStatusSwitch {
+  align-items: center;
+  border: 1px solid rgba(226, 232, 240, 0.92);
+  border-radius: 16px;
+  display: flex;
+  justify-content: space-between;
+  min-height: 48px;
+  padding: 0 14px;
+}
+
+.proofAssetManagedForm .masterDataFormActions {
+  flex: 0 0 auto;
+  margin-top: 0;
+  padding: 18px 44px calc(22px + env(safe-area-inset-bottom));
+}
+
+.proofAssetDetailBody {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 28px 44px 8px;
+  -webkit-overflow-scrolling: touch;
+}
+
+.proofAssetDetailLayout {
+  display: grid;
+  gap: 24px;
+  grid-template-columns: minmax(280px, 1.15fr) minmax(280px, 0.85fr);
+}
+
+.proofAssetDetailImageFrame {
+  align-self: start;
+  background: #f8fafc;
+  border: 1px solid rgba(226, 232, 240, 0.92);
+  border-radius: 20px;
+  display: flex;
+  justify-content: center;
+  min-height: 260px;
+  overflow: hidden;
+  position: relative;
+}
+
+.proofAssetDetailImage {
+  display: block;
+  max-height: min(58vh, 620px);
+  object-fit: contain;
+  width: 100%;
+}
+
+.proofAssetDetailInfo {
+  display: grid;
+  gap: 16px;
+}
+
+.proofAssetDetailHero {
+  border: 1px solid rgba(226, 232, 240, 0.92);
+  border-radius: 20px;
+  display: grid;
+  gap: 8px;
+  padding: 18px;
+}
+
+.proofAssetStatusBadge {
+  font-size: 0.72rem;
+  font-weight: 800;
+  justify-self: start;
+}
+
+.proofAssetStatusBadge.isActive {
+  background: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  color: #047857;
+}
+
+.proofAssetStatusBadge.isInactive {
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  color: #64748b;
+}
+
+.proofAssetDetailHero h2 {
+  color: #0f172a;
+  font-size: clamp(1.15rem, 2vw, 1.55rem);
+  font-weight: 820;
+  letter-spacing: 0;
+  line-height: 1.2;
+}
+
+.proofAssetDetailHero p {
+  color: #64748b;
+  font-size: 0.86rem;
+  font-weight: 680;
+}
+
+.proofAssetDetailRows {
+  border: 1px solid rgba(226, 232, 240, 0.92);
+  border-radius: 20px;
+  overflow: hidden;
+}
+
+.proofAssetDetailRows > div {
+  align-items: start;
+  border-bottom: 1px solid rgba(226, 232, 240, 0.82);
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(112px, 0.42fr) minmax(0, 1fr);
+  padding: 14px 16px;
+}
+
+.proofAssetDetailRows > div:last-child {
+  border-bottom: 0;
+}
+
+.proofAssetDetailRows span {
+  color: #94a3b8;
+  font-size: 0.78rem;
+  font-weight: 760;
+}
+
+.proofAssetDetailRows strong {
+  color: #0f172a;
+  font-size: 0.92rem;
+  font-weight: 760;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.proofAssetDetailActions {
+  align-items: center;
+  border-top: 1px solid rgba(226, 232, 240, 0.92);
+  display: flex;
+  flex: 0 0 auto;
+  gap: 12px;
+  justify-content: flex-end;
+  padding: 18px 44px calc(22px + env(safe-area-inset-bottom));
+}
+
+.proofAssetForwardBody {
+  display: grid;
+  flex: 1 1 auto;
+  gap: 24px;
+  grid-template-columns: minmax(260px, 0.9fr) minmax(0, 1.1fr);
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 28px 44px 8px;
+  -webkit-overflow-scrolling: touch;
+}
+
+.proofAssetForwardPreview {
+  align-self: start;
+  background: #f8fafc;
+  border: 1px solid rgba(226, 232, 240, 0.92);
+  border-radius: 20px;
+  display: grid;
+  gap: 14px;
+  padding: 14px;
+}
+
+.proofAssetForwardImageFrame {
+  aspect-ratio: 4 / 3;
+  background: #eef2f7;
+  border: 1px solid rgba(203, 213, 225, 0.7);
+  border-radius: 16px;
+  overflow: hidden;
+  position: relative;
+}
+
+.proofAssetForwardImage {
+  display: block;
+  height: 100%;
+  object-fit: cover;
+  width: 100%;
+}
+
+.proofAssetForwardPreviewMeta {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.proofAssetForwardPreviewMeta strong {
+  color: #0f172a;
+  font-size: 1rem;
+  font-weight: 780;
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.proofAssetForwardPreviewMeta span,
+.proofAssetForwardTarget {
+  color: #64748b;
+  font-size: 0.86rem;
+  font-weight: 650;
+  line-height: 1.4;
+}
+
+.proofAssetForwardFields {
+  min-width: 0;
+}
+
+.proofAssetContactTrigger {
+  justify-content: space-between;
+  min-height: 44px;
+  text-align: left;
+}
+
+.proofAssetContactOption {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.proofAssetContactOption strong {
+  color: #0f172a;
+  font-size: 0.9rem;
+  font-weight: 740;
+  line-height: 1.25;
+}
+
+.proofAssetContactOption span {
+  color: #64748b;
+  font-size: 0.78rem;
+  font-weight: 620;
+  line-height: 1.25;
+}
+
+.proofAssetForwardTarget {
+  margin-top: 12px;
+}
+
+.proofAssetForwardTarget strong {
+  color: #0f172a;
+  font-weight: 780;
+}
+
+.proofAssetForwardActions {
+  align-items: center;
+  border-top: 1px solid rgba(226, 232, 240, 0.92);
+  display: flex;
+  flex: 0 0 auto;
+  gap: 12px;
+  justify-content: flex-end;
+  padding: 18px 44px calc(22px + env(safe-area-inset-bottom));
+}
+
+@media (max-width: 1080px) {
+  .proofAssetFilterGrid {
+    grid-template-columns: minmax(0, 1fr) minmax(180px, 220px);
+  }
+
+  .proofAssetFilterGrid > :first-child {
+    grid-column: 1 / -1;
+  }
+
+  .proofAssetFormBody,
+  .proofAssetDetailLayout,
+  .proofAssetForwardBody {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 720px) {
+  .proofAssetFilterGrid,
+  .proofAssetGalleryGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .proofAssetFormDialog.masterDataFormDialogContent,
+  .proofAssetDetailDialog.masterDataFormDialogContent,
+  .proofAssetForwardDialog.masterDataFormDialogContent {
+    max-height: calc(100dvh - 18px);
+    max-width: calc(100vw - 18px);
+    width: calc(100vw - 18px);
+  }
+
+  .proofAssetFormDialog .masterDataFormHeader,
+  .proofAssetDetailDialog .masterDataFormHeader,
+  .proofAssetForwardDialog .masterDataFormHeader,
+  .proofAssetFormBody,
+  .proofAssetDetailBody,
+  .proofAssetForwardBody,
+  .proofAssetManagedForm .masterDataFormActions,
+  .proofAssetDetailActions,
+  .proofAssetForwardActions {
+    padding-left: 20px;
+    padding-right: 20px;
+  }
+
+  .proofAssetDetailActions,
+  .proofAssetForwardActions,
+  .proofAssetManagedForm .masterDataFormActions {
+    align-items: stretch;
+    flex-direction: column-reverse;
+    padding-bottom: calc(20px + env(safe-area-inset-bottom));
+  }
+
+  .proofAssetDetailActions .uiButton,
+  .proofAssetForwardActions .uiButton,
+  .proofAssetManagedForm .masterDataFormActions .uiButton {
+    width: 100%;
+  }
+}

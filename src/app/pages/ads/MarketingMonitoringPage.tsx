@@ -1,3 +1,4 @@
+import '@/styles/marketing-monitoring.css';
 import React, { useState, useMemo } from 'react';
 import { useMasterData } from '@/app/pages/master-data/context';
 import { usePermissions } from '@/app/hooks/usePermissions';

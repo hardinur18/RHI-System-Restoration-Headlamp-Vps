@@ -1,3 +1,4 @@
+import '@/styles/sales-dashboards.css';
 import React, { useState, useMemo } from 'react';
 import { useMasterData } from '../master-data/context';
 import { FoundationDateRangePicker } from '../../components/ui/date-range-picker';

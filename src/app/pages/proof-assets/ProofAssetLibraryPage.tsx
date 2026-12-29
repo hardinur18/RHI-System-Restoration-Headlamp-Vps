@@ -1,3 +1,4 @@
+import '@/styles/proof-assets.css';
 import React from 'react';
 import {
   Car,

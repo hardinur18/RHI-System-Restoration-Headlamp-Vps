@@ -68,7 +68,8 @@ async function checkLogin(scenario) {
     : permissions.filter((key) => !noMobile || key !== 'teknisi.view_mobile');
   const requests = [],
     errors = [],
-    scripts = [];
+    scripts = [],
+    styles = [];
   let docs = 0;
   const orderFilters = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -102,6 +103,7 @@ async function checkLogin(scenario) {
     }
     if (path.startsWith('/assets/') || path.endsWith('.png')) {
       const ext = path.split('.').pop();
+      if (ext === 'css') styles.push(path);
       if (ext === 'js') scripts.push(path.split('/').pop());
       return req.respond({
         contentType: { css: 'text/css', js: 'text/javascript', png: 'image/png' }[ext],
@@ -181,6 +183,7 @@ async function checkLogin(scenario) {
     if (!baseline) {
       assert.equal(new URL(page.url()).pathname, '/technician/mobile');
       assert.equal(docs, 1);
+      assert(styles.length && styles.every(path => path.startsWith('/assets/index-')), styles.join(', '));
       assert(await page.$('.visitCard'));
       assert(!requests.some(k => k.includes('/road/route')));
       assert(!scripts.some((k) => /^(Dashboard-|TechnicianDashboard-|vendor-(map|charts|pdf)-)/.test(k)));

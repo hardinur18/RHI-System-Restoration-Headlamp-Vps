@@ -1,0 +1,740 @@
+/* Payroll & Gaji */
+.payrollPage {
+  max-width: min(100%, 1560px);
+}
+
+.payrollHeaderActions {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: flex-end;
+}
+
+.payrollMetricGrid.metricGrid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
+}
+
+.payrollTabs {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.payrollTabsPanel.filterPanel {
+  align-items: center;
+  display: flex;
+  gap: 16px;
+  justify-content: space-between;
+  padding: 14px;
+}
+
+.payrollTabList {
+  align-items: center;
+  background: #f8fafc;
+  border: 1px solid #e5eaf3;
+  border-radius: 18px;
+  box-shadow: none;
+  display: inline-flex;
+  gap: 8px;
+  height: auto;
+  justify-content: flex-start;
+  padding: 8px;
+  width: fit-content;
+}
+
+.payrollTabList [role='tab'] {
+  border-radius: 14px;
+  color: #64748b;
+  font-size: 0.86rem;
+  font-weight: 780;
+  min-height: 42px;
+  padding-inline: 16px;
+}
+
+.payrollTabList [role='tab'][data-state='active'] {
+  background: #fff;
+  box-shadow: 0 0 0 1px rgba(37, 99, 235, 0.16), 0 10px 28px rgba(37, 99, 235, 0.1);
+  color: #0f55bd;
+}
+
+.payrollTabsMeta {
+  align-items: center;
+  color: #64748b;
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 0.82rem;
+  font-weight: 720;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.payrollTabsMeta span {
+  background: #f8fafc;
+  border: 1px solid #e5eaf3;
+  border-radius: 999px;
+  padding: 8px 10px;
+}
+
+.payrollAccessBadge {
+  align-items: center;
+  border-radius: 999px;
+  display: inline-flex;
+  gap: 8px;
+  font-size: 0.78rem;
+  font-weight: 820;
+  padding: 8px 12px;
+}
+
+.payrollAccessBadge.isManage {
+  background: #ecfdf5;
+  border-color: #bbf7d0;
+  color: #047857;
+}
+
+.payrollAccessBadge.isView {
+  background: #eff6ff;
+  border-color: #bfdbfe;
+  color: #0f55bd;
+}
+
+.payrollTableCard {
+  overflow: hidden;
+}
+
+.payrollTableToolbar {
+  align-items: center;
+  border-bottom: 1px solid #e8eef6;
+  display: flex;
+  gap: 18px;
+  justify-content: space-between;
+  padding: 24px 28px;
+}
+
+.payrollTableToolbarActions {
+  align-items: center;
+  display: flex;
+  flex: 0 1 520px;
+  gap: 12px;
+  justify-content: flex-end;
+  min-width: 0;
+}
+
+.payrollSearchField {
+  flex: 1 1 280px;
+  max-width: 340px;
+  min-width: 220px;
+  position: relative;
+}
+
+.payrollSelectionSwitch {
+  align-items: center;
+  background: #f8fafc;
+  border: 1px solid #e5eaf3;
+  border-radius: 999px;
+  color: #526179;
+  display: inline-flex;
+  flex: 0 0 auto;
+  gap: 10px;
+  min-height: 42px;
+  padding: 0 12px;
+  white-space: nowrap;
+}
+
+.payrollSelectionSwitch span {
+  color: #475569;
+  font-size: 0.8rem;
+  font-weight: 780;
+}
+
+.payrollSelectionSwitch [data-slot='switch'] {
+  background: #dbe4f0;
+}
+
+.payrollSelectionSwitch [data-slot='switch'][data-state='checked'] {
+  background: #0f6bdc;
+}
+
+.payrollSelectionBar {
+  align-items: center;
+  background: linear-gradient(180deg, #fbfdff 0%, #f8fbff 100%);
+  border-bottom: 1px solid #e8eef6;
+  display: flex;
+  gap: 16px;
+  justify-content: space-between;
+  padding: 14px 28px;
+}
+
+.payrollSelectionBar strong,
+.payrollSelectionBar span {
+  display: block;
+}
+
+.payrollSelectionBar strong {
+  color: #0f172a;
+  font-size: 0.95rem;
+  font-weight: 820;
+  line-height: 1.25;
+}
+
+.payrollSelectionBar span {
+  color: #738197;
+  font-size: 0.78rem;
+  font-weight: 680;
+  line-height: 1.3;
+  margin-top: 2px;
+}
+
+.payrollSelectionActions {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.payrollTableToolbar > .uiButton,
+.payrollTableToolbar .uiButton {
+  min-height: 44px;
+}
+
+.payrollTableToolbar h2 {
+  color: #0f172a;
+  font-size: 1.2rem;
+  font-weight: 860;
+  letter-spacing: 0;
+  line-height: 1.2;
+}
+
+.payrollTableToolbar p {
+  color: #64748b;
+  font-size: 0.88rem;
+  font-weight: 650;
+  letter-spacing: 0;
+}
+
+.payrollDataTable.uiDataTableScroller {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  --table-cell-x: 14px;
+  --table-cell-y: 16px;
+  --table-text-max: 100%;
+}
+
+.payrollDataTable.uiDataTableScroller > table {
+  width: var(--table-min-width);
+  min-width: var(--table-min-width);
+  table-layout: fixed;
+}
+
+.payrollDataTable.uiDataTableScroller th,
+.payrollDataTable.uiDataTableScroller td,
+.payrollOrderDetailTable.uiDataTableScroller th,
+.payrollOrderDetailTable.uiDataTableScroller td {
+  vertical-align: middle;
+}
+
+.payrollDataTable.uiDataTableScroller th {
+  height: 50px;
+  padding-inline: var(--table-cell-x);
+}
+
+.payrollDataTable.uiDataTableScroller td {
+  padding-inline: var(--table-cell-x);
+}
+
+.payrollDataTable.uiDataTableScroller .tableTextStack {
+  align-content: center;
+}
+
+.payrollDataTable.uiDataTableScroller tbody td,
+.payrollDataTable.uiDataTableScroller tbody td *,
+.payrollOrderDetailTable.uiDataTableScroller tbody td,
+.payrollOrderDetailTable.uiDataTableScroller tbody td * {
+  font-weight: 560;
+  letter-spacing: 0;
+}
+
+.payrollDataTable .tableTextPrimary,
+.payrollDataTable .tableTextSecondary,
+.payrollOrderDetailTable .tableTextPrimary,
+.payrollOrderDetailTable .tableTextSecondary {
+  font-weight: inherit;
+}
+
+.payrollSelectCell {
+  padding-inline: 0 !important;
+  text-align: center;
+}
+
+.payrollSelectCell [data-slot='checkbox'] {
+  border-color: #cbd7e6;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+  display: inline-flex;
+  margin: 0 auto;
+}
+
+.payrollDataTable.uiDataTableScroller th.payrollSelectCell,
+.payrollDataTable.uiDataTableScroller td.payrollSelectCell {
+  line-height: 0;
+  text-align: center !important;
+  vertical-align: middle;
+}
+
+.payrollDataTable.uiDataTableScroller th.payrollSelectCell > *,
+.payrollDataTable.uiDataTableScroller td.payrollSelectCell > * {
+  vertical-align: middle;
+}
+
+.payrollSelectCell [data-slot='checkbox']:hover {
+  border-color: #93c5fd;
+}
+
+.payrollSelectCell [data-slot='checkbox'][data-state='checked'] {
+  background: #0f6bdc;
+  border-color: #0f6bdc;
+}
+
+.payrollSelectCell [data-slot='checkbox'] svg {
+  stroke-width: 2.4;
+}
+
+.payrollTableIndexCell {
+  color: #64748b;
+  text-align: center !important;
+}
+
+.payrollNumericHeader,
+.payrollMoneyCell {
+  text-align: right !important;
+}
+
+.payrollMoneyCell {
+  color: #475569;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700 !important;
+  white-space: nowrap;
+}
+
+.payrollMoneyCell.isPositive {
+  color: #047857;
+}
+
+.payrollMoneyCell.isNegative {
+  color: #be123c;
+}
+
+.payrollMoneyCell.isTotal {
+  color: #0f766e;
+  font-size: 1rem;
+  font-weight: 820 !important;
+}
+
+.payrollMutedText {
+  color: #64748b;
+  display: -webkit-box;
+  font-size: 0.86rem;
+  font-weight: 560;
+  line-height: 1.45;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.payrollSoftBadge {
+  background: #f8fafc;
+  border-color: #dbe4f0;
+  color: #475569;
+  font-size: 0.72rem;
+  font-weight: 720;
+}
+
+.payrollEmptyAction {
+  display: flex;
+  justify-content: center;
+  margin-top: -28px;
+  padding-bottom: 24px;
+}
+
+.payrollMonthControl {
+  align-items: center;
+  background: #f8fafc;
+  border: 1px solid #dbe4f0;
+  border-radius: 16px;
+  display: flex;
+  gap: 10px;
+  min-height: 46px;
+  padding: 0 14px;
+}
+
+.payrollMonthControl span {
+  color: #64748b;
+  font-size: 0.78rem;
+  font-weight: 760;
+}
+
+.payrollMonthControl input {
+  background: transparent;
+  border: 0;
+  color: #0f172a;
+  font-size: 0.9rem;
+  font-weight: 780;
+  outline: 0;
+  min-width: 134px;
+}
+
+.payrollEstimateToolbarActions {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: flex-end;
+  min-width: 0;
+}
+
+.payrollEstimateActions {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.payrollRunStatusBadge {
+  align-items: center;
+  border-radius: 999px;
+  display: inline-flex;
+  font-size: 0.74rem;
+  font-weight: 820;
+  gap: 6px;
+  min-height: 30px;
+  padding: 6px 10px;
+  white-space: nowrap;
+}
+
+.payrollRunStatusBadge.draft {
+  background: #f8fafc;
+  border-color: #dbe4f0;
+  color: #64748b;
+}
+
+.payrollRunStatusBadge.locked {
+  background: #eff6ff;
+  border-color: #bfdbfe;
+  color: #0f55bd;
+}
+
+.payrollRunStatusBadge.posted {
+  background: #ecfdf5;
+  border-color: #bbf7d0;
+  color: #047857;
+}
+
+.payrollEstimateMetrics.metricGrid {
+  border-bottom: 1px solid #e8eef6;
+  gap: 14px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  padding: 22px 24px 24px;
+}
+
+.payrollEstimateMetrics .metricCard {
+  background: linear-gradient(180deg, #ffffff 0%, #fbfdff 100%);
+  border-color: #dfe7f2;
+  box-shadow: 0 12px 26px rgba(15, 23, 42, 0.05);
+  min-height: 112px;
+  padding: 18px 20px;
+}
+
+.payrollEstimateMetrics .metricCard:hover {
+  box-shadow: 0 18px 38px rgba(15, 23, 42, 0.08);
+  transform: translateY(-2px);
+}
+
+.payrollEstimateMetrics .metricCard.noIcon {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.payrollEstimateMetrics .metricCard small {
+  color: #64748b;
+  font-size: 0.76rem;
+  font-weight: 780;
+}
+
+.payrollEstimateMetrics .metricValue {
+  font-size: clamp(1.02rem, 6cqi, 1.38rem);
+  margin-top: 6px;
+}
+
+.payrollEstimateMetrics .metricCard em {
+  color: #64748b;
+  font-size: 0.76rem;
+  margin-top: 8px;
+}
+
+.payrollLinkButton {
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  border-radius: 999px;
+  color: #0f55bd;
+  font-size: 0.82rem;
+  font-weight: 780;
+  min-width: 42px;
+  padding: 4px 10px;
+  transition: background 0.16s ease, border-color 0.16s ease, transform 0.16s ease;
+}
+
+.payrollLinkButton:hover {
+  background: #dbeafe;
+  border-color: #93c5fd;
+  transform: translateY(-1px);
+}
+
+.payrollSalaryDialog.masterDataFormDialogContent,
+.payrollKpiDialog.masterDataFormDialogContent,
+.payrollBulkDialog.masterDataFormDialogContent,
+.payrollOrderDetailDialog.masterDataFormDialogContent {
+  max-height: min(88vh, 980px) !important;
+}
+
+.payrollRunDetailDialog.masterDataFormDialogContent {
+  max-height: min(88vh, 1020px) !important;
+}
+
+.payrollSalaryForm,
+.payrollKpiForm,
+.payrollBulkForm {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.payrollSalaryForm .masterDataDialogBody,
+.payrollKpiForm .masterDataDialogBody,
+.payrollBulkForm .masterDataDialogBody {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+}
+
+.payrollSalaryForm .masterDataFormActions,
+.payrollKpiForm .masterDataFormActions,
+.payrollBulkForm .masterDataFormActions,
+.payrollDetailActions {
+  border-top: 1px solid #e5eaf3;
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 16px 22px;
+}
+
+.payrollInlinePanel {
+  background: #fff7ed;
+  border: 1px solid #fed7aa;
+  border-radius: 18px;
+  padding: 18px;
+}
+
+.payrollInlinePanel.isNeutral {
+  background: #f8fafc;
+  border-color: #e2e8f0;
+}
+
+.payrollDetailActions {
+  align-items: center;
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+}
+
+.payrollDetailTotal {
+  align-items: baseline;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.payrollDetailTotal span {
+  color: #64748b;
+  font-size: 0.84rem;
+  font-weight: 720;
+}
+
+.payrollDetailTotal strong {
+  color: #047857;
+  font-size: 1rem;
+  font-weight: 860;
+}
+
+.payrollRunSummaryStrip {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  margin-bottom: 14px;
+}
+
+.payrollRunSummaryStrip > div {
+  background: linear-gradient(180deg, #ffffff 0%, #fbfdff 100%);
+  border: 1px solid #e5eaf3;
+  border-radius: 14px;
+  min-width: 0;
+  padding: 12px 14px;
+}
+
+.payrollRunSummaryStrip span {
+  color: #738197;
+  display: block;
+  font-size: 0.72rem;
+  font-weight: 760;
+  line-height: 1.25;
+}
+
+.payrollRunSummaryStrip strong {
+  color: #0f172a;
+  display: block;
+  font-size: 0.92rem;
+  font-weight: 840;
+  line-height: 1.35;
+  margin-top: 5px;
+  overflow-wrap: anywhere;
+}
+
+.payrollRunDetailActions {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: flex-end;
+}
+
+@media (max-width: 900px) {
+  .payrollMetricGrid.metricGrid,
+  .payrollEstimateMetrics.metricGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .payrollHeaderActions,
+  .payrollTabsPanel {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .payrollTableToolbar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .payrollTableToolbarActions {
+    flex: 1 1 auto;
+    justify-content: space-between;
+    width: 100%;
+  }
+
+  .payrollSearchField {
+    max-width: none;
+    min-width: 0;
+  }
+
+  .payrollSelectionBar {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .payrollSelectionActions {
+    justify-content: flex-start;
+    width: 100%;
+  }
+
+  .payrollTabsMeta {
+    justify-content: flex-start;
+  }
+
+  .payrollTableToolbar {
+    align-items: stretch;
+    flex-direction: column;
+    padding: 18px;
+  }
+
+  .payrollTableToolbar .uiInput {
+    width: 100%;
+  }
+
+  .payrollTabList {
+    overflow-x: auto;
+    max-width: 100%;
+    width: 100%;
+  }
+
+  .payrollTabList [role='tab'] {
+    flex: 0 0 auto;
+  }
+
+  .payrollSalaryDialog.masterDataFormDialogContent,
+  .payrollKpiDialog.masterDataFormDialogContent,
+  .payrollBulkDialog.masterDataFormDialogContent,
+  .payrollOrderDetailDialog.masterDataFormDialogContent,
+  .payrollRunDetailDialog.masterDataFormDialogContent {
+    max-height: calc(100vh - 28px) !important;
+    max-width: calc(100vw - 28px) !important;
+    width: calc(100vw - 28px) !important;
+  }
+
+  .payrollEstimateToolbarActions,
+  .payrollEstimateActions {
+    align-items: stretch;
+    flex-direction: column;
+    width: 100%;
+  }
+
+  .payrollEstimateActions .uiButton,
+  .payrollMonthControl {
+    width: 100%;
+  }
+
+  .payrollRunSummaryStrip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .payrollMetricGrid.metricGrid,
+  .payrollEstimateMetrics.metricGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .payrollTabsMeta {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .payrollTabsMeta span {
+    text-align: left;
+  }
+
+  .payrollMonthControl {
+    justify-content: space-between;
+  }
+
+  .payrollDetailActions,
+  .payrollRunDetailActions,
+  .payrollSalaryForm .masterDataFormActions,
+  .payrollKpiForm .masterDataFormActions,
+  .payrollBulkForm .masterDataFormActions {
+    align-items: stretch;
+    flex-direction: column-reverse;
+  }
+
+  .payrollDetailActions .uiButton,
+  .payrollRunDetailActions .uiButton,
+  .payrollSalaryForm .masterDataFormActions .uiButton,
+  .payrollKpiForm .masterDataFormActions .uiButton,
+  .payrollBulkForm .masterDataFormActions .uiButton {
+    width: 100%;
+  }
+
+  .payrollRunSummaryStrip {
+    grid-template-columns: 1fr;
+  }
+}
