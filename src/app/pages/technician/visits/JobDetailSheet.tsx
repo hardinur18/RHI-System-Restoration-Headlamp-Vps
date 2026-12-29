@@ -22,6 +22,13 @@ import { VisitTimeline } from './VisitTimeline';
 import { stageOf, type Visit, type UpdateVisit, type Confirmation } from './visitModel';
 import { useJobReport } from './useJobReport';
 
+const reportCard =
+  'space-y-4 rounded-2xl border border-slate-200 bg-white px-4 pb-4 pt-2 dark:border-slate-700 dark:bg-slate-900';
+const reportHeading = 'text-[15px] font-semibold leading-5 text-slate-900 dark:text-slate-100';
+const reportHint = 'block text-[13px] leading-5 text-slate-600 dark:text-slate-300';
+const reportLabel = 'block text-[13px] font-medium leading-5 text-slate-700 dark:text-slate-200';
+const reportCancel = 'min-h-[44px] min-w-[44px] text-[13px] font-medium text-slate-600 dark:text-slate-300';
+
 export function JobDetailSheet({
   templates,
   visit,
@@ -127,36 +134,32 @@ export function JobDetailSheet({
         </div>
 
         <div className="px-6 pb-6 overflow-y-auto relative">
-          <div className="sticky top-0 bg-white dark:bg-slate-900 z-20 pb-4 pt-1 flex justify-between items-start border-b border-slate-50 dark:border-slate-800 mb-4">
-            <div>
-              <div className="flex items-center gap-1.5 mb-3">
-                <Clock className="w-4 h-4 text-slate-400" />
-                <span className="text-sm font-bold text-slate-600 font-mono tracking-tight">
-                  {order.serviceTime}
-                </span>
+          <div className="sticky top-0 z-20 flex items-center justify-between gap-3 bg-white pb-2 dark:bg-slate-900">
+            <div className="min-w-0">
+              <div className="mb-1 flex items-center gap-1.5 text-[13px] font-medium tabular-nums text-slate-600 dark:text-slate-300">
+                <Clock className="size-4" aria-hidden="true" />
+                {order.serviceTime}
               </div>
-              <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100 line-clamp-1 pr-4 mb-3">
+              <h2 className="truncate text-[17px] font-bold leading-6 text-slate-900 dark:text-slate-100">
                 {order.customerName}
               </h2>
-
-              <div className="space-y-2 mb-3">
-                <VisitContact order={order} templates={templates} />
-                <div className="flex items-center gap-2 text-sm text-slate-600">
-                  <Car className="w-4 h-4 text-blue-600" />
-                  <span className="font-medium capitalize">{order.vehicleType || '-'}</span>
-                </div>
-              </div>
-
-              <p className="text-sm text-slate-500 line-clamp-2">{order.address}</p>
             </div>
             <button
               type="button"
               onClick={handleClose}
-              className={`${mobileIconPlainButton} -mr-2 flex-shrink-0`}
+              className={`${mobileIconPlainButton} -mr-2 min-h-[44px] min-w-[44px] shrink-0`}
               aria-label="Tutup detail pekerjaan"
             >
-              <X className="w-5 h-5 text-slate-500" />
+              <X className="size-5" />
             </button>
+          </div>
+          <div className="mb-4 space-y-2 border-b border-slate-100 pb-4 dark:border-slate-800">
+            <VisitContact order={order} templates={templates} />
+            <div className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
+              <Car className="size-4 shrink-0 text-blue-600" />
+              <span className="font-medium capitalize">{order.vehicleType || '-'}</span>
+            </div>
+            <p className="text-sm text-slate-500 line-clamp-2">{order.address}</p>
           </div>
 
           {!showBeforeUpload && !isEditing && <VisitTimeline status={status} />}
@@ -206,102 +209,84 @@ export function JobDetailSheet({
                 disabled={isLoading}
               >
                 <MapPin className="w-4 h-4 mr-2" />
-                {isLoading ? 'Menyimpan...' : 'SAMPAI & MULAI KERJA'}
+                {isLoading ? 'Menyimpan...' : 'Sampai & mulai kerja'}
               </Button>
             )}
 
             {status === 'otw' && showBeforeUpload && (
-              <div className="space-y-4 border border-slate-100 dark:border-slate-800 rounded-xl p-4 bg-slate-50 dark:bg-slate-800/50 animate-in fade-in slide-in-from-bottom-4">
-                <div className="flex items-center justify-between">
-                  <h3 className="font-bold text-sm text-slate-900 dark:text-slate-100">
-                    Upload Foto Sebelum Pengerjaan
-                  </h3>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="min-h-11 text-xs text-slate-600 hover:text-slate-600"
-                    onClick={handleClose}
-                  >
-                    Batal
-                  </Button>
+              <div className={reportCard}>
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className={reportHeading}>Foto sebelum kerja</h3>
+                    <button type="button" className={reportCancel} onClick={handleClose} disabled={busy}>
+                      Batal
+                    </button>
+                  </div>
+                  <span className={reportHint}>Ambil 1–2 foto kondisi kendaraan.</span>
                 </div>
-                <p className="text-xs text-slate-500">
-                  Ambil foto kondisi kendaraan/unit sebelum dikerjakan. Maksimal 2 foto.
-                </p>
-
                 <VisitPhotos
                   photos={beforePhotos}
                   setPhotos={setBeforePhotos}
                   busy={busy}
                   setPreparing={setPreparing}
                 />
-
-                <Button
-                  className="w-full h-11 font-bold bg-blue-600 hover:bg-blue-700 text-white rounded-xl shadow-lg shadow-blue-200"
-                  onClick={handleStartWork}
-                  disabled={busy || beforePhotos.filter(Boolean).length === 0}
-                >
-                  {isUploading ? 'Mengupload...' : 'MULAI PENGERJAAN'}
+                <Button fullWidth onClick={handleStartWork} disabled={busy || !beforePhotos.some(Boolean)}>
+                  {isUploading ? 'Mengunggah foto…' : 'Mulai pengerjaan'}
                 </Button>
               </div>
             )}
 
             {(status === 'working' || isEditing) && (
-              <div className="space-y-4 border border-slate-100 rounded-xl p-4 bg-slate-50">
-                <div className="flex flex-wrap gap-2 justify-between items-center">
-                  <h3 className="font-bold text-sm text-slate-900">
-                    {isEditing ? 'Ubah Foto Bukti' : 'Penyelesaian Pekerjaan'}
-                  </h3>
-                  {!isEditing && (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="min-h-11 text-xs text-red-700 hover:text-red-600 hover:bg-red-50 px-2"
-                      disabled={busy}
-                      onClick={() => setIsIssueModalOpen(true)}
-                    >
-                      <AlertTriangle className="w-3 h-3 mr-1" />
-                      Lapor Kendala
-                    </Button>
-                  )}
-                  {isEditing && (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="min-h-11 text-xs text-slate-600 hover:text-slate-600"
-                      disabled={busy}
-                      onClick={cancelEditing}
-                    >
-                      Batal
-                    </Button>
-                  )}
+              <div className={reportCard}>
+                <div>
+                  <div className="flex flex-wrap items-center justify-between gap-x-2">
+                    <h3 className={reportHeading}>{isEditing ? 'Ubah foto bukti' : 'Foto hasil kerja'}</h3>
+                    {isEditing ? (
+                      <button type="button" className={reportCancel} disabled={busy} onClick={cancelEditing}>
+                        Batal
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        className="inline-flex min-h-[44px] items-center gap-1.5 text-[13px] font-medium text-red-700 dark:text-red-300"
+                        disabled={busy}
+                        onClick={() => setIsIssueModalOpen(true)}
+                      >
+                        <AlertTriangle className="size-4" aria-hidden="true" />
+                        Lapor kendala
+                      </button>
+                    )}
+                  </div>
+                  <span className={reportHint}>
+                    {isEditing ? 'Hapus foto yang ingin diganti. Simpan 2 foto.' : 'Ambil 2 foto setelah pengerjaan.'}
+                  </span>
                 </div>
-
-                <div className="space-y-2">
-                  <label className="text-xs font-medium text-slate-700">Bukti Foto (Minimal 2)</label>
-                  <VisitPhotos
-                    photos={afterPhotos}
-                    setPhotos={setAfterPhotos}
-                    busy={busy}
-                    setPreparing={setPreparing}
-                  />
-                </div>
+                <VisitPhotos
+                  photos={afterPhotos}
+                  setPhotos={setAfterPhotos}
+                  busy={busy}
+                  setPreparing={setPreparing}
+                />
 
                 {!isEditing && (
                   <>
                     <div className="space-y-2">
-                      <label className="text-xs font-medium text-slate-700">Catatan Teknisi (Opsional)</label>
+                      <label className={reportLabel} htmlFor="visit-report-note">Catatan teknisi (opsional)</label>
                       <textarea
-                        className="w-full text-xs p-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-100 min-h-[80px]"
-                        placeholder="Contoh: Pekerjaan selesai, AC dingin normal."
+                        id="visit-report-note"
+                        className="w-full text-[16px] p-3 rounded-xl border border-slate-200 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 min-h-[80px] dark:border-slate-700"
+                        placeholder="Tambahkan catatan pengerjaan"
                         value={note}
                         onChange={(e) => setNote(e.target.value)}
                       />
                     </div>
 
                     <div className="space-y-2">
-                      <label className="text-xs font-medium text-slate-700">Tanda Tangan Customer</label>
-                      <div
+                      <span className={reportLabel}>Tanda tangan pelanggan</span>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        aria-label={signature ? 'Ubah tanda tangan' : 'Buat tanda tangan'}
                         className="w-full h-24 rounded-xl border border-slate-200 bg-white flex items-center justify-center cursor-pointer hover:border-blue-300 transition-colors overflow-hidden relative"
                         onClick={() => {
                           if (!busy) setShowSignaturePad(true);
@@ -314,31 +299,32 @@ export function JobDetailSheet({
                             className="w-full h-full object-contain p-2"
                           />
                         ) : (
-                          <div className="flex flex-col items-center text-slate-400">
+                          <span className="flex flex-col items-center text-slate-600">
                             <PenTool className="w-5 h-5 mb-1" />
-                            <span className="text-[10px]">Ketuk untuk Tanda Tangan</span>
-                          </div>
+                            <span className="text-[13px] font-medium">Ketuk untuk tanda tangan</span>
+                          </span>
                         )}
-                      </div>
+                      </button>
                     </div>
 
                     <Button
-                      className="w-full h-11 font-bold bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl shadow-lg shadow-emerald-100"
+                      variant="success"
+                      fullWidth
                       onClick={handleFinishWork}
                       disabled={busy || afterPhotos.filter(Boolean).length < 2 || !signature}
                     >
-                      {isUploading ? 'Mengupload & Menyimpan...' : 'SELESAI & AJUKAN QC'}
+                      {isUploading ? 'Menyimpan laporan…' : 'Selesai & ajukan QC'}
                     </Button>
                   </>
                 )}
 
                 {isEditing && (
                   <Button
-                    className="w-full h-11 font-bold bg-blue-600 hover:bg-blue-700 text-white rounded-xl shadow-lg shadow-blue-100 mt-2"
+                    fullWidth
                     onClick={handleSaveEditedPhotos}
                     disabled={busy || afterPhotos.filter(Boolean).length < 2}
                   >
-                    {isUploading ? 'Menyimpan Perubahan...' : 'SIMPAN PERUBAHAN'}
+                    {isUploading ? 'Menyimpan…' : 'Simpan perubahan'}
                   </Button>
                 )}
               </div>

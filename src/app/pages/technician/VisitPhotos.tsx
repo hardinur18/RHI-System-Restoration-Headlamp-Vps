@@ -1,5 +1,5 @@
 import { useEffect, useState, type Dispatch, type SetStateAction } from 'react';
-import { Camera, Trash2 } from 'lucide-react';
+import { Camera, Image as ImageIcon, Trash2 } from 'lucide-react';
 
 export type VisitPhoto = { file: File; url?: never } | { url: string; file?: never };
 
@@ -71,34 +71,68 @@ export function VisitPhotos({ photos, setPhotos, busy, setPreparing }: {
     }
   }
 
+  const available = [0, 1].find(index => !photos[index]);
+
+  function picker(index: number, source: 'camera' | 'gallery') {
+    const camera = source === 'camera';
+    return (
+      <input
+        type="file"
+        accept="image/*"
+        capture={camera ? 'environment' : undefined}
+        aria-label={camera ? `Ambil foto ${index + 1} dengan kamera` : 'Pilih dari galeri'}
+        className="sr-only"
+        disabled={busy}
+        onChange={event => {
+          const input = event.currentTarget;
+          const file = input.files?.[0];
+          // The same gallery input can serve both slots, including a retry of the same file.
+          input.value = '';
+          if (file) void select(file, index);
+        }}
+      />
+    );
+  }
+
   return (
-    <div className="grid grid-cols-2 gap-3">
-      {[0, 1].map(index => (
-        <div key={index} className="aspect-square relative group">
-          {photos[index] ? (
-            <>
-              <PhotoPreview photo={photos[index]} label={`Foto ${index + 1}`} />
-              <button type="button" disabled={busy} aria-label={`Hapus foto ${index + 1}`}
-                className="absolute top-1 right-1 bg-black/50 text-white p-2 rounded-full hover:bg-red-500"
-                onClick={() => setPhotos(prev => prev.filter((photo, i) => photo && i !== index))}>
-                <Trash2 className="w-4 h-4" />
-              </button>
-            </>
-          ) : (
-            <label className="w-full h-full rounded-xl border-2 border-dashed border-slate-300 flex flex-col items-center justify-center cursor-pointer hover:bg-white hover:border-blue-400 bg-white/50">
-              <Camera className="w-6 h-6 text-slate-300 mb-2" />
-              <span className="text-[10px] font-bold text-slate-500" role="status">
-                {pending === index ? 'Menyiapkan foto…' : `Foto ${index + 1}`}
-              </span>
-              <input type="file" accept="image/*" className="hidden" disabled={busy}
-                onChange={event => {
-                  const file = event.target.files?.[0];
-                  if (file) void select(file, index);
-                }} />
-            </label>
-          )}
-        </div>
-      ))}
+    <div className="space-y-2" aria-busy={pending !== null}>
+      <div className="grid grid-cols-2 gap-3">
+        {[0, 1].map(index => (
+          <div key={index} className="relative min-w-0 h-[clamp(104px,30vw,152px)]">
+            {photos[index] ? (
+              <>
+                <PhotoPreview photo={photos[index]} label={`Foto ${index + 1}`} />
+                <button
+                  type="button"
+                  disabled={busy}
+                  aria-label={`Hapus foto ${index + 1}`}
+                  className="absolute top-0 right-0 grid size-[44px] place-items-center rounded-xl focus-visible:ring-2 focus-visible:ring-blue-500"
+                  onClick={() => setPhotos(prev => prev.filter((photo, i) => photo && i !== index))}
+                >
+                  <span className="rounded-full bg-slate-950/75 p-2 text-white">
+                    <Trash2 className="size-4" aria-hidden="true" />
+                  </span>
+                </button>
+              </>
+            ) : (
+              <label className="flex h-full cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-blue-300 bg-blue-50/60 px-1 text-center text-blue-700 focus-within:ring-2 focus-within:ring-blue-500 active:bg-blue-100 dark:border-blue-700 dark:bg-blue-950/40 dark:text-blue-200">
+                <Camera className="size-6" aria-hidden="true" />
+                <span className="text-[13px] leading-5 font-semibold" role="status">
+                  {pending === index ? 'Menyiapkan foto…' : `Ambil foto ${index + 1}`}
+                </span>
+                {picker(index, 'camera')}
+              </label>
+            )}
+          </div>
+        ))}
+      </div>
+      {available !== undefined && (
+        <label className="flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white text-[13px] leading-5 font-medium text-slate-700 focus-within:ring-2 focus-within:ring-blue-500 active:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
+          <ImageIcon className="size-4" aria-hidden="true" />
+          Pilih dari galeri
+          {picker(available, 'gallery')}
+        </label>
+      )}
     </div>
   );
 }

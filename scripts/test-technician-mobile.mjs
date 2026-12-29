@@ -119,14 +119,17 @@ const click = async (text) => {
     el.click();
   }, text);
 };
-const photo = async () => {
-  await page.evaluate(() => {
-    const input = document.querySelector('input[type=file]:not(:disabled)');
+const cameraInput = 'input[type=file][capture="environment"]:not(:disabled)';
+const galleryInput = 'input[type=file]:not([capture]):not(:disabled)';
+const photo = async (selector = cameraInput) => {
+  await page.evaluate((selector) => {
+    const input = document.querySelector(selector);
+    if (input?.accept !== 'image/*') throw Error('Expected an image picker: ' + selector);
     const data = new DataTransfer();
     data.items.add(window.photo);
     input.files = data.files;
     input.dispatchEvent(new Event('change', { bubbles: true }));
-  });
+  }, selector);
   await page.waitForFunction(() => !document.body.textContent.includes('Menyiapkan foto'));
 };
 try {
@@ -274,7 +277,33 @@ try {
   await click('TERJADWAL');
   await click('OTW JALAN');
   await click('Ya, Lanjutkan');
-  await click('SAMPAI & MULAI KERJA');
+  await click('Sampai & mulai kerja');
+  await wait('Ambil foto 1');
+  // The detail sheet slides into place. Wait for stable tap coordinates on throttled devices.
+  await page.$eval('.technicianMobileDetailSheet', async (sheet) => {
+    await Promise.all(sheet.getAnimations().map(animation => animation.finished));
+  });
+  assert.equal((await page.$$(cameraInput)).length, 2);
+  assert.equal((await page.$$(galleryInput)).length, 1);
+  // Verify real taps open the picker and cancelling leaves the form untouched.
+  for (const [name, capture] of [
+    ['Ambil foto 1 dengan kamera', 'environment'],
+    ['Ambil foto 2 dengan kamera', 'environment'],
+    ['Pilih dari galeri', null],
+  ]) {
+    const label = `label:has(input[aria-label="${name}"])`;
+    const control = await page.$eval(label, (el) => ({
+      height: el.getBoundingClientRect().height,
+      capture: el.control.getAttribute('capture'),
+    }));
+    assert.equal(control.capture, capture);
+    assert(control.height >= 44, name);
+    const [picker] = await Promise.all([page.waitForFileChooser(), page.tap(label)]);
+    await picker.cancel();
+  }
+  assert(await page.evaluate(() =>
+    [...document.querySelectorAll('button')].some(b => b.textContent === 'Mulai pengerjaan' && b.disabled),
+  ));
   await page.evaluate(async () => {
     const canvas = document.createElement('canvas');
     canvas.width = 3000;
@@ -290,18 +319,24 @@ try {
     const jpeg = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.98));
     window.photo = new File([jpeg], 'test.jpg', { type: jpeg.type });
   });
-  await photo();
+  await photo('[aria-label="Ambil foto 2 dengan kamera"]');
+  await page.waitForSelector('img[alt="Foto 2"]');
+  await photo(galleryInput);
+  assert.equal((await page.$$('input[type=file]')).length, 0);
+  await page.click('[aria-label="Hapus foto 2"]');
+  await page.waitForSelector(galleryInput);
+  console.log('PASS camera slots, picker cancellation, gallery fallback, two-photo limit and removal');
   assert(await page.evaluate(() => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }))));
   const before = await page.evaluate(() => window.reads.length);
   await page.evaluate(() => {
     window.dispatchEvent(new Event('online'));
     window.noAck = true;
   });
-  await click('MULAI PENGERJAAN');
+  await click('Mulai pengerjaan');
   await page.waitForFunction(() => window.uploads.length === 1);
   await page.waitForFunction(() =>
     [...document.querySelectorAll('button')].some(
-      (b) => b.textContent.includes('MULAI PENGERJAAN') && !b.disabled,
+      (b) => b.textContent.includes('Mulai pengerjaan') && !b.disabled,
     ),
   );
   assert.equal(await page.evaluate(() => window.removed.length), 0);
@@ -310,17 +345,18 @@ try {
     window.noAck = false;
     window.failSave = true;
   });
-  await click('MULAI PENGERJAAN');
+  await click('Mulai pengerjaan');
   await page.waitForFunction(() => window.removed.length === 1);
   assert.equal(await page.evaluate(() => document.querySelectorAll('img[alt="Foto 1"]').length), 1);
   await page.evaluate(() => {
     window.failSave = false;
   });
-  await click('MULAI PENGERJAAN');
-  await wait('Bukti Foto (Minimal 2)');
+  await click('Mulai pengerjaan');
+  await wait('Ambil 2 foto setelah pengerjaan.');
   await photo();
-  await photo();
-  await click('Ketuk untuk Tanda Tangan');
+  await photo(galleryInput);
+  assert.equal((await page.$$('input[type=file]')).length, 0);
+  await click('Ketuk untuk tanda tangan');
   await page.waitForSelector('canvas');
   const pad = await page.$eval('canvas', (c) => c.getBoundingClientRect().toJSON());
   await page.mouse.move(pad.x + 25, pad.y + 50);
@@ -329,7 +365,7 @@ try {
   await page.mouse.up();
   await click('Simpan');
   await page.waitForSelector('img[alt=Signature]');
-  await click('SELESAI & AJUKAN QC');
+  await click('Selesai & ajukan QC');
   await wait('Edit Foto Bukti');
   await page.waitForFunction(() => window.urls.size === 0);
   const result = await page.evaluate(() => ({
@@ -360,14 +396,14 @@ try {
   await page.evaluate(() => {
     window.failSave = true;
   });
-  await click('SIMPAN PERUBAHAN');
+  await click('Simpan perubahan');
   await page.waitForFunction(() => window.removed.includes('test-7'));
   assert.deepEqual(await page.evaluate(() => window.removed), ['test-2', 'test-7']);
   assert.deepEqual(await page.evaluate(() => window.saved.at(-1)), original);
   await page.evaluate(() => {
     window.failSave = false;
   });
-  await click('SIMPAN PERUBAHAN');
+  await click('Simpan perubahan');
   await wait('Edit Foto Bukti');
   await page.waitForFunction(() => window.urls.size === 0);
   assert.deepEqual(await page.evaluate(() => window.removed), ['test-2', 'test-7', 'test-4']);

@@ -154,7 +154,7 @@ export default defineConfig({
           if (!normalizedId.includes('node_modules')) return undefined
 
           // Keep commonly shared field icons in one request on slow mobile networks.
-          if (/\/lucide-react\/dist\/esm\/icons\/(car|camera|chevron-left|chevron-up|circle-check|clock|map-pin|message-circle|navigation|pen|trash-2)\.js$/.test(normalizedId)) return 'technician-icons'
+          if (/\/lucide-react\/dist\/esm\/icons\/(car|camera|chevron-left|chevron-up|circle-check|clock|image|map-pin|message-circle|navigation|pen|trash-2)\.js$/.test(normalizedId)) return 'technician-icons'
 
           // Shared icon helpers must not be captured by the drawer/menu chunk:
           // every login icon would otherwise eagerly download that whole group.
