@@ -168,6 +168,7 @@ export interface ProspectBooking {
 }
 
 export interface Order {
+  revision?: number;
   id: string; // Id order
   leadDate?: string; // Tanggal Leads
   customerName: string; // Nama Lengkap Client

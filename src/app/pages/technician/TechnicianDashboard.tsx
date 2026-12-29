@@ -129,7 +129,7 @@ export function TechnicianDashboard({ userId }: { userId?: string }) {
       const orderDate = (order.serviceDate || '').slice(0, 10);
       return Boolean(orderDate) && orderDate >= rangeParams.from && orderDate <= rangeParams.to;
     });
-    const activeScopedOrders = scopedOrders.filter((order) => !['cancelled', 'batal'].includes(order.status));
+    const activeScopedOrders = scopedOrders.filter((order) => !['cancelled', 'batal', 'reschedule'].includes(order.status));
     const unassignedOrders = activeScopedOrders.filter((order) => !order.technicianId);
     const inactiveTechnicianOrders = activeScopedOrders.filter((order) =>
       Boolean(order.technicianId) && !activeTechnicianIds.has(order.technicianId || ''),
@@ -154,12 +154,12 @@ export function TechnicianDashboard({ userId }: { userId?: string }) {
 
   // Stats Calculation
   const stats = useMemo(() => {
-    const completed = myOrders.filter(o => ['done', 'completed', 'teknisi_completed'].includes(o.status));
+    const completed = myOrders.filter(o => ['done', 'completed'].includes(o.status));
     const cancelled = myOrders.filter(o => ['cancelled', 'batal'].includes(o.status));
     const issues = myOrders.filter(o => o.notes?.toLowerCase().includes('kendala'));
 
     const scheduled = myOrders.filter(o =>
-      ['pending', 'waiting', 'reschedule', 'processing', 'working', 'otw', 'qc'].includes(o.status)
+      ['pending', 'waiting', 'processing', 'working', 'otw', 'qc', 'teknisi_completed'].includes(o.status)
     );
 
     const completedUnits = completed.reduce((acc, o) => acc + (o.units || 1), 0);
@@ -202,9 +202,9 @@ export function TechnicianDashboard({ userId }: { userId?: string }) {
       const dayStr = format(day, 'yyyy-MM-dd');
       const dayOrders = ordersByDay.get(dayStr) ?? [];
 
-      const selesai = dayOrders.filter(o => ['done', 'completed', 'teknisi_completed'].includes(o.status)).length;
-      const terjadwal = dayOrders.filter(o => ['pending', 'waiting', 'reschedule'].includes(o.status)).length;
-      const proses = dayOrders.filter(o => ['processing', 'working', 'otw', 'qc'].includes(o.status)).length;
+      const selesai = dayOrders.filter(o => ['done', 'completed'].includes(o.status)).length;
+      const terjadwal = dayOrders.filter(o => ['pending', 'waiting'].includes(o.status)).length;
+      const proses = dayOrders.filter(o => ['processing', 'working', 'otw', 'qc', 'teknisi_completed'].includes(o.status)).length;
       const batal = dayOrders.filter(o => ['cancelled', 'batal'].includes(o.status)).length;
 
       return {
@@ -223,9 +223,11 @@ export function TechnicianDashboard({ userId }: { userId?: string }) {
     const counts: Record<string, number> = {};
     myOrders.forEach(o => {
       let s: string = o.status;
-      if (['done', 'completed', 'teknisi_completed'].includes(s)) s = 'Selesai';
+      if (['done', 'completed'].includes(s)) s = 'Selesai';
       else if (['pending', 'waiting'].includes(s)) s = 'Terjadwal';
       else if (['processing', 'working', 'otw'].includes(s)) s = 'Proses';
+      else if (['qc','teknisi_completed'].includes(s)) s = 'Menunggu QC';
+      else if (s === 'reschedule') s = 'Jadwal Ulang';
       else if (['cancelled', 'batal'].includes(s)) s = 'Batal';
       else s = 'Lainnya';
 
@@ -250,8 +252,8 @@ export function TechnicianDashboard({ userId }: { userId?: string }) {
         scheduled: dayOrders.filter(o => ['pending', 'waiting'].includes(o.status)).length,
         otw: dayOrders.filter(o => ['otw'].includes(o.effectiveStatus || o.status)).length,
         working: dayOrders.filter(o => ['working', 'processing'].includes(o.effectiveStatus || o.status)).length,
-        qc: dayOrders.filter(o => ['qc'].includes(o.effectiveStatus || o.status)).length,
-        done: dayOrders.filter(o => ['done', 'completed', 'teknisi_completed'].includes(o.status)).length,
+        qc: dayOrders.filter(o => ['qc', 'teknisi_completed'].includes(o.effectiveStatus || o.status)).length,
+        done: dayOrders.filter(o => ['done', 'completed'].includes(o.status)).length,
         cancelled: dayOrders.filter(o => ['cancelled', 'batal'].includes(o.status)).length,
       };
     });

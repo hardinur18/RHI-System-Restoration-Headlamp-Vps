@@ -143,7 +143,7 @@ export const OrderForm: React.FC<OrderFormProps> = ({ isOpen, onClose, initialDa
   const canEditOrderInfo = hasPermission('order.edit') || (!initialData && canCreateOrder);
   const canAssignTechnician = hasPermission('order.assign_technician') || canEditOrderInfo;
   const canEditOrderStatus = hasPermission('order.status.edit') || canEditOrderInfo;
-  const canMarkOrderDone = hasPermission('order.status.mark_done') || isOwnerLikeUser;
+
   const canEditPaymentType = hasPermission('order.payment.edit_type') || canEditOrderInfo;
   const canEditPaymentStatus = hasPermission('order.payment.edit_status');
   const canValidatePayment = canEditPaymentStatus || hasPermission('finance.manage') || isOwnerLikeUser;
@@ -1591,7 +1591,7 @@ export const OrderForm: React.FC<OrderFormProps> = ({ isOpen, onClose, initialDa
       if (initialData) {
         const patch = buildOrderFormPatch(initialData, sanitizedData);
         savedOrder = Object.keys(patch).length > 0
-          ? await updateOrderPatch(initialData.id, patch, { silent: true, skipFreshScheduleValidation: true })
+          ? await updateOrderPatch(initialData.id, patch, { expectedRevision: initialData.revision, silent: true, skipFreshScheduleValidation: true })
           : initialData;
         toast.success('Pesanan berhasil diperbarui');
         if (currentUser) {
@@ -2272,15 +2272,15 @@ export const OrderForm: React.FC<OrderFormProps> = ({ isOpen, onClose, initialDa
                   <Select 
                     value={formData.status} 
                     onValueChange={handleStatusChange}
-                    disabled={!canEdit('status')}
+                    disabled={!canEdit('status') || ['qc','teknisi_completed'].includes(initialData?.status || '')}
                   >
                     <SelectTrigger><SelectValue placeholder="Pilih Status" /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="pending">Terjadwal</SelectItem>
                       <SelectItem value="otw">Otw Jalan</SelectItem>
                       <SelectItem value="working">Pengerjaan</SelectItem>
-                      <SelectItem value="qc">Menunggu QC</SelectItem>
-                      <SelectItem value="done" disabled={!canMarkOrderDone}>Selesai</SelectItem>
+                      {['qc','teknisi_completed'].includes(initialData?.status || '') && <SelectItem value={initialData!.status} disabled>Menunggu QC</SelectItem>}
+                      {initialData?.status === 'done' && <SelectItem value="done" disabled>Selesai</SelectItem>}
                       <SelectItem value="reschedule">Jadwal Ulang</SelectItem>
                       <SelectItem value="cancelled">Batal</SelectItem>
                     </SelectContent>

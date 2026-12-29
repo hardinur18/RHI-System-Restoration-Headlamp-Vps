@@ -145,7 +145,10 @@ export function ImportPreviewModal({ isOpen, onClose, onConfirm, initialData }: 
   };
 
   const handleSubmit = async () => {
-    // Validation
+    if (data.some(order => ['done', 'qc', 'teknisi_completed'].includes(order.status))) {
+      toast.error('Impor tidak dapat menetapkan QC atau Selesai. Periksa status pesanan di pratinjau.');
+      return;
+    }
     const invalidCount = getInvalidCount();
     
     if (invalidCount > 0) {
@@ -253,7 +256,7 @@ export function ImportPreviewModal({ isOpen, onClose, onConfirm, initialData }: 
                     <SelectContent>
                       <SelectItem value="pending">Terjadwal</SelectItem>
                       <SelectItem value="processing">Proses</SelectItem>
-                      <SelectItem value="done">Selesai</SelectItem>
+                      <SelectItem value="done" disabled>Selesai · khusus QC PIC</SelectItem>
                       <SelectItem value="cancelled">Batal</SelectItem>
                       <SelectItem value="reschedule">Reschedule</SelectItem>
                     </SelectContent>
@@ -634,7 +637,7 @@ export function ImportPreviewModal({ isOpen, onClose, onConfirm, initialData }: 
                         <SelectContent>
                           <SelectItem value="pending">Terjadwal</SelectItem>
                           <SelectItem value="processing">Proses</SelectItem>
-                          <SelectItem value="done">Selesai</SelectItem>
+                          <SelectItem value="done" disabled>Selesai · khusus QC PIC</SelectItem>
                           <SelectItem value="reschedule">Reschedule</SelectItem>
                           <SelectItem value="cancelled">Batal</SelectItem>
                         </SelectContent>

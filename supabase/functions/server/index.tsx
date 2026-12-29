@@ -1,3 +1,4 @@
+import { isInProgress } from '../../../src/app/data/visitPolicy.ts';
 import { Hono } from "npm:hono";
 import { cors } from "npm:hono/cors";
 import { logger } from "npm:hono/logger";
@@ -4388,6 +4389,18 @@ app.get("/make-server-f781cd00/mobile/technician-orders/:userId", async (c) => {
   }
   
   try {
+    c.header('Cache-Control', 'private, no-store');
+    const unreadChanges = () => supabase.from('rhi_visit_changes')
+      .select('id,order_id,kind,visit_date,visit_time')
+      .eq('technician_id', userId).eq('urgent', true).is('acknowledged_at', null).order('created_at');
+    if (dateStr && c.req.query('sync') === '1') {
+      const [rows, alerts] = await Promise.all([
+        supabase.from('orders').select('id,revision').eq('technician_id',userId).eq('service_date',dateStr),
+        unreadChanges(),
+      ]);
+      if (rows.error || alerts.error) return c.json({error:'Sinkronisasi belum tersedia.'},503);
+      return c.json({ revisions: rows.data, alerts: alerts.data });
+    }
     // 2. Fetch Orders directly from SQL Table
     let query = supabase
         .from('orders')
@@ -4447,6 +4460,10 @@ app.get("/make-server-f781cd00/mobile/technician-orders/:userId", async (c) => {
         leadId: o.lead_id,
     }));
 
+    if (dateStr && c.req.query('inbox') === '1') {
+      const alerts = await unreadChanges();
+      return c.json({orders:normalizedOrders, alerts:alerts.error ? null : alerts.data});
+    }
     return c.json(normalizedOrders);
   } catch (err: any) {
     console.error("Endpoint Error:", err);
@@ -4467,6 +4484,12 @@ app.post("/make-server-f781cd00/shifts", async (c) => {
         return c.json({ error: "Forbidden" }, 403);
     }
     
+    if (data.status === 'completed') {
+      const jobs = await supabase.from('orders').select('status,payload,photos')
+        .eq('technician_id',userId).eq('service_date',date);
+      if (jobs.error) return c.json({error:'Jadwal tidak dapat diperiksa.'},503);
+      if (jobs.data?.some(isInProgress)) return c.json({error:'Masih ada kunjungan berjalan.'},409);
+    }
     const key = `shift:${userId}:${date}`;
     await kv.set(key, data);
     

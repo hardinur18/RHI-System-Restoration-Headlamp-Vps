@@ -1,3 +1,4 @@
+import { visitStatus } from '../../../src/app/data/visitPolicy.ts';
 import type { Hono } from 'npm:hono';
 import type { PermissionKey } from '../../../src/app/data/permissions.ts';
 import type { RequesterAccessContext } from './requester_access.ts';
@@ -87,6 +88,42 @@ export function registerOperationalWrites(app: Hono, deps: Dependencies) {
     return c.json(data);
   });
 
+  app.post('/make-server-f781cd00/mobile/visit-changes/:id/ack', async (c) => {
+    const { requester, response } = await deps.requireAuthorizedRequester(c, ['teknisi.view_mobile']);
+    if (!requester) return response;
+    const { data, error } = await deps.supabase
+      .from('rhi_visit_changes')
+      .update({ acknowledged_at: new Date().toISOString() })
+      .eq('id', c.req.param('id'))
+      .eq('technician_id', requester.authUser.id)
+      .eq('urgent', true)
+      .is('acknowledged_at', null)
+      .select('id')
+      .maybeSingle();
+    if (error) return c.json({ error: 'Konfirmasi gagal disimpan.' }, 503);
+    return c.json({ acknowledged: !!data });
+  });
+
+  app.get('/make-server-f781cd00/operations/visit-changes', async (c) => {
+    const { requester, response } = await deps.requireAuthorizedRequester(c, ['order.view']);
+    if (!requester) return response;
+    if (
+      !requester.profile?.role ||
+      requester.profile.id !== requester.authUser.id ||
+      requester.role !== 'Admin PIC'
+    )
+      return c.json({ error: 'Khusus PIC.' }, 403);
+    c.header('Cache-Control', 'private, no-store');
+    const { data, error } = await deps.supabase
+      .from('rhi_visit_changes')
+      .select('id,order_id,kind,technician_id,created_at,visit_date,visit_time')
+      .eq('urgent', true)
+      .is('acknowledged_at', null)
+      .order('created_at');
+    if (error) return c.json({ error: 'Daftar konfirmasi belum tersedia.' }, 503);
+    return c.json({ pending: data, now: Date.now() });
+  });
+
   app.post('/make-server-f781cd00/mobile/visit-status', async (c) => {
     const { requester, response } = await deps.requireAuthorizedRequester(c, ['teknisi.view_mobile']);
     if (!requester) return response;
@@ -137,10 +174,10 @@ export function registerOperationalWrites(app: Hono, deps: Dependencies) {
 
 export function visitPatch(row: any, input: any, now: string) {
   const { status, report = {}, location } = input;
-  const current = row.status === 'processing' ? row.payload?.technicianStatus || 'working' : row.status;
+  const current = visitStatus(row);
   const allowed: Record<string, string[]> = {
     pending: ['otw'],
-    otw: ['working'],
+    otw: ['otw', 'working', 'reschedule'],
     working: ['working', 'qc', 'reschedule'],
     qc: ['qc'],
   };
@@ -154,18 +191,23 @@ export function visitPatch(row: any, input: any, now: string) {
     location && Number.isFinite(location.lat) && Number.isFinite(location.lng)
       ? { lat: location.lat, lng: location.lng }
       : null;
-  if (status === 'otw') patch.start_travel_at = now;
-  if (current === 'otw') {
-    if (!links(report.beforePhotos, 1)) return;
+  if (status === 'otw' && current === 'pending') patch.start_travel_at = now;
+  if (current === 'otw' && status === 'working') {
+    if (!links(report.beforePhotos, 1) || report.beforePhotos.length > 2) return;
     patch.photos = { ...photos, before: report.beforePhotos };
     patch.start_work_at = payload.startedAt = now;
     payload.startLocation = point;
   }
-  if (current === 'working' && status !== 'qc' && (typeof report.notes !== 'string' || !report.notes.trim()))
+  if (
+    (status === 'reschedule' || (current === status && status !== 'qc')) &&
+    (typeof report.notes !== 'string' || !report.notes.trim())
+  )
     return;
   if (status === 'qc') {
-    if (!links(report.afterPhotos, 2)) return;
+    if (!links(report.afterPhotos, 2) || report.afterPhotos.length !== 2) return;
     photos.after = report.afterPhotos;
+    if (current === 'qc' && payload.qcReview?.decision === 'correction')
+      payload.qcReview = { ...payload.qcReview, decision: 'resubmitted', resubmittedAt: now };
     if (current !== 'qc') {
       if (typeof report.signature !== 'string' || !report.signature) return;
       photos.signature = [report.signature];
@@ -181,7 +223,10 @@ export function visitPatch(row: any, input: any, now: string) {
   if (typeof report.notes === 'string' && report.notes.trim()) {
     patch.notes = (row.notes ? row.notes + '\n\n[Teknisi]: ' : '') + report.notes;
     payload.completionNotes = report.notes;
-    if (status === 'reschedule') patch.cancel_reason_note = report.notes;
+    if (status === 'reschedule') {
+      patch.cancel_reason_note = report.notes;
+      payload.deferredByTechnicianAt = now;
+    }
   }
   return patch;
 }

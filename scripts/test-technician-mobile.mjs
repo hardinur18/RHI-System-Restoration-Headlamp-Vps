@@ -59,11 +59,19 @@ const { outputFiles } = await build({
       import React from 'react';
       import {createRoot} from 'react-dom/client';
       import {TeknisiMobile} from './src/app/pages/TeknisiMobile';
+      import {PendingVisitChanges} from './src/app/pages/orders/PendingVisitChanges';
+      import {OrderPhotoViewerDialog} from './src/app/pages/orders/OrderPhotoViewerDialog';
       import {TechnicianDashboard} from './src/app/pages/technician/TechnicianDashboard';
-      import {routeSections} from './src/app/pages/technician/visits/visitModel';
-      window.routeSections = routeSections;
+      import {routeSections,buildItinerary} from './src/app/pages/technician/visits/visitModel';
+      window.routeSections = routeSections; window.buildItinerary = buildItinerary;
       const root = createRoot(document.getElementById('root'));
       window.renderVisits = () => root.render(<TeknisiMobile />);
+      window.renderPending = () => root.render(<PendingVisitChanges users={[{id:'tech-a',name:'Teknisi uji'}]} />);
+      window.renderQc = (pic, revision = 5) => root.render(<OrderPhotoViewerDialog
+        order={{ id:'A', status:'qc', customerName:'Order uji', revision, paymentStatus:'UNPAID' }}
+        tab="before" expandedTabs={{}} uploadedFiles={[]} onClose={()=>{}}
+        onReview={pic ? (order,decision,note) => window.review = [order.revision,decision,note] : undefined}
+      />);
       window.renderDashboard = () => root.render(<TechnicianDashboard />);
       window.renderVisits();
     `,
@@ -156,6 +164,19 @@ try {
     Object.defineProperty(navigator, 'geolocation', { value: null });
     window.open = () => null;
     window.fetch = async (url, init) => {
+      if (url === '/operations/visit-changes') {
+        return Response.json({
+          now: Date.now(),
+          pending: window.acknowledged ? [] : [{
+            id: 'a', technician_id: 'tech-a', order_id: 'D', kind: 'cancelled',
+            created_at: new Date(Date.now() - 300001).toISOString(),
+          }],
+        });
+      }
+      if (url === '/mobile/visit-changes/cancel/ack') {
+        window.alerts = [];
+        return Response.json({ acknowledged: true });
+      }
       if (url === '/mobile/visit-status') {
         const { status, report, id, revision } = JSON.parse(init.body);
         if (window.noAck) throw Error('offline');
@@ -176,6 +197,10 @@ try {
         return Response.json(null, { status: window.failAttendance ? 503 : 200 });
       if (!url.startsWith('/mobile/technician-orders/tech-a?date=')) throw Error('Unexpected URL');
       if (window.failRead) return Response.json({}, { status: 503 });
+      if (window.jobs) {
+        if (url.includes('sync=1')) return Response.json({ revisions: window.jobs, alerts: window.alerts });
+        return Response.json({ orders: window.jobs, alerts: window.alerts });
+      }
       return Response.json([
         {
           id: 'example',
@@ -183,6 +208,7 @@ try {
           revision: 0,
           serviceTime: '09:00',
           status: 'pending',
+          ...window.saved.at(-1),
           customerName: window.changed || 'Kunjungan ' + url.split('=')[1],
           address: 'Test',
         },
@@ -281,7 +307,7 @@ try {
   await wait('Ambil foto 1');
   // The detail sheet slides into place. Wait for stable tap coordinates on throttled devices.
   await page.$eval('.technicianMobileDetailSheet', async (sheet) => {
-    await Promise.all(sheet.getAnimations().map(animation => animation.finished));
+    await Promise.all(sheet.getAnimations().map((animation) => animation.finished));
   });
   assert.equal((await page.$$(cameraInput)).length, 2);
   assert.equal((await page.$$(galleryInput)).length, 1);
@@ -301,9 +327,13 @@ try {
     const [picker] = await Promise.all([page.waitForFileChooser(), page.tap(label)]);
     await picker.cancel();
   }
-  assert(await page.evaluate(() =>
-    [...document.querySelectorAll('button')].some(b => b.textContent === 'Mulai pengerjaan' && b.disabled),
-  ));
+  assert(
+    await page.evaluate(() =>
+      [...document.querySelectorAll('button')].some(
+        (b) => b.textContent === 'Mulai pengerjaan' && b.disabled,
+      ),
+    ),
+  );
   await page.evaluate(async () => {
     const canvas = document.createElement('canvas');
     canvas.width = 3000;
@@ -340,7 +370,7 @@ try {
     ),
   );
   assert.equal(await page.evaluate(() => window.removed.length), 0);
-  assert.equal(await page.evaluate(() => window.reads.length), before);
+  assert((await page.evaluate(() => window.reads.length)) > before);
   await page.evaluate(() => {
     window.noAck = false;
     window.failSave = true;
@@ -365,7 +395,7 @@ try {
   await page.mouse.up();
   await click('Simpan');
   await page.waitForSelector('img[alt=Signature]');
-  await click('Selesai & ajukan QC');
+  await click('Kirim untuk QC');
   await wait('Edit Foto Bukti');
   await page.waitForFunction(() => window.urls.size === 0);
   const result = await page.evaluate(() => ({
@@ -413,6 +443,85 @@ try {
     signature: ['test-6'],
   });
   console.log('PASS photo replacement rollback, retry, and original order coordinates');
+  await page.click('[aria-label="Tutup detail pekerjaan"]');
+  await page.waitForFunction(() => !document.querySelector('.technicianMobileDetailSheet'));
+  const route = await page.evaluate(() => {
+    window.jobs = ['done', 'reschedule', 'cancelled', 'otw', 'pending'].map((status, i) => ({
+      id: 'ABCDE'[i],
+      serviceTime: ['08:00', '10:00', '12:00', '15:00', '17:00'][i],
+      technicianId: 'tech-a',
+      status,
+      revision: 4,
+      customerName: 'Lokasi ' + 'ABCDE'[i],
+      address: 'Tujuan ' + i,
+      mapsUrl: 'https://example.invalid/' + i,
+    }));
+    window.alerts = [];
+    window.dispatchEvent(new Event('rhi:visit-change'));
+    return window.buildItinerary(window.jobs).map((v) => [v.order.id, v.orderIndex, v.order.serviceTime]);
+  });
+  assert.deepEqual(route, [
+    ['A', 1, '08:00'],
+    ['D', 2, '15:00'],
+    ['E', 3, '17:00'],
+  ]);
+  await wait('Lokasi D');
+  await click('DI PERJALANAN');
+  await click('Sampai & mulai kerja');
+  await photo();
+  await page.waitForSelector('img[alt="Foto 1"]');
+  await page.evaluate(() => {
+    window.jobs[3].status = 'cancelled';
+    window.jobs[3].revision++;
+    window.alerts = [{ id: 'cancel', kind: 'cancelled', order_id: 'D', visit_time: '15:00' }];
+    window.dispatchEvent(new Event('rhi:visit-change'));
+  });
+  await wait('Kunjungan berubah atau keluar dari jadwal');
+  await wait('Saya mengerti');
+  assert(await page.$('img[alt="Foto 1"]'));
+  assert(
+    await page.evaluate(() =>
+      [...document.querySelectorAll('button')].some(
+        (el) => el.textContent.includes('Mulai pengerjaan') && el.matches(':disabled'),
+      ),
+    ),
+  );
+  await click('Saya mengerti');
+  await page.waitForFunction(() => !document.body.textContent.includes('Saya mengerti'));
+  await click('Kembali ke jadwal');
+  await click('Keluar & Hapus');
+  await wait('2 Lokasi');
+  assert(!(await page.evaluate(() => document.body.textContent.includes('Lokasi D'))));
+  await page.evaluate(() => {
+    window.open = () => ({
+      close() {
+        window.closedTab = true;
+      },
+      location: {
+        replace() {
+          window.navigated = true;
+        },
+      },
+    });
+    window.jobs[4].status = 'reschedule';
+    window.jobs[4].revision++;
+    [...document.querySelectorAll('button')].find((b) => b.textContent.includes('Tujuan 4')).click();
+  });
+  await page.waitForFunction(() => window.closedTab);
+  assert(!(await page.evaluate(() => window.navigated)));
+  await page.evaluate(() => {
+    window.jobs[4].status = 'qc';
+    window.jobs[4].revision++;
+    window.dispatchEvent(new Event('online'));
+  });
+  await wait('MENUNGGU QC');
+  await click('SELESAI SHIFT');
+  await click('Selesaikan Shift');
+  await wait('Tercatat:');
+  await page.waitForFunction(() => !document.body.textContent.includes('SELESAI SHIFT'));
+  console.log(
+    'PASS route renumbering, live cancellation with draft, acknowledgement, stale Maps and shift with open QC',
+  );
   await page.evaluate(() => window.renderDashboard());
   await wait('Grafik Status Harian');
   await page.waitForSelector('.technicianDashboardChartCard');
@@ -424,6 +533,42 @@ try {
   await page.waitForFunction(() => document.querySelectorAll('.recharts-wrapper').length === 2);
   assert.deepEqual(errors, []);
   console.log('PASS deferred dashboard charts');
+  await page.evaluate(() => window.renderQc(false));
+  await wait('Dokumentasi Pekerjaan');
+  assert(!(await page.$('[aria-label="Catatan perbaikan"]')));
+  await page.evaluate(() => window.renderQc(true));
+  await wait('Setujui & selesaikan');
+  const approveDisabled = () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll('button')]
+        .find((b) => b.textContent.includes('Setujui & selesaikan'))
+        .matches(':disabled'),
+    );
+  assert(await approveDisabled());
+  await page.type('[aria-label="Catatan perbaikan"]', 'Foto buram');
+  await click('Minta perbaikan');
+  assert.deepEqual(await page.evaluate(() => window.review), [5, 'correct', 'Foto buram']);
+  await page.click('.orderPhotoDialog input[type=checkbox]');
+  assert(await approveDisabled());
+  await page.evaluate(() => window.renderQc(true, 6));
+  await page.waitForFunction(() => !document.querySelector('.orderPhotoDialog input[type=checkbox]').checked);
+  assert(await approveDisabled());
+  await page.click('.orderPhotoDialog input[type=checkbox]');
+  assert(!(await approveDisabled()));
+  await click('Setujui & selesaikan');
+  assert.deepEqual(await page.evaluate(() => window.review), [6, 'approve', '']);
+  assert.deepEqual(errors, []);
+  console.log('PASS PIC review UI, correction, revision reset and explicit approval');
+  await page.evaluate(() => window.renderPending());
+  await wait('Teknisi uji');
+  await wait('Hubungi teknisi');
+  await page.evaluate(() => {
+    window.acknowledged = true;
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await page.waitForFunction(() => !document.body.textContent.includes('Hubungi teknisi'));
+  assert.deepEqual(errors, []);
+  console.log('PASS five-minute PIC reminder and acknowledgement refresh');
 } catch (e) {
   console.log(await page.evaluate(() => document.body.innerText.slice(-540)));
   throw e;

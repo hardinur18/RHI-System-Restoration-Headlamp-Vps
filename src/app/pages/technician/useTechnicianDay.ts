@@ -1,3 +1,6 @@
+import { toast } from 'sonner';
+import type { VisitChange } from './visitChanges';
+import { describeScheduleDelta } from './visits/visitModel';
 import { useEffect, useState, useRef } from 'react';
 import { getSessionApiHeaders } from '@/app/services/internal/sessionApiHeaders';
 import { buildRhiApiUrl } from '@/app/services/internal/rhiApiBaseUrl';
@@ -21,7 +24,7 @@ const idle: TechnicianShift = {
   endLocation: null,
 };
 
-export function useTechnicianDay(userId: string, date: string, editing: boolean) {
+export function useTechnicianDay(userId: string, date: string) {
   const [shift, setShift] = useState(idle);
   const [orders, setOrders] = useState<TechnicianOrder[]>([]);
   const [attempt, setAttempt] = useState(0);
@@ -30,7 +33,11 @@ export function useTechnicianDay(userId: string, date: string, editing: boolean)
   const [attendance, setAttendance] = useState<LoadState>('loading');
   const [stale, setStale] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
-  const manualRefresh = useRef<() => void>(() => {});
+  const manualRefresh = useRef<() => Promise<TechnicianOrder[] | undefined>>(async () => undefined);
+  const [alerts, setAlerts] = useState<VisitChange[]>([]);
+  const latest = useRef(orders);
+  latest.current = orders;
+  const mutation = useRef(0);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -54,7 +61,7 @@ export function useTechnicianDay(userId: string, date: string, editing: boolean)
     async function read(path: string) {
       const auth = await headers;
       if (signal.aborted) return;
-      const response = await fetch(buildRhiApiUrl(path), { headers: auth, signal });
+      const response = await fetch(buildRhiApiUrl(path), { headers: auth, signal, cache: 'no-store' });
       if (!response.ok) throw new Error('Data tidak dapat dimuat');
       return response.json();
     }
@@ -72,11 +79,13 @@ export function useTechnicianDay(userId: string, date: string, editing: boolean)
         if (!signal.aborted) setAttendance('error');
       });
 
-    const visitsRequest = read(`/mobile/technician-orders/${userId}?date=${date}`)
+    const visitsRequest = read(`/mobile/technician-orders/${userId}?date=${date}&inbox=1`)
       .then((data) => {
         if (signal.aborted) return;
-        if (!Array.isArray(data)) throw new Error('Jadwal tidak lengkap');
-        setOrders(data);
+        const rows = Array.isArray(data) ? data : data?.orders;
+        if (!Array.isArray(rows)) throw new Error('Jadwal tidak lengkap');
+        if (Array.isArray(data.alerts)) setAlerts(data.alerts);
+        setOrders(rows);
         setLoad('ready');
       })
       .catch(() => {
@@ -90,54 +99,130 @@ export function useTechnicianDay(userId: string, date: string, editing: boolean)
     };
   }, [userId, date, attempt]);
 
-  // Never replace an open job or an unsaved report on resume.
+  // Keep the itinerary live even when a detail sheet owns an unsaved report.
   useEffect(() => {
-    if (editing || saving || load !== 'ready' || loadedDate !== date || !userId) return;
+    if (load !== 'ready' || loadedDate !== date || !userId) return;
     let active: AbortController | undefined;
-    let timer: number | undefined;
     let disposed = false;
-    async function reload(manual = false) {
-      if (disposed || active || (!manual && document.hidden)) return;
+    let queued = false;
+    const url = '/mobile/technician-orders/' + userId + '?date=' + date;
+
+    async function reload(full = false): Promise<TechnicianOrder[] | undefined> {
+      if (disposed) return;
+      if (active && !full) {
+        queued = true;
+        return;
+      }
+      active?.abort();
       const ctrl = new AbortController();
       active = ctrl;
-      setRefreshing(true);
-      timer = window.setTimeout(() => ctrl.abort(), 15000);
+      if (full) setRefreshing(true);
+      const timer = window.setTimeout(() => ctrl.abort(), 15000);
+      const version = mutation.current;
       try {
         const headers = await getSessionApiHeaders();
-        const result = await fetch(buildRhiApiUrl('/mobile/technician-orders/' + userId + '?date=' + date), {
-          headers,
-          signal: ctrl.signal,
-        });
-        if (!result.ok) throw Error();
-        const rows = await result.json();
-        if (!Array.isArray(rows)) throw Error();
-        if (!disposed) {
-          setOrders(rows);
-          setStale(false);
+        const read = async (suffix: string) => {
+          const result = await fetch(buildRhiApiUrl(url + suffix), {
+            headers,
+            signal: ctrl.signal,
+            cache: 'no-store',
+          });
+          if (!result.ok) throw Error();
+          return result.json();
+        };
+        if (!full) {
+          const snapshot = await read('&sync=1').catch(() => null);
+          if (disposed || active !== ctrl) return;
+          if (ctrl.signal.aborted) throw Error();
+          if (Array.isArray(snapshot?.alerts)) setAlerts(snapshot.alerts);
+          if (Array.isArray(snapshot?.revisions)) {
+            const ids = new Map<string, number>(
+              snapshot.revisions.map((r: TechnicianOrder) => [r.id, r.revision]),
+            );
+            const previous = latest.current;
+            if (
+              ids.size === previous.length &&
+              previous.every((o) => ids.has(o.id) && ids.get(o.id) === o.revision)
+            ) {
+              setStale(false);
+              return previous;
+            }
+          }
         }
+        const data = await read('&inbox=1');
+        if (disposed || ctrl.signal.aborted || active !== ctrl) return;
+        if (version !== mutation.current) {
+          queued = true;
+          return;
+        }
+        const rows = Array.isArray(data) ? data : data?.orders;
+        if (!Array.isArray(rows)) throw Error();
+        if (Array.isArray(data.alerts)) setAlerts(data.alerts);
+        const message = describeScheduleDelta(latest.current, rows);
+        if (message) toast.info(message, { duration: 6500 });
+        setOrders(rows);
+        setStale(false);
+        return rows;
       } catch {
-        if (!disposed) setStale(true);
+        if (!disposed && active === ctrl) setStale(true);
       } finally {
         clearTimeout(timer);
-        active = undefined;
-        if (!disposed) setRefreshing(false);
+        if (!disposed && active === ctrl) {
+          active = undefined;
+          setRefreshing(false);
+          if (queued) {
+            queued = false;
+            void reload();
+          }
+        }
       }
     }
-    const refresh = () => void reload();
-    manualRefresh.current = () => void reload(true);
-    const interval = window.setInterval(refresh, 60000);
-    document.addEventListener('visibilitychange', refresh);
-    window.addEventListener('online', refresh);
+    const refresh = () => {
+      if (!document.hidden) void reload();
+    };
+    const resume = () => {
+      if (!document.hidden) void reload(true);
+    };
+    const wake = () => void reload();
+    const offline = () => setStale(true);
+    manualRefresh.current = () => reload(true);
+    const interval = window.setInterval(refresh, 30000);
+    document.addEventListener('visibilitychange', resume);
+    window.addEventListener('online', resume);
+    window.addEventListener('pageshow', resume);
+    window.addEventListener('offline', offline);
+    window.addEventListener('rhi:visit-change', wake);
     return () => {
       disposed = true;
       active?.abort();
-      clearTimeout(timer);
       clearInterval(interval);
       setRefreshing(false);
-      document.removeEventListener('visibilitychange', refresh);
-      window.removeEventListener('online', refresh);
+      document.removeEventListener('visibilitychange', resume);
+      window.removeEventListener('online', resume);
+      window.removeEventListener('pageshow', resume);
+      window.removeEventListener('offline', offline);
+      window.removeEventListener('rhi:visit-change', wake);
     };
-  }, [date, loadedDate, userId, editing, saving, load]);
+  }, [date, loadedDate, userId, load]);
+
+  async function acknowledge(id: string) {
+    const headers = await getSessionApiHeaders();
+    const response = await fetch(buildRhiApiUrl('/mobile/visit-changes/' + id + '/ack'), {
+      method: 'POST',
+      headers,
+      signal: AbortSignal.timeout(15000),
+    });
+    if (!response.ok) throw Error();
+    setAlerts((prev) => prev.filter((item) => item.id !== id));
+    void manualRefresh.current();
+  }
+
+  function applySaved(updated: TechnicianOrder) {
+    mutation.current++;
+    setOrders((prev) =>
+      prev.map((o) => (o.id === updated.id && o.revision < updated.revision ? updated : o)),
+    );
+  }
 
   async function saveShift(status: 'active' | 'completed') {
     setSaving(true);
@@ -155,6 +240,7 @@ export function useTechnicianDay(userId: string, date: string, editing: boolean)
         headers,
         body: JSON.stringify({ userId, date, data: next }),
       });
+      if (result.status === 409) throw new Error('shift-conflict');
       if (!result.ok) throw new Error('Gagal menyimpan absensi');
       setShift(next);
     } finally {
@@ -169,7 +255,9 @@ export function useTechnicianDay(userId: string, date: string, editing: boolean)
 
   return {
     orders: loadedDate === date ? orders : [],
-    setOrders,
+    applySaved,
+    alerts,
+    acknowledge,
     shift,
     saveShift,
     retry,

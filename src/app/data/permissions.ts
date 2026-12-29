@@ -19,7 +19,7 @@ export const PERMISSIONS = definePermissions([
   { key: 'order.delete', label: 'Hapus Pesanan', group: 'Pesanan' },
   { key: 'order.view_details', label: 'Lihat Detail Modal', group: 'Pesanan' },
   { key: 'order.status.edit', label: 'Ubah Status Order', group: 'Pesanan Status' },
-  { key: 'order.status.mark_done', label: 'Ubah Status ke Selesai', group: 'Pesanan Status', description: 'Izin untuk menandai pesanan sebagai Selesai/Done' },
+  { key: 'order.status.mark_done', label: 'Ubah Status ke Selesai', group: 'Pesanan Status', description: 'Khusus Admin PIC setelah pemeriksaan QC' },
   { key: 'order.status.edit_completed', label: 'Ubah Status (Jika Selesai)', group: 'Pesanan Status', description: 'Izin mengubah status pada pesanan yang sudah Selesai/Done' },
   { key: 'order.payment.view', label: 'Lihat Kolom Pembayaran', group: 'Pesanan Pembayaran' },
   { key: 'order.payment.edit_type', label: 'Ubah Metode Bayar', group: 'Pesanan Pembayaran', description: 'Transfer Bank / QRIS / Cash' },
@@ -189,7 +189,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<Role, PermissionKey[]> = {
   'Finance': [
     'dashboard.view', 'dashboard.view_owner', 'dashboard.view_advertiser', 'dashboard.view_financial',
     'leads.view',
-    'order.view', 'order.view_details', 'order.payment.view', 'order.payment.edit_status', 'order.payment.edit_type', 'order.status.edit', 'order.status.mark_done', 'map.view_route', 'customer.contact.view', 'staff.contact.view',
+    'order.view', 'order.view_details', 'order.payment.view', 'order.payment.edit_status', 'order.payment.edit_type', 'order.status.edit', 'map.view_route', 'customer.contact.view', 'staff.contact.view',
     'daily_report.view',
     'payroll.view', 'payroll.manage',
     'finance.view', 'operational_expenses.view', 'operational_expenses.create', 'operational_expenses.edit', 'operational_expenses.delete', 'operational_expenses.review', 'operational_expenses.export', 'debts.view', 'finance_report.view', 'finance.manage',

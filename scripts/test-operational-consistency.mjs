@@ -1,3 +1,6 @@
+import { build } from 'esbuild';
+import { orderWrite } from '../supabase/functions/server/order_policy.ts';
+import { isInProgress } from '../src/app/data/visitPolicy.ts';
 // A disposable, in-memory PostgreSQL instance. Never uses a connection string.
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
@@ -43,8 +46,8 @@ try {
   let verified = true;
   registerOperationalWrites(
     {
-      get: (_, fn) => {
-        getHealth = fn;
+      get: (path, fn) => {
+        if (path.endsWith('/backup-health')) getHealth = fn;
       },
       post: () => {},
     },
@@ -208,6 +211,168 @@ try {
   console.log(
     'PASS booking rollback, create, concurrent edit, cancellation, grants, revision and technician report',
   );
+
+  const actor = {
+    role: 'Admin PIC',
+    profile: { role: 'Admin PIC', id: 'pic' },
+    authUser: { id: 'pic' },
+    permissions: new Set(['order.status.edit', 'order.status.mark_done']),
+  };
+  const review = { revision: 4, qcReview: { decision: 'approve' } };
+  const submitted = { ...qc, revision: 4 };
+  for (const role of ['CS', 'Teknisi', 'Owner', 'Super Admin', 'Finance']) {
+    assert.equal(orderWrite(submitted, review, { ...actor, role }).code, 403);
+    assert.equal(orderWrite(submitted, { status: 'done', revision: 4 }, { ...actor, role }).code, 403);
+  }
+  assert.equal(orderWrite(null, { status: 'done' }, actor).code, 403);
+  assert.equal(
+    orderWrite(null, { status: 'processing', payload: { technicianStatus: 'completed' } }, actor).code,
+    403,
+  );
+  assert.equal(orderWrite(null, { status: 'pending', photos: { _status: 'done' } }, actor).code, 403);
+  assert.equal(orderWrite({ ...submitted, status: 'pending' }, review, actor).code, 409);
+  assert.equal(orderWrite(submitted, { ...review, revision: 3 }, actor).code, 409);
+  assert.equal(orderWrite(submitted, review, actor).patch.status, 'done');
+  assert.equal(orderWrite({ ...submitted, status: 'teknisi_completed' }, review, actor).patch.status, 'done');
+  assert.equal(
+    orderWrite({ ...submitted, status: 'done' }, { payment_status: 'paid' }, actor).patch.payment_status,
+    'paid',
+  );
+  const correction = orderWrite(
+    submitted,
+    { revision: 4, qcReview: { decision: 'correct', note: 'Foto buram' } },
+    actor,
+  ).patch;
+  assert.equal(correction.status, 'qc');
+  assert.equal(
+    visitPatch(correction, { status: 'qc', report: { afterPhotos: ['a', 'b'] } }, now).payload.qcReview
+      .decision,
+    'resubmitted',
+  );
+  assert.equal(visitPatch(submitted, { status: 'done' }, now), undefined);
+  assert.equal(visitPatch({ status: 'otw' }, { status: 'reschedule' }, now), undefined);
+  assert.equal(
+    visitPatch({ status: 'otw' }, { status: 'reschedule', report: { notes: 'Banjir' } }, now).status,
+    'reschedule',
+  );
+  for (const status of ['qc', 'teknisi_completed', 'pending', 'cancelled', 'reschedule', 'done'])
+    assert.equal(isInProgress({ status }), false);
+  for (const status of ['otw', 'working', 'processing']) assert.equal(isInProgress({ status }), true);
+  console.log('PASS PIC-only review, corrections, shift eligibility and OTW deferral');
+  const { outputFiles } = await build({
+    entryPoints: ['supabase/functions/server/app_data_routes.tsx'],
+    bundle: true,
+    write: false,
+    platform: 'node',
+    format: 'esm',
+  });
+  const { registerAppDataRoutes } = await import(
+    'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64')
+  );
+  let saveOrder,
+    createOrder,
+    acting = actor,
+    race = false;
+  const app = {
+    get() {},
+    delete() {},
+    post(_, handler) {
+      createOrder = handler;
+    },
+    put(_, handler) {
+      saveOrder = handler;
+    },
+  };
+  let dbOrder = submitted;
+  registerAppDataRoutes(app, {
+    requireAuthorizedRequester: async () => ({ requester: acting }),
+    logActivity: async () => {},
+    runBackgroundTask() {},
+    getHttpErrorStatus: () => 500,
+    supabase: {
+      from: () => {
+        let changes;
+        const match = {};
+        return {
+          select() {
+            return this;
+          },
+          eq(key, value) {
+            match[key] = value;
+            return this;
+          },
+          update(data) {
+            changes = data;
+            return this;
+          },
+          async single() {
+            assert.equal(match.id, 'A');
+            if (!changes) return { data: dbOrder };
+            if (race || match.revision !== String(dbOrder.revision)) return { error: { code: 'PGRST116' } };
+            dbOrder = { ...dbOrder, ...changes, revision: dbOrder.revision + 1 };
+            return { data: dbOrder };
+          },
+        };
+      },
+    },
+  });
+  const requestOrder = (body) => ({
+    ...context,
+    req: { param: (key) => (key === 'type' ? 'orders' : 'A'), json: async () => body },
+  });
+  assert.equal((await createOrder(requestOrder({ status: 'done' }))).status, 403);
+  acting = { ...actor, role: 'CS' };
+  assert.equal((await saveOrder(requestOrder(review))).status, 403);
+  acting = actor;
+  race = true;
+  assert.equal((await saveOrder(requestOrder(review))).status, 409);
+  race = false;
+  assert.equal((await saveOrder(requestOrder(review))).data.row.status, 'done');
+  assert.equal((await saveOrder(requestOrder(review))).status, 409);
+  console.log('PASS registered order endpoints, competing edit and stale review');
+  await db.exec(`
+    alter table profiles add role text, add status text;
+    insert into profiles values ('00000000-0000-0000-0000-000000000001','Admin PIC','active');
+    create schema auth;
+    create function auth.uid() returns uuid language sql as 'select null::uuid';
+    alter table orders add technician_id text, add service_date date, add service_time time,
+      add address text, add maps_url text, add lat numeric, add lng numeric, add payload jsonb, add photos jsonb;
+  `);
+  for (let i = 0; i < 2; i++) await migration('202612291400_visit_changes');
+  await db.exec(`
+    insert into orders (id,status,technician_id,service_date,service_time)
+      values ('a','pending','tech1','2026-12-29','08:00'),('b','pending','tech1','2026-12-29','10:00');
+    update orders set status='otw' where id='a';
+    update orders set technician_id='tech2' where id='a';
+    update orders set status='cancelled' where id='b';
+  `);
+  const pending = 'select technician_id,kind from rhi_visit_changes where urgent and acknowledged_at is null';
+  assert.deepEqual((await db.query(pending)).rows, [{ technician_id: 'tech1', kind: 'reassigned' }]);
+  assert.equal(
+    (
+      await row(
+        "select count(*)::int as n from rhi_visit_changes where technician_id='tech2' and kind='assigned'",
+      )
+    ).n,
+    1,
+  );
+  await db.exec("update rhi_visit_changes set acknowledged_at=now() where technician_id='tech1' and urgent");
+  assert.equal((await db.query(pending)).rows.length, 0);
+  await db.exec("update orders set status='reschedule' where id='a'");
+  assert.equal((await row(pending)).kind, 'reschedule');
+  await db.exec("delete from orders where id='b'");
+  await db.exec("insert into orders(id,status) values ('review','qc')");
+  await assert.rejects(db.exec("update orders set status='done' where id='review'"), /PIC/);
+  await assert.rejects(db.exec("insert into orders(id,status) values ('new','done')"), /PIC/);
+  await db.exec(`update orders set status='done', payload='{"qcReview":{"decision":"approved","by":"00000000-0000-0000-0000-000000000001"}}'
+    where id='review'; update orders set address='edited' where id='review'`);
+  assert.equal((await row("select status from orders where id='review'")).status, 'done');
+  assert.equal(
+    orderWrite({ technician_id: 'a', revision: 1, status: 'otw' }, { technician_id: 'b', revision: 1 }, actor)
+      .patch.status,
+    'pending',
+  );
+  console.log('PASS notification migration, reassignment, acknowledgement and reschedule');
 } finally {
   await db.close();
 }

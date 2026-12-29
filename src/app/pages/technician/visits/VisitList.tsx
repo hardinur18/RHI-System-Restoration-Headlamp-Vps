@@ -1,3 +1,4 @@
+import type { VisitChange } from '../visitChanges';
 import {
   Navigation,
   X,
@@ -16,15 +17,15 @@ import type { Visit } from './visitModel';
 const statusConfig = (s: string) => {
   switch (s) {
     case 'otw':
-      return { label: 'OTW JALAN', color: 'bg-blue-600 hover:bg-blue-700 text-white', icon: Navigation };
+      return { label: 'DI PERJALANAN', color: 'bg-blue-600 hover:bg-blue-700 text-white', icon: Navigation };
     case 'working':
     case 'processing':
       return { label: 'PENGERJAAN', color: 'bg-blue-600 hover:bg-blue-700 text-white', icon: MapPin };
+    case 'teknisi_completed':
     case 'qc':
       return { label: 'MENUNGGU QC', color: 'bg-yellow-500 hover:bg-yellow-600 text-white', icon: Clock };
     case 'done':
     case 'completed':
-    case 'teknisi_completed':
       return {
         label: 'SELESAI',
         color: 'bg-emerald-600 hover:bg-emerald-700 text-white',
@@ -53,6 +54,8 @@ export function VisitList({
   disabled,
   checkShiftActive,
   onSelect,
+  onOpenMap,
+  alerts,
 }: {
   templates: WATemplate[];
   visits: Visit[];
@@ -60,6 +63,8 @@ export function VisitList({
   disabled: boolean;
   checkShiftActive: () => boolean;
   onSelect: (id: string) => void;
+  onOpenMap: (order: Visit['order']) => void;
+  alerts: VisitChange[];
 }) {
   return (
     <div className="space-y-0 pb-4">
@@ -70,6 +75,7 @@ export function VisitList({
         </div>
       ) : (
         visits.map(({ order, mapStatus, effectiveStatus }, idx) => {
+          const locked = disabled || alerts.some((a) => a.order_id === order.id);
           const config = statusConfig(effectiveStatus);
           const Icon = config.icon;
           const isDone = mapStatus === 'done';
@@ -156,18 +162,17 @@ export function VisitList({
 
                   <div className="pl-[30px] mb-4">
                     {order.mapsUrl ? (
-                      <a
-                        href={order.mapsUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="flex items-start gap-1.5 group cursor-pointer"
-                        onClick={(e) => e.stopPropagation()}
+                      <button
+                        type="button"
+                        disabled={locked}
+                        className="flex items-start gap-1.5 group cursor-pointer text-left disabled:opacity-50"
+                        onClick={() => onOpenMap(order)}
                       >
                         <MapPin className="w-4 h-4 text-red-500 mt-0.5 shrink-0" />
                         <p className="text-xs text-slate-500 leading-relaxed line-clamp-2 group-hover:text-blue-600 transition-colors underline-offset-2 group-hover:underline">
                           {order.address || 'Alamat tidak tersedia'}
                         </p>
-                      </a>
+                      </button>
                     ) : (
                       <div className="flex items-start gap-1.5">
                         <MapPin className="w-4 h-4 text-red-500 mt-0.5 shrink-0 opacity-70" />
@@ -181,16 +186,19 @@ export function VisitList({
                   {!order.mapsUrl && !order.address && !order.lat && (
                     <p className="text-xs text-amber-700">Lokasi belum tersedia</p>
                   )}
+                  {order.payload?.qcReview?.decision === 'correction' && (
+                    <p className="text-xs mb-2 font-semibold text-amber-800">PIC meminta perbaikan</p>
+                  )}
                   {!isCancelled && (
                     <Button
                       size="sm"
-                      disabled={disabled}
+                      disabled={locked}
                       className={`w-full font-bold h-10 rounded-lg shadow-sm transition-colors ${config.color}`}
                       onClick={(e) => {
                         e.stopPropagation();
 
                         // Allow viewing 'done' orders even if shift is not active
-                        if (!isDone && !checkShiftActive()) return;
+                        if (!isDone && effectiveStatus !== 'qc' && !checkShiftActive()) return;
 
                         onSelect(order.id);
                       }}

@@ -1,3 +1,5 @@
+import { PendingVisitChanges } from './orders/PendingVisitChanges';
+import { isReviewable } from '../data/visitPolicy';
 import { useMediaQuery } from '../hooks/use-media-query';
 import './orders/order-filters.css';
 import { useRescheduleQueue } from './orders/useRescheduleQueue';
@@ -208,6 +210,7 @@ export function Pesanan() {
     ensureOrdersForDateRange, loadRescheduledOrder,
   } = useMasterData();
   const { hasPermission, isOrderLocked } = usePermissions();
+  const canReviewQc = currentRole === 'Admin PIC' && hasPermission('order.status.edit') && hasPermission('order.status.mark_done');
   const ordersInitialLoading = isOrdersLoading && orders.length === 0;
   const [serviceNameFallbackMap, setServiceNameFallbackMap] = useState<Record<string, string>>({});
   const [vehicleNameFallbackMap, setVehicleNameFallbackMap] = useState<Record<string, string>>({});
@@ -1602,6 +1605,7 @@ export function Pesanan() {
   return (
     <OperationalPageShell className="orderPage">
       <div className="flex flex-col space-y-4">
+        {currentRole === 'Admin PIC' && <PendingVisitChanges users={users} />}
         <OperationalPageHeader
           title="Pesanan & Layanan"
           subtitle="Kelola pesanan, penugasan teknisi, jadwal, pembayaran, dan komunikasi customer."
@@ -2995,17 +2999,18 @@ export function Pesanan() {
                                         <DropdownMenuContent align="center" className="bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 min-w-[160px] p-1">
                                             {[
                                             { value: 'pending', label: 'Terjadwal' },
-                                            { value: 'done', label: 'Selesai' },
+                                            ...(canReviewQc && isReviewable(order) ? [{ value: 'review', label: 'Periksa QC' }] : []),
                                             { value: 'reschedule', label: 'Jadwal Ulang' },
                                             { value: 'cancelled', label: 'Cancel' },
                                             { value: 'processing', label: 'Proses' },
                                             ].map((status) => {
-                                            const isDisabled = status.value === 'done' && !hasPermission('order.status.mark_done');
+                                            const isDisabled = isReviewable(order) && status.value !== 'review';
                                             return (
                                                 <DropdownMenuItem 
                                                 key={status.value}
                                                 disabled={isDisabled}
                                                 onClick={() => {
+                                                    if (status.value === 'review') return handleOpenPhotoViewer(order);
                                                     void handleInlineStatusChange(order, status.value as Order['status']);
                                                 }}
                                                 className={`text-sm cursor-pointer py-2 px-3 rounded-sm focus:bg-slate-50 dark:focus:bg-slate-700 ${
@@ -3133,7 +3138,7 @@ export function Pesanan() {
                                     <SelectContent className="z-[250]">
                                         <SelectItem value="pending">Terjadwal</SelectItem>
                                         <SelectItem value="processing">Proses</SelectItem>
-                                        <SelectItem value="done">Selesai</SelectItem>
+
                                         <SelectItem value="reschedule">Jadwal Ulang</SelectItem>
                                         <SelectItem value="cancelled">Cancel</SelectItem>
                                     </SelectContent>
@@ -3683,6 +3688,14 @@ export function Pesanan() {
         {/* Photo Viewer Modal */}
         <OrderPhotoViewerDialog
           order={photoViewerOrder}
+          onReview={canReviewQc ? async (order, decision, note) => {
+            if (order.revision == null) throw Error('Muat ulang pesanan untuk memeriksa QC.');
+            await updateOrderPatch(order.id, { status: decision === 'approve' ? 'done' : 'qc' }, {
+              silent: true, qcReview: { revision: order.revision, decision, note },
+            });
+            handleClosePhotoViewer();
+            toast.success(decision === 'approve' ? 'Pesanan selesai' : 'Permintaan perbaikan dikirim ke teknisi');
+          } : undefined}
           tab={photoViewerTab}
           onTabChange={setPhotoViewerTab}
           expandedTabs={expandedPhotoTabs}

@@ -1,3 +1,5 @@
+import { orderWrite } from './order_policy.ts';
+import type { RequesterAccessContext } from './requester_access.ts';
 import type { Context, Hono } from "npm:hono";
 import { APP_DATA_ACCESS, type AppDataAccessConfig } from "./app_data_access.ts";
 import { parseBooleanFlag } from "./ads_snapshot_utils.tsx";
@@ -35,7 +37,7 @@ type AppDataSupabaseClient = {
 type AppDataJsonResponse = ReturnType<Context["json"]>;
 
 type AppDataAuthResult = {
-  requester?: { actorName?: string | null } | null;
+  requester?: RequesterAccessContext | null;
   response?: AppDataJsonResponse;
 };
 
@@ -261,7 +263,13 @@ export function registerAppDataRoutes(app: Hono, deps: RegisterAppDataRoutesDepe
     if (auth.response) return auth.response;
 
     try {
-      const payload = await c.req.json() as AppDataPayload;
+      let payload = await c.req.json() as AppDataPayload;
+      if (config.table === 'orders') {
+        if (!payload || Array.isArray(payload) || typeof payload !== 'object') return c.json({error:'Pesanan tidak valid.'}, 400);
+        const decision = orderWrite(null, payload, auth.requester);
+        if ('error' in decision) return c.json({error:decision.error}, decision.code);
+        payload = decision.patch;
+      }
       if (config.table === "leads") {
         await deps.assertNoBlockingLeadDuplicate(payload);
       }
@@ -306,28 +314,35 @@ export function registerAppDataRoutes(app: Hono, deps: RegisterAppDataRoutesDepe
     if (auth.response) return auth.response;
 
     try {
-      const payload = await c.req.json() as AppDataPayload;
+      let payload = await c.req.json() as AppDataPayload;
       if (config.table === "leads") {
         await deps.assertNoBlockingLeadDuplicate(payload, id);
       }
 
-      let { data, error } = await deps.supabase
-        .from(config.table)
-        .update(payload)
-        .eq("id", id)
-        .select()
-        .single();
-
-      if (error && isAppDataSchemaRetryable(config, error)) {
-        const retry = await deps.supabase
-          .from(config.table)
-          .update(withoutAppDataDraftColumns(config, payload))
-          .eq("id", id)
-          .select()
-          .single();
-        data = retry.data;
-        error = retry.error;
+      let expected: string | undefined;
+      if (config.table === 'orders') {
+        if (!payload || Array.isArray(payload) || typeof payload !== 'object') return c.json({error:'Pesanan tidak valid.'}, 400);
+        const existing = await deps.supabase.from('orders')
+          .select('revision,status,payload,photos,technician_id,service_date,service_time').eq('id', id).single();
+        if (existing.error || !existing.data) return c.json({error:'Pesanan tidak dapat diperiksa.'}, 409);
+        const decision = orderWrite(existing.data, payload, auth.requester);
+        if ('error' in decision) return c.json({error:decision.error}, decision.code);
+        payload = decision.patch;
+        expected = String(existing.data.revision);
       }
+      const write = (row: AppDataPayload) => {
+        let query = deps.supabase.from(config.table).update(row).eq("id", id);
+        if (expected !== undefined) query = query.eq('revision', expected);
+        return query.select().single();
+      };
+      let { data, error } = await write(payload);
+      if (error && isAppDataSchemaRetryable(config, error)) {
+        ({ data, error } = await write(withoutAppDataDraftColumns(config, payload)));
+      }
+      if (expected !== undefined && error?.code === '42501')
+        return c.json({ error: 'Hanya PIC aktif yang bisa menyetujui QC.' }, 403);
+      if (expected !== undefined && error?.code === 'PGRST116')
+        return c.json({ error: 'Pesanan berubah. Periksa data terbaru.' }, 409);
 
       if (error) throw error;
 

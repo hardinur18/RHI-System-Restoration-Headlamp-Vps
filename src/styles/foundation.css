@@ -24675,6 +24675,26 @@ body {
   min-height: 320px;
 }
 
+.orderReviewDialog .appModalBody {
+  overflow-y: auto;
+}
+
+.orderReviewDialog .orderPhotoViewer {
+  height: auto;
+}
+
+.orderReviewDialog .orderPhotoViewer .uiTabs {
+  flex: none;
+  max-height: min(48dvh, 480px);
+  margin-bottom: 12px;
+}
+
+.orderReviewDialog .orderPhotoTabContent {
+  min-height: 0;
+  overflow-y: auto;
+  flex: 1 1 auto;
+}
+
 .orderPhotoViewer .uiTabs {
   min-height: 0;
 }

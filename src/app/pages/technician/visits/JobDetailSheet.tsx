@@ -35,7 +35,13 @@ export function JobDetailSheet({
   onClose,
   onUpdateStatus,
   onConfirm,
+  blocked,
+  changed,
+  onRefresh,
 }: {
+  blocked: boolean;
+  changed: boolean;
+  onRefresh: () => void;
   templates: WATemplate[];
   visit: Visit;
   onClose: () => void;
@@ -97,7 +103,7 @@ export function JobDetailSheet({
     }
     setIsLoading(true);
     try {
-      const statusToSet = isReschedule ? 'reschedule' : 'working';
+      const statusToSet = isReschedule ? 'reschedule' : status === 'otw' ? 'otw' : 'working';
       const issueNote = `[KENDALA${isReschedule ? ' - TUNDA' : ''}]: ${issueText}`;
       await onUpdateStatus(statusToSet, { notes: issueNote });
       setIssueText('');
@@ -153,8 +159,21 @@ export function JobDetailSheet({
               <X className="size-5" />
             </button>
           </div>
+          {blocked && (
+            <div
+              role="alert"
+              className="sticky top-12 z-20 mb-3 rounded-xl bg-amber-100 p-3 text-sm text-amber-950"
+            >
+              {changed
+                ? 'Kunjungan berubah atau keluar dari jadwal. Isian tetap ada sampai kamu menutup detail.'
+                : 'Periksa koneksi dan konfirmasi perubahan jadwal sebelum melanjutkan.'}
+              <button className="block min-h-11 font-semibold" onClick={changed ? handleClose : onRefresh}>
+                {changed ? 'Kembali ke jadwal' : 'Periksa ulang'}
+              </button>
+            </div>
+          )}
           <div className="mb-4 space-y-2 border-b border-slate-100 pb-4 dark:border-slate-800">
-            <VisitContact order={order} templates={templates} />
+            {!blocked && <VisitContact order={order} templates={templates} />}
             <div className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
               <Car className="size-4 shrink-0 text-blue-600" />
               <span className="font-medium capitalize">{order.vehicleType || '-'}</span>
@@ -163,8 +182,17 @@ export function JobDetailSheet({
           </div>
 
           {!showBeforeUpload && !isEditing && <VisitTimeline status={status} />}
-          {/* Action Button */}
-          <div className="space-y-3">
+          <fieldset className="space-y-3 min-w-0" disabled={blocked}>
+            {status === 'otw' && !showBeforeUpload && (
+              <button
+                type="button"
+                className="min-h-11 text-sm font-medium text-red-700"
+                disabled={busy}
+                onClick={() => setIsIssueModalOpen(true)}
+              >
+                Lapor kendala
+              </button>
+            )}
             {status === 'pending' && (
               <Button
                 className="w-full h-12 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl shadow-lg shadow-blue-200"
@@ -258,7 +286,9 @@ export function JobDetailSheet({
                     )}
                   </div>
                   <span className={reportHint}>
-                    {isEditing ? 'Hapus foto yang ingin diganti. Simpan 2 foto.' : 'Ambil 2 foto setelah pengerjaan.'}
+                    {isEditing
+                      ? 'Hapus foto yang ingin diganti. Simpan 2 foto.'
+                      : 'Ambil 2 foto setelah pengerjaan.'}
                   </span>
                 </div>
                 <VisitPhotos
@@ -271,7 +301,9 @@ export function JobDetailSheet({
                 {!isEditing && (
                   <>
                     <div className="space-y-2">
-                      <label className={reportLabel} htmlFor="visit-report-note">Catatan teknisi (opsional)</label>
+                      <label className={reportLabel} htmlFor="visit-report-note">
+                        Catatan teknisi (opsional)
+                      </label>
                       <textarea
                         id="visit-report-note"
                         className="w-full text-[16px] p-3 rounded-xl border border-slate-200 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 min-h-[80px] dark:border-slate-700"
@@ -313,7 +345,7 @@ export function JobDetailSheet({
                       onClick={handleFinishWork}
                       disabled={busy || afterPhotos.filter(Boolean).length < 2 || !signature}
                     >
-                      {isUploading ? 'Menyimpan laporan…' : 'Selesai & ajukan QC'}
+                      {isUploading ? 'Menyimpan laporan…' : 'Kirim untuk QC'}
                     </Button>
                   </>
                 )}
@@ -338,16 +370,23 @@ export function JobDetailSheet({
                       <CheckCircle2 className="w-6 h-6 text-emerald-600" />
                     </div>
                   </div>
-                  <h3 className="font-bold text-emerald-700 text-lg mb-1">Pekerjaan Selesai</h3>
+                  <h3 className="font-bold text-emerald-700 text-lg mb-1">
+                    {status === 'qc' ? 'Menunggu QC' : 'Pekerjaan Selesai'}
+                  </h3>
                   <p className="text-xs text-emerald-600 mb-0">
-                    Terima kasih atas kerja keras Anda!
-                    <br />
-                    <span className="opacity-70 text-[10px] mt-1 block">
-                      (Status: {status === 'qc' ? 'Menunggu QC' : 'Selesai'})
-                    </span>
+                    {status === 'qc'
+                      ? 'Laporan terkirim. Kamu bisa lanjut ke kunjungan berikutnya.'
+                      : 'Kunjungan sudah selesai.'}
                   </p>
                 </div>
 
+                {status === 'qc' && order.payload?.qcReview?.decision === 'correction' && (
+                  <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900 break-words">
+                    <strong>Perbaikan dari PIC</strong>
+                    <br />
+                    {order.payload.qcReview.note}
+                  </p>
+                )}
                 {status === 'qc' && (
                   <Button
                     variant="outline"
@@ -360,7 +399,7 @@ export function JobDetailSheet({
                 )}
               </div>
             )}
-          </div>
+          </fieldset>
 
           <div className="h-8" />
         </div>
@@ -378,7 +417,7 @@ export function JobDetailSheet({
               Lapor Kendala
             </AlertDialogTitle>
             <AlertDialogDescription>
-              Jelaskan kendala yang terjadi di lapangan. Laporan ini akan diteruskan ke admin.
+              Jelaskan kendala yang terjadi di lapangan. Centang jadwal ulang jika kunjungan harus ditunda.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <div className="py-4 space-y-4">
@@ -411,7 +450,11 @@ export function JobDetailSheet({
             <AlertDialogAction
               variant="danger"
               className="bg-red-600 hover:bg-red-700 text-white h-10 rounded-xl"
-              onClick={handleReportIssue}
+              disabled={blocked || busy || !issueText.trim()}
+              onClick={(event) => {
+                event.preventDefault();
+                void handleReportIssue();
+              }}
             >
               Kirim Laporan
             </AlertDialogAction>

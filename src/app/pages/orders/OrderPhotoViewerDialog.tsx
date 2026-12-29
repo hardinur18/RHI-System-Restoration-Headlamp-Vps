@@ -1,3 +1,5 @@
+import { QcReview, type Review } from './QcReview';
+import { isReviewable } from '../../data/visitPolicy';
 import React from 'react';
 import { Camera, FileUp, Loader2, Trash2 } from 'lucide-react';
 import { Button } from '../../components/ui/button';
@@ -15,6 +17,7 @@ import {
 } from './orderDocumentation';
 
 type OrderPhotoViewerDialogProps = {
+  onReview?: Review;
   order: Order | null;
   tab: OrderDocumentationKey;
   onTabChange: (tab: OrderDocumentationKey) => void;
@@ -37,6 +40,7 @@ const getEmptyPhotoLabel = (type: OrderDocumentationKey) => {
 };
 
 export function OrderPhotoViewerDialog({
+  onReview,
   order,
   tab,
   onTabChange,
@@ -56,7 +60,7 @@ export function OrderPhotoViewerDialog({
       onClose={onClose}
       title="Dokumentasi Pekerjaan"
       size="lg"
-      className="orderPhotoDialog"
+      className={onReview && order && isReviewable(order) ? 'orderPhotoDialog orderReviewDialog' : 'orderPhotoDialog'}
       preventOutsideClose={isUploading}
     >
       {order && (
@@ -171,6 +175,9 @@ export function OrderPhotoViewerDialog({
               );
             })}
           </Tabs>
+          {onReview && isReviewable(order) && (
+            <QcReview key={order.id + '-' + order.revision} order={order} onReview={onReview} disabled={isUploading || uploadedFiles.length > 0} />
+          )}
         </div>
       )}
     </Modal>

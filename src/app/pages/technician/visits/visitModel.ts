@@ -1,3 +1,4 @@
+import { visitStatus } from '../../../data/visitPolicy';
 import type { Order } from '../../master-data/data';
 import { selectVerifiedMapCoordinate } from '@/utils/mapCoordinates';
 
@@ -10,7 +11,10 @@ export type VisitReport = {
   signature?: string;
   notes?: string;
 };
-export type UpdateVisit = (stage: VisitStage | 'reschedule', report?: VisitReport) => Promise<void>;
+export type UpdateVisit = (
+  stage: 'otw' | 'working' | 'qc' | 'reschedule',
+  report?: VisitReport,
+) => Promise<void>;
 export type Confirmation = {
   title: string;
   description: string;
@@ -22,6 +26,7 @@ export type Confirmation = {
 export function stageOf(status: string): VisitStage {
   switch (status) {
     case 'teknisi_completed':
+      return 'qc';
     case 'completed':
     case 'done':
       return 'done';
@@ -46,7 +51,7 @@ function pinStatus(status: string): 'cancelled' | 'processing' | 'done' | 'pendi
 // Keep calculated fields off the order sent back to the server.
 export function buildItinerary(orders: TechnicianOrder[]) {
   const sorted = orders
-    .filter((o) => o.status !== 'cancelled' && o.status !== 'reschedule')
+    .filter((o) => !['cancelled', 'reschedule'].includes(visitStatus(o)))
     .sort((a, b) => (a.serviceTime || '00:00').localeCompare(b.serviceTime || '00:00'));
   const visits = sorted.map((order, index) => {
     const point = selectVerifiedMapCoordinate({
@@ -57,11 +62,7 @@ export function buildItinerary(orders: TechnicianOrder[]) {
       storedSource: order.mapsCoordinateSource,
       storedVerifiedUrl: order.mapsCoordinateVerifiedUrl,
     });
-    const legacyStatus = order.payload?.technicianStatus;
-    const effectiveStatus =
-      order.status === 'processing' && typeof legacyStatus === 'string' && legacyStatus
-        ? legacyStatus
-        : order.status;
+    const effectiveStatus = visitStatus(order);
     return {
       order,
       point,
@@ -97,4 +98,33 @@ export function getSilentLocation(): Promise<{ lat: number; lng: number } | null
       { enableHighAccuracy: true, timeout: 5000 },
     );
   });
+}
+
+export function describeScheduleDelta(previous: TechnicianOrder[], next: TechnicianOrder[]) {
+  const visible = (row: TechnicianOrder) => !['cancelled', 'reschedule'].includes(visitStatus(row));
+  const before = new Map(previous.filter(visible).map((o) => [o.id, o]));
+  const changes: string[] = [];
+  for (const row of next) {
+    const old = before.get(row.id);
+    before.delete(row.id);
+    if (!visible(row)) {
+      if (old)
+        changes.push(
+          old.customerName + (visitStatus(row) === 'cancelled' ? ' dibatalkan' : ' dijadwalkan ulang'),
+        );
+    } else if (!old) changes.push('Kunjungan baru · ' + row.customerName);
+    else if (
+      row.serviceTime !== old.serviceTime ||
+      row.address !== old.address ||
+      row.mapsUrl !== old.mapsUrl
+    )
+      changes.push('Jadwal atau alamat berubah · ' + row.customerName);
+    else if (
+      row.payload?.qcReview?.decision === 'correction' &&
+      old.payload?.qcReview?.at !== row.payload.qcReview.at
+    )
+      changes.push('PIC meminta perbaikan · ' + row.customerName);
+  }
+  for (const row of before.values()) changes.push(row.customerName + ' keluar dari jadwal');
+  return changes.join(' · ');
 }

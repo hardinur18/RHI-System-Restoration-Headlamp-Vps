@@ -138,6 +138,7 @@ export const mapProspectBookingToDB = (booking: ProspectBooking) => ({
 });
 
 export const mapOrderFromDB = (o: any): Order => ({
+  revision: o.revision,
   id: o.id,
   leadDate: o.lead_date,
   customerName: o.customer_name,
@@ -190,6 +191,7 @@ export const mapOrderFromDB = (o: any): Order => ({
 });
 
 export const mapOrderToDB = (o: Order) => ({
+  revision: o.revision,
   id: o.id,
   lead_date: o.leadDate,
   customer_name: o.customerName,

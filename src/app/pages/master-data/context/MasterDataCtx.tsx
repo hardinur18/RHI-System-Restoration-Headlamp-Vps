@@ -182,6 +182,8 @@ export interface TechnicianSchedule {
 import { toast } from 'sonner';
 
 type MutationOptions = {
+  expectedRevision?: number;
+  qcReview?: { revision: number; decision: "approve" | "correct"; note: string };
   silent?: boolean;
   throwOnError?: boolean;
   skipFreshScheduleValidation?: boolean;
@@ -3173,7 +3175,10 @@ export const MasterDataProvider: React.FC<{
         await validateOrderScheduleFreshBeforeSave(nextOrder, previousOrder);
       }
 
-      const data = await updateAppDataRow('orders', id, payload);
+      const review = options?.qcReview;
+      const data = await updateAppDataRow('orders', id, review
+        ? { revision: review.revision, qcReview: review }
+        : { ...payload, revision: options?.expectedRevision ?? previousOrder.revision });
       const savedOrder = data ? mapOrderFromDB(data) : nextOrder;
 
       setOrders((prev) =>
@@ -3870,6 +3875,13 @@ export const MasterDataProvider: React.FC<{
       );
     }
 
+    if (isTechnicianMobileOperationalPath && reducedRealtimeForTechnician) {
+      channel = channel.on('postgres_changes', {
+        event: 'INSERT', schema: 'public', table: 'rhi_visit_changes',
+        filter: `technician_id=eq.${currentUser.id}`,
+      }, () => window.dispatchEvent(new Event('rhi:visit-change')));
+    }
+
     channel = channel.on(
         'postgres_changes',
         {
@@ -3915,6 +3927,7 @@ export const MasterDataProvider: React.FC<{
     shouldSkipGlobalOperationalBootstrapForTechnician,
     shouldUseTechnicianLightBootstrap,
     isTechnicianOrdersOperationalPath,
+    isTechnicianMobileOperationalPath,
     isTechnicianDashboardOperationalPath,
     realtimeRetryKey,
     currentUser?.id,
