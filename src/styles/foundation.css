@@ -27214,89 +27214,140 @@ body {
   overflow: hidden;
 }
 
+/* Technician visits use one scroll area, ending above the fixed navigation. */
 .technicianMobilePage {
-  height: 100vh;
-  min-height: 100vh;
-  height: 100dvh;
-  min-height: 100dvh;
-  background: #f1f5f9;
-}
-
-.mobileNavBar.technicianDock {
-  backdrop-filter: none;
-}
-
-.technicianMobileControlCard {
-  backdrop-filter: none;
-  border-radius: 20px !important;
-  box-shadow: 0 18px 42px -30px rgba(15, 23, 42, 0.52) !important;
-}
-
-.technicianMobileMapFallback {
-  width: 100%;
+  --visit-ink: #122341;
+  --visit-muted: #526682;
+  --visit-line: #dce5ef;
+  --visit-bg: #fff;
+  --visit-blue: #1456be;
+  position: relative;
   height: 100%;
-  background:
-    linear-gradient(90deg, rgba(203, 213, 225, 0.42) 1px, transparent 1px),
-    linear-gradient(180deg, rgba(203, 213, 225, 0.42) 1px, transparent 1px),
-    #eef4fb;
-  background-size: 28px 28px;
+  padding-bottom: calc(86px + env(safe-area-inset-bottom, 0px));
+  background: #f4f7fb;
+  color: var(--visit-ink);
+  font-size: 14px;
+  line-height: 1.45;
 }
-
-.technicianMobileVisitSheet {
-  height: calc(100vh - 104px);
-  height: min(86dvh, calc(100dvh - 96px)) !important;
-  max-height: calc(100dvh - 84px);
-  border-radius: 28px 28px 0 0 !important;
-  padding-bottom: env(safe-area-inset-bottom);
+.dark .technicianMobilePage {
+  --visit-ink: #f1f5f9;
+  --visit-muted: #b4c4d8;
+  --visit-line: #334155;
+  --visit-bg: #0f1c30;
+  --visit-blue: #91bdff;
+  background: #020617;
 }
-
-@media (prefers-reduced-motion: no-preference) {
-  .technicianMobileVisitSheet {
-    transition: transform 200ms ease-out;
-  }
-
-  .technicianMobileDetailSheet {
-    animation: technicianDetailIn 180ms ease-out;
-  }
+.mobileNavBar.technicianDock { backdrop-filter: none; }
+.visitScroll { overflow-y: auto; height: 100%; overscroll-behavior: contain; }
+.visitContent {
+  width: min(100%, 640px);
+  margin-inline: auto;
+  padding: calc(8px + env(safe-area-inset-top, 0px)) 14px 18px;
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  gap: 12px;
 }
-
-@keyframes technicianDetailIn {
-  from { transform: translateY(100%); }
-  to { transform: translateY(0); }
+.visitContent :is(button, summary) { touch-action: manipulation; }
+.visitContent button:disabled { opacity: .55; }
+.visitContent :focus-visible { outline: 2px solid #3985fc; outline-offset: 2px; }
+.visitDate, .visitSummary, .visitMeta, .visitLinks, .visitActions,
+.visitContact, .visitPrimary, .visitSecondary, .visitAttendance, .visitLink {
+  display: flex;
+  align-items: center;
+  gap: 7px;
 }
-
-.technicianMobileSheetHandle,
-.technicianMobileSheetHeader {
-  flex: 0 0 auto;
+.visitDate { justify-content: space-between; text-align: center; }
+.visitDate h1 { font-size: 17px; font-weight: 750; line-height: 1.3; letter-spacing: -.025em; }
+.visitDate p, .visitSummary { color: var(--visit-muted); font-size: 13px; }
+.visitDate button, .visitRefresh {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  background: var(--visit-bg);
+  border-radius: 13px;
+  border: 1px solid var(--visit-line);
 }
-
-.technicianMobileSheetBody {
-  min-height: 0;
-  padding-bottom: calc(24px + env(safe-area-inset-bottom)) !important;
-  -webkit-overflow-scrolling: touch;
+.visitSummary { justify-content: space-between; min-height: 44px; margin-block: -5px; }
+.visitAttendance { color: #087658; background: #dcf6ed; padding: 5px 9px; border-radius: 8px; font-size: 12px; font-weight: 650; }
+.visitSummary .visitPrimary { width: auto; min-height: 44px; padding-inline: 14px; background: #047857; }
+.visitRefresh { background: transparent; border: 0; color: var(--visit-blue); }
+.visitCard, .visitQueue, .visitEmpty {
+  padding: 16px;
+  background: var(--visit-bg);
+  border: 1px solid var(--visit-line);
+  border-radius: 18px;
+  overflow-wrap: anywhere;
 }
-
-.technicianMobileDetailSheet {
-  max-height: 88vh !important;
-  max-height: min(88dvh, calc(100dvh - 40px)) !important;
-  border-radius: 28px 28px 0 0 !important;
-  padding-bottom: env(safe-area-inset-bottom);
+.visitMeta { font-size: 12px; color: var(--visit-muted); font-weight: 600; }
+.visitMeta time { display: flex; align-items: center; gap: 5px; color: var(--visit-blue); font-size: 15px; font-weight: 750; }
+.visitMeta time::after { content: '·'; color: var(--visit-muted); margin-left: 3px; }
+.visitStage { margin-left: auto; font-size: 11px; font-weight: 650; color: #435a77; background: #edf2f8; padding: 4px 8px; border-radius: 8px; }
+.visitStage[data-stage="otw"], .visitStage[data-stage="working"] { color: #114eac; background: #e3eeff; }
+.visitStage[data-stage="done"] { color: #086246; background: #def7ea; }
+.visitStage[data-stage="qc"] { color: #91440e; background: #fff0d4; }
+.visitTitle { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.visitTitle button { flex-shrink: 0; }
+.visitCard h2 { font-size: 21px; font-weight: 750; line-height: 1.25; margin: 10px 0 5px; letter-spacing: -.025em; }
+.visitInfo p { display: flex; gap: 8px; color: var(--visit-muted); font-size: 14px; margin-top: 6px; }
+.visitInfo p svg { flex-shrink: 0; margin-top: 2px; }
+.visitLinks { margin: 13px 0 12px; }
+.visitContact, .visitSecondary, .visitPrimary, .visitLink {
+  min-height: 44px;
+  justify-content: center;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--visit-blue);
 }
-
-.technicianMobileDetailSheet > div:last-child {
-  min-height: 0;
-  padding-bottom: calc(24px + env(safe-area-inset-bottom)) !important;
-  -webkit-overflow-scrolling: touch;
+.visitContact, .visitSecondary { border: 1px solid var(--visit-line); background: var(--visit-bg); }
+.visitContact { flex: 1; font-size: 13px; }
+.visitContact:last-child { color: var(--visit-ink); }
+.visitPrimary { width: 100%; min-height: 48px; background: #155acd; color: white; font-size: 15px; padding: 8px; }
+.visitPrimary:active { background: #0f4099; }
+.visitCard .visitLink { font-size: 13px; }
+.visitCard fieldset > .visitLink:last-child { color: #b42328; margin: 4px auto -8px; }
+.dark .visitCard fieldset > .visitLink:last-child { color: #fca5a5; }
+.visitForm { display: grid; gap: 8px; border-top: 1px solid var(--visit-line); padding-top: 12px; }
+.visitForm h3 { font-size: 15px; font-weight: 700; }
+.visitForm p { color: var(--visit-muted); font-size: 13px; }
+.visitForm textarea { width: 100%; padding: 10px; border: 1px solid var(--visit-line); background: var(--visit-bg); border-radius: 10px; font-size: 16px; }
+.visitForm summary { cursor: pointer; min-height: 44px; padding: 11px 0; color: var(--visit-blue); }
+.visitSignaturePreview { display: flex; gap: 10px; align-items: center; color: var(--visit-blue); font-weight: 600; font-size: 13px; }
+.visitSignaturePreview img { width: 34%; height: 54px; object-fit: contain; background: white; border: 1px solid var(--visit-line); border-radius: 8px; }
+.visitActions { position: sticky; bottom: 0; background: var(--visit-bg); padding-block: 4px; z-index: 1; }
+.visitActions .visitLink { min-width: 56px; }
+.visitQueue { padding-block: 4px; }
+.visitQueue h2 { font-weight: 700; font-size: 14px; padding-block: 10px; }
+.visitQueue h2 span { color: var(--visit-muted); }
+.visitQueue button { display: grid; grid-template-columns: auto minmax(0,1fr) auto auto; align-items: center; width: 100%; gap: 9px; text-align: left; padding-block: 12px; border-top: 1px solid var(--visit-line); }
+.visitQueue time { font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--visit-muted); }
+.visitQueue .visitStage { max-width: 90px; text-align: center; }
+.visitWarning, .visitForm .visitWarning { margin-block: 6px; background: #fff4da; color: #813f0d; border-radius: 11px; padding: 10px; font-size: 14px; }
+.visitWarning button { display: block; min-height: 44px; font-weight: 700; }
+@media (max-width: 360px), (max-height: 650px) {
+  .visitContent { padding-inline: 10px; gap: 9px; }
+  .visitCard, .visitQueue { padding-inline: 12px; }
+  .visitCard { padding-block: 12px; }
+  .visitCard h2 { font-size: 19px; margin-top: 7px; }
+  .visitSummary { margin-block: -3px; }
+  .visitQueue button { gap: 5px; }
+  .visitQueue .visitStage { max-width: 75px; }
 }
-
+@media (max-height: 600px) {
+  .visitContent { gap: 6px; }
+  .visitSummary { margin-block: -5px; }
+  .visitCard { padding-block: 9px; }
+  .visitCard h2 { margin-block: 4px; }
+  .visitForm { gap: 5px; padding-top: 7px; }
+  .visitCard fieldset > .visitLink:last-child { margin-top: 0; }
+  .visitForm .visitPhotoSlot { height: 78px; }
+}
 .technicianMobileConfirmDialog {
   width: min(calc(100vw - 28px), 520px) !important;
   max-width: min(calc(100vw - 28px), 520px) !important;
   border-radius: 22px !important;
-}
-
-.technicianMobilePhotoOverlay {
-  padding-bottom: calc(16px + env(safe-area-inset-bottom)) !important;
 }
 
 @media (min-width: 640px) {
@@ -27674,41 +27725,6 @@ body {
     border-radius: 20px !important;
   }
 
-  .technicianMobilePage {
-    height: 100dvh;
-    min-height: 100dvh;
-  }
-
-  .technicianMobileFloatingControls {
-    top: calc(8px + env(safe-area-inset-top));
-    left: 10px;
-    right: 10px;
-  }
-
-  .technicianMobileControlCard {
-    max-width: 100% !important;
-  }
-
-  .technicianMobileVisitSheet {
-    height: min(84dvh, calc(100dvh - 104px)) !important;
-    max-height: calc(100dvh - 96px) !important;
-  }
-
-  .technicianMobileSheetHeader {
-    padding-inline: 18px !important;
-  }
-
-  .technicianMobileSheetBody {
-    padding-inline: 16px !important;
-  }
-
-  .technicianMobileDetailSheet {
-    max-height: calc(100dvh - 28px) !important;
-  }
-
-  .technicianMobileDetailSheet > div:last-child {
-    padding-inline: 18px !important;
-  }
 }
 
 /* Technician schedule corrective layout: this scheduler needs fixed calendar columns, not the generic data-table pattern. */

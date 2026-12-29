@@ -6,7 +6,7 @@ export type VisitPhoto = { file: File; url?: never } | { url: string; file?: nev
 // Only resize large camera JPEGs. Other formats, signatures and payment proofs
 // keep their own upload paths. If resizing fails, retain the original file.
 async function preparePhoto(file: File) {
-  if (file.type !== 'image/jpeg' || file.size <= 900 * 1024) return file;
+  if (file.type !== 'image/jpeg' || file.size <= 520 * 1024) return file;
   const src = URL.createObjectURL(file);
   const image = new Image();
   const canvas = document.createElement('canvas');
@@ -16,13 +16,13 @@ async function preparePhoto(file: File) {
       image.onerror = reject;
       image.src = src;
     });
-    const scale = Math.min(1, 2048 / Math.max(image.naturalWidth, image.naturalHeight));
+    const scale = Math.min(1, 1600 / Math.max(image.naturalWidth, image.naturalHeight));
     canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
     canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
     const context = canvas.getContext('2d');
     if (!context) return file;
     context.drawImage(image, 0, 0, canvas.width, canvas.height);
-    const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.88));
+    const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.82));
     if (!blob || blob.size >= file.size || blob.type !== 'image/jpeg') return file;
     return new File([blob], file.name, { type: blob.type, lastModified: file.lastModified });
   } catch {
@@ -98,7 +98,7 @@ export function VisitPhotos({ photos, setPhotos, busy, setPreparing }: {
     <div className="space-y-2" aria-busy={pending !== null}>
       <div className="grid grid-cols-2 gap-3">
         {[0, 1].map(index => (
-          <div key={index} className="relative min-w-0 h-[clamp(104px,30vw,152px)]">
+          <div key={index} className="visitPhotoSlot relative min-w-0 h-[clamp(86px,24vw,132px)]">
             {photos[index] ? (
               <>
                 <PhotoPreview photo={photos[index]} label={`Foto ${index + 1}`} />

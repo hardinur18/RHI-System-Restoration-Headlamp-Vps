@@ -335,7 +335,7 @@ export function AppLayout() {
   const getPageTitle = () => {
     return getAppLayoutPageTitle(activeTab);
   };
-  const isFlushContentPage = activeTab === 'whatsapp-chats';
+  const isFlushContentPage = activeTab === 'whatsapp-chats' || activeTab === 'teknisi-mobile';
 
   const handleLogout = async () => {
     const loadingToast = toast.loading('Sedang keluar...');

@@ -105,6 +105,8 @@ export function BottomNav({ activeTab, onNavigate, onRefresh, isRefreshing = fal
                   onRefresh?.();
                   return;
                 }
+                if (activeTab === 'teknisi-mobile' && !isActive &&
+                    !window.dispatchEvent(new Event('rhi:leave-visits', { cancelable: true }))) return;
                 onNavigate(item.id);
               }}
               className={cn('mobileNavItem', isActive && 'active')}

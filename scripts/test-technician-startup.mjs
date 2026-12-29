@@ -34,6 +34,9 @@ const profile = {
 const permissions = ['dashboard.view', 'dashboard.view_teknisi', 'teknisi.view_mobile', 'order.view'];
 const visit = {
   id: 'test-order',
+  customerPhone: '08000000000',
+  address: 'Alamat uji',
+  vehicleType: 'Honda HR-V',
   customerName: 'Kunjungan Uji',
   serviceTime: '09:00',
   status: 'pending',
@@ -178,24 +181,15 @@ async function checkLogin(scenario) {
     if (!baseline) {
       assert.equal(new URL(page.url()).pathname, '/technician/mobile');
       assert.equal(docs, 1);
-      assert(await page.$('[aria-label="Tutup daftar kunjungan"]'));
+      assert(await page.$('.visitCard'));
+      assert(!requests.some(k => k.includes('/road/route')));
       assert(!scripts.some((k) => /^(Dashboard-|TechnicianDashboard-|vendor-(map|charts|pdf)-)/.test(k)));
       assert.equal(await page.$eval('.technicianDock', (nav) => getComputedStyle(nav).display), 'grid');
-      assert.equal(
-        await page.$eval(
-          '.technicianMobileVisitSheet',
-          (panel) => panel.getBoundingClientRect().top < window.innerHeight / 2,
-        ),
-        true,
-      );
-      assert.equal(
-        await page.evaluate(
-          () =>
-            document.querySelector('.technicianMobileControlCard').getBoundingClientRect().bottom <=
-            document.querySelector('.technicianMobileVisitSheet').getBoundingClientRect().top,
-        ),
-        true,
-      );
+
+      assert(await page.evaluate(() => {
+        const action = document.querySelector('.visitPrimary').getBoundingClientRect();
+        return action.top >= 0 && action.bottom < document.querySelector('.technicianDock').getBoundingClientRect().top;
+      }));
       if (process.env.SCREENSHOT) await page.screenshot({ path: '.tmp/tech-view.png' });
     }
     await delay(2400);
@@ -213,10 +207,6 @@ async function checkLogin(scenario) {
         await page.keyboard.press('Escape');
         await delay(200);
       }
-      await page.click('[aria-label="Tutup daftar kunjungan"]');
-      await delay(350);
-      await page.click('[aria-label="Buka daftar kunjungan"]');
-      await page.waitForSelector('[aria-label="Tutup daftar kunjungan"]', { timeout: 1500 });
       await page.click('.technicianDock button:first-child');
       await page.waitForSelector('.technicianDashboardPage', { timeout: 4000 });
       await delay(500);

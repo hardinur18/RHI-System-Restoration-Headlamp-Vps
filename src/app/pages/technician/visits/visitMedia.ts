@@ -17,31 +17,56 @@ async function discard(orderId: string, category: 'before' | 'after' | 'signatur
   }
 }
 
+// Only retain uploads whose status write has NOT been attempted, scoped to one mounted report.
+export type PartialUploads = Map<File, { category: 'before' | 'after'; url: string }>;
+
+export function clearUnusedUploads(orderId: string, pending: PartialUploads, photos: VisitPhoto[]) {
+  for (const [file, { category, url }] of pending) {
+    if (photos.some((photo) => photo?.file === file)) continue;
+    pending.delete(file);
+    void discard(orderId, category, [url]);
+  }
+}
+
 // Process one file at a time. Keep original photos until the status update succeeds.
 export async function submitVisitPhotos(
   orderId: string,
   photos: VisitPhoto[],
   submission: Submission,
   update: UpdateVisit,
+  progress: (message: string) => void,
+  pending: PartialUploads,
 ) {
   const category = submission.kind === 'start' ? 'before' : 'after';
   const uploaded: string[] = [];
   const urls: string[] = [];
   let signature: string | undefined;
-  try {
-    for (const photo of photos) {
-      if (photo.file) {
-        const result = await uploadOrderMedia(orderId, category, photo.file);
-        uploaded.push(result.url);
-        urls.push(result.url);
-      } else {
-        urls.push(photo.url);
-      }
+  clearUnusedUploads(orderId, pending, photos);
+  for (const photo of photos) {
+    if (!photo.file) {
+      urls.push(photo.url);
+      continue;
     }
+    let saved = pending.get(photo.file);
+    if (!saved) {
+      progress('Mengunggah foto ' + (urls.length + 1) + ' dari ' + photos.length + '…');
+      const result = await uploadOrderMedia(orderId, category, photo.file);
+      saved = { category, url: result.url };
+      pending.set(photo.file, saved);
+    }
+    uploaded.push(saved.url);
+    urls.push(saved.url);
+  }
+  if (submission.kind === 'finish') {
+    progress('Mengunggah tanda tangan…');
+    signature = (await uploadOrderMedia(orderId, 'signature', submission.signature)).url;
+  }
+  pending.clear();
+  progress('Menyimpan status…');
+  try {
     if (submission.kind === 'start') {
       await update('working', { beforePhotos: urls });
     } else if (submission.kind === 'finish') {
-      signature = (await uploadOrderMedia(orderId, 'signature', submission.signature)).url;
       await update('qc', { afterPhotos: urls, signature, notes: submission.notes });
     } else {
       await update('qc', { afterPhotos: urls });

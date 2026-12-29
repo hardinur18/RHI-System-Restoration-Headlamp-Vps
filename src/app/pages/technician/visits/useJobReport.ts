@@ -1,16 +1,26 @@
 import { visitErrorMessage } from './visitService';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { toast } from 'sonner';
 import type { VisitPhoto } from '../VisitPhotos';
 import type { TechnicianOrder, UpdateVisit } from './visitModel';
-import { submitVisitPhotos } from './visitMedia';
+import { submitVisitPhotos, clearUnusedUploads, type PartialUploads } from './visitMedia';
 
 export function useJobReport(order: TechnicianOrder, onUpdateStatus: UpdateVisit) {
-  const [isUploading, setIsUploading] = useState(false);
+  const pending = useRef<PartialUploads>(new Map());
+  const [errorMessage, setErrorMessage] = useState('');
+  const [progress, setProgress] = useState('');
+  const isUploading = !!progress;
 
   const [preparing, setPreparing] = useState(false);
   const [beforePhotos, setBeforePhotos] = useState<VisitPhoto[]>([]);
   const [afterPhotos, setAfterPhotos] = useState<VisitPhoto[]>([]);
+  useEffect(() => {
+    clearUnusedUploads(order.id, pending.current, [...beforePhotos, ...afterPhotos]);
+  }, [order.id, beforePhotos, afterPhotos]);
+  useEffect(() => {
+    const partial = pending.current;
+    return () => clearUnusedUploads(order.id, partial, []);
+  }, [order.id]);
   const [signature, setSignature] = useState<Blob | null>(null);
   const [signaturePreview, setSignaturePreview] = useState<string>();
   useEffect(() => {
@@ -33,16 +43,24 @@ export function useJobReport(order: TechnicianOrder, onUpdateStatus: UpdateVisit
       return;
     }
 
-    setIsUploading(true);
+    setErrorMessage('');
+    setProgress('Menyiapkan unggahan…');
 
     try {
-      await submitVisitPhotos(order.id, validPhotos, { kind: 'start' }, onUpdateStatus);
+      await submitVisitPhotos(
+        order.id,
+        validPhotos,
+        { kind: 'start' },
+        onUpdateStatus,
+        setProgress,
+        pending.current,
+      );
       setShowBeforeUpload(false);
       setBeforePhotos([]); // Clear local state after success
     } catch (error) {
-      toast.error(visitErrorMessage(error, 'Gagal upload foto/update status'));
+      setErrorMessage(visitErrorMessage(error, 'Foto atau status belum tersimpan. Silakan coba lagi.'));
     } finally {
-      setIsUploading(false);
+      setProgress('');
     }
   };
 
@@ -57,7 +75,8 @@ export function useJobReport(order: TechnicianOrder, onUpdateStatus: UpdateVisit
       return;
     }
 
-    setIsUploading(true);
+    setErrorMessage('');
+    setProgress('Menyiapkan unggahan…');
 
     try {
       await submitVisitPhotos(
@@ -65,14 +84,16 @@ export function useJobReport(order: TechnicianOrder, onUpdateStatus: UpdateVisit
         validPhotos,
         { kind: 'finish', signature, notes: note },
         onUpdateStatus,
+        setProgress,
+        pending.current,
       );
       setAfterPhotos([]);
       setSignature(null);
       setNote('');
     } catch (error) {
-      toast.error(visitErrorMessage(error, 'Gagal submit laporan'));
+      setErrorMessage(visitErrorMessage(error, 'Laporan belum terkirim. Periksa koneksi lalu coba lagi.'));
     } finally {
-      setIsUploading(false);
+      setProgress('');
     }
   };
 
@@ -83,7 +104,8 @@ export function useJobReport(order: TechnicianOrder, onUpdateStatus: UpdateVisit
       return;
     }
 
-    setIsUploading(true);
+    setErrorMessage('');
+    setProgress('Menyiapkan unggahan…');
 
     try {
       await submitVisitPhotos(
@@ -91,14 +113,16 @@ export function useJobReport(order: TechnicianOrder, onUpdateStatus: UpdateVisit
         validPhotos,
         { kind: 'edit', previous: order.photos?.after ?? [] },
         onUpdateStatus,
+        setProgress,
+        pending.current,
       );
       setIsEditing(false);
       setAfterPhotos([]);
       toast.success('Foto berhasil diperbarui');
     } catch (error) {
-      toast.error(visitErrorMessage(error, 'Gagal menyimpan perubahan foto'));
+      setErrorMessage(visitErrorMessage(error, 'Gagal menyimpan perubahan foto'));
     } finally {
-      setIsUploading(false);
+      setProgress('');
     }
   };
   const startEditing = () => {
@@ -110,16 +134,19 @@ export function useJobReport(order: TechnicianOrder, onUpdateStatus: UpdateVisit
   };
 
   function cancelEditing() {
+    setErrorMessage('');
     setIsEditing(false);
     setAfterPhotos([]);
   }
   const dirty =
     (showBeforeUpload && beforePhotos.some(Boolean)) ||
     (isEditing
-      ? afterPhotos.some((p) => !!p.file) || afterPhotos.length !== (order.photos?.after?.length ?? 0)
+      ? afterPhotos.some((p) => !!p?.file) || afterPhotos.length !== (order.photos?.after?.length ?? 0)
       : afterPhotos.some(Boolean) || !!note || !!signature);
   return {
     dirty,
+    progress,
+    errorMessage,
     isUploading,
     preparing,
     setPreparing,

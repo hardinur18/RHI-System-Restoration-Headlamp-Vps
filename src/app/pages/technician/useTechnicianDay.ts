@@ -207,12 +207,18 @@ export function useTechnicianDay(userId: string, date: string) {
 
   async function acknowledge(id: string) {
     const headers = await getSessionApiHeaders();
-    const response = await fetch(buildRhiApiUrl('/mobile/visit-changes/' + id + '/ack'), {
-      method: 'POST',
-      headers,
-      signal: AbortSignal.timeout(15000),
-    });
-    if (!response.ok) throw Error();
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 15000);
+    try {
+      const response = await fetch(buildRhiApiUrl('/mobile/visit-changes/' + id + '/ack'), {
+        method: 'POST',
+        headers,
+        signal: controller.signal,
+      });
+      if (!response.ok) throw Error();
+    } finally {
+      window.clearTimeout(timer);
+    }
     setAlerts((prev) => prev.filter((item) => item.id !== id));
     void manualRefresh.current();
   }

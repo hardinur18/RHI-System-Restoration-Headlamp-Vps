@@ -30,7 +30,7 @@ const stubs = {
     const ensureOrdersForDateRange = async () => {};
     export function useMasterData(){
       return {
-        currentUser: {...user}, users:[user], orders, ensureOrdersForDateRange, waTemplates:[],
+        currentRole: 'Teknisi', currentUser: {...user}, users:[user], orders, ensureOrdersForDateRange, waTemplates:[],
         async updateOrder(order) {
           if (window.failSave) throw Error('test failure');
           window.saved.push(order);
@@ -39,13 +39,14 @@ const stubs = {
       }
     }
   `,
-  usePermissions: 'export const usePermissions = () => ({hasPermission: () => false})',
+  usePermissions: 'export const usePermissions = () => ({hasPermission: () => true})',
   rhiApiBaseUrl: 'export const buildRhiApiUrl = path => path',
   sessionApiHeaders: 'export const getSessionApiHeaders = async () => ({})',
   mapUtils: 'export const getDistance = () => 0',
   MapCard: 'export const MapCard = () => "Peta uji"',
   orderMediaService: `
     export async function uploadOrderMedia(id, category, file) {
+      if(window.failAtUpload === window.uploads.length + 1) throw Error('interrupted');
       window.uploads.push({id,category,size:file.size});
       const url = 'test-' + window.uploads.length;
       return { url };
@@ -58,6 +59,7 @@ const { outputFiles } = await build({
     contents: `
       import React from 'react';
       import {createRoot} from 'react-dom/client';
+      import {BottomNav} from './src/app/components/BottomNav';
       import {TeknisiMobile} from './src/app/pages/TeknisiMobile';
       import {PendingVisitChanges} from './src/app/pages/orders/PendingVisitChanges';
       import {OrderPhotoViewerDialog} from './src/app/pages/orders/OrderPhotoViewerDialog';
@@ -65,7 +67,12 @@ const { outputFiles } = await build({
       import {routeSections,buildItinerary} from './src/app/pages/technician/visits/visitModel';
       window.routeSections = routeSections; window.buildItinerary = buildItinerary;
       const root = createRoot(document.getElementById('root'));
-      window.renderVisits = () => root.render(<TeknisiMobile />);
+      window.renderVisits = () => root.render(
+        <div className="appShell sidebarHidden technicianAppMode"><main className="appMain">
+          <div className="workspaceViewport flush"><TeknisiMobile /></div>
+          <BottomNav activeTab="teknisi-mobile" onNavigate={id=>window.nav=id}/>
+        </main></div>
+      );
       window.renderPending = () => root.render(<PendingVisitChanges users={[{id:'tech-a',name:'Teknisi uji'}]} />);
       window.renderQc = (pic, revision = 5) => root.render(<OrderPhotoViewerDialog
         order={{ id:'A', status:'qc', customerName:'Order uji', revision, paymentStatus:'UNPAID' }}
@@ -162,7 +169,7 @@ try {
       revoke(url);
     };
     Object.defineProperty(navigator, 'geolocation', { value: null });
-    window.open = () => null;
+    window.open = () => { window.openedMap = true; return null; };
     window.fetch = async (url, init) => {
       if (url === '/operations/visit-changes') {
         return Response.json({
@@ -210,7 +217,7 @@ try {
           status: 'pending',
           ...window.saved.at(-1),
           customerName: window.changed || 'Kunjungan ' + url.split('=')[1],
-          address: 'Test',
+          address: 'Test', mapsUrl:'https://example.invalid/1', vehicleType:'Honda HR-V',
         },
         { id: 'skip', status: 'reschedule', customerName: 'Dijadwal ulang' },
         { id: 'skip2', status: 'cancelled', customerName: 'Dibatalkan' },
@@ -225,19 +232,11 @@ try {
     { start: 6, points: [7] },
   ]);
   await page.evaluate(() => window.renderVisits());
-  await page.waitForSelector('[aria-label="Tutup daftar kunjungan"]');
-  for (const delta of [160, -160]) {
-    await new Promise((resolve) => setTimeout(resolve, 320));
-    const box = await page.$eval('.technicianMobileSheetHandle', (node) =>
-      node.getBoundingClientRect().toJSON(),
-    );
-    const finger = await page.touchscreen.touchStart(170, box.top + 10);
-    await finger.move(170, box.top + 10 + delta);
-    await finger.end();
-    await page.waitForSelector(
-      delta > 0 ? '[aria-label="Buka daftar kunjungan"]' : '[aria-label="Tutup daftar kunjungan"]',
-    );
-  }
+  assert(await page.$('.visitCard'));
+  assert(!(await page.evaluate(() => document.body.textContent.includes('Peta uji'))));
+  await click('Tampilkan peta rute');
+  await wait('Belum ada titik yang terverifikasi');
+  await click('Tutup peta');
   assert.equal(await page.evaluate(() => window.reads.length), 2);
   const today = await page.evaluate(() => window.reads[1].split('=')[1]);
   await page.evaluate(() => {
@@ -255,7 +254,7 @@ try {
   await page.evaluate(() => {
     window.failRead = true;
   });
-  await click('Perbarui jadwal');
+  await page.click('[aria-label="Perbarui jadwal"]');
   await wait('Jadwal terakhir ditampilkan');
   await wait('Kunjungan ' + today);
   await page.evaluate(() => {
@@ -287,28 +286,40 @@ try {
   await page.click('[aria-label="Hari sebelumnya"]');
   await wait('Kunjungan ' + today);
   console.log('PASS scoped reads, day switching, failure and retry');
-  await wait('MULAI SHIFT');
+  await wait('Mulai shift');
   await page.evaluate(() => {
     window.failShift = true;
   });
-  await click('MULAI SHIFT');
+  await click('Mulai shift');
   await click('Mulai Shift');
-  await wait('MULAI SHIFT');
+  await wait('Mulai shift');
   await page.evaluate(() => {
     window.failShift = false;
   });
-  await click('MULAI SHIFT');
+  await click('Mulai shift');
   await click('Mulai Shift');
-  await wait('SELESAI SHIFT');
-  await click('TERJADWAL');
-  await click('OTW JALAN');
-  await click('Ya, Lanjutkan');
-  await click('Sampai & mulai kerja');
+  await wait('Akhiri shift');
+
+  // Real touch targets must clear the fixed dock at all three handset sizes.
+  async function checkAction(label) {
+    await wait(label);
+    for (const [width, height] of [[320,568], [360,640], [360,740]]) {
+      await page.setViewport({ width, height, isMobile:true, hasTouch:true });
+      const hits = await page.evaluate((label) => {
+        const b = [...document.querySelectorAll('.visitCard button')].find(b=>b.textContent.trim()===label);
+        const rect = b.getBoundingClientRect();
+        const dock = document.querySelector('.technicianDock').getBoundingClientRect();
+        return rect.height >= 44 && rect.top>=0 && rect.bottom <= dock.top &&
+          [.15,.5,.85].every(f => b.contains(document.elementFromPoint(rect.x+rect.width/2, rect.y+rect.height*f)));
+      }, label);
+      assert(hits, label+' should be fully tappable at '+width+'x'+height);
+    }
+    await page.tap('.visitCard .visitPrimary');
+  }
+  await checkAction('Mulai OTW');
+  await checkAction('Sudah sampai');
+  assert.deepEqual(await page.evaluate(() => [!!window.openedMap,!!window.nav]),[false,false]);
   await wait('Ambil foto 1');
-  // The detail sheet slides into place. Wait for stable tap coordinates on throttled devices.
-  await page.$eval('.technicianMobileDetailSheet', async (sheet) => {
-    await Promise.all(sheet.getAnimations().map((animation) => animation.finished));
-  });
   assert.equal((await page.$$(cameraInput)).length, 2);
   assert.equal((await page.$$(galleryInput)).length, 1);
   // Verify real taps open the picker and cancelling leaves the form untouched.
@@ -386,7 +397,7 @@ try {
   await photo();
   await photo(galleryInput);
   assert.equal((await page.$$('input[type=file]')).length, 0);
-  await click('Ketuk untuk tanda tangan');
+  await click('Tanda tangan pelanggan');
   await page.waitForSelector('canvas');
   const pad = await page.$eval('canvas', (c) => c.getBoundingClientRect().toJSON());
   await page.mouse.move(pad.x + 25, pad.y + 50);
@@ -395,8 +406,15 @@ try {
   await page.mouse.up();
   await click('Simpan');
   await page.waitForSelector('img[alt=Signature]');
+  await page.evaluate(() => { window.failAtUpload = 5; });
+  await click('Kirim untuk QC');
+  await wait('Laporan belum terkirim.');
+  assert.equal(await page.evaluate(() => window.uploads.length), 4);
+  assert(await page.$('img[alt=Signature]'));
+  await page.evaluate(() => { window.failAtUpload = null; });
   await click('Kirim untuk QC');
   await wait('Edit Foto Bukti');
+  console.log('PASS resumed interrupted photo upload without sending first photo twice');
   await page.waitForFunction(() => window.urls.size === 0);
   const result = await page.evaluate(() => ({
     saved: window.saved.map((o) => o.status),
@@ -443,8 +461,7 @@ try {
     signature: ['test-6'],
   });
   console.log('PASS photo replacement rollback, retry, and original order coordinates');
-  await page.click('[aria-label="Tutup detail pekerjaan"]');
-  await page.waitForFunction(() => !document.querySelector('.technicianMobileDetailSheet'));
+
   const route = await page.evaluate(() => {
     window.jobs = ['done', 'reschedule', 'cancelled', 'otw', 'pending'].map((status, i) => ({
       id: 'ABCDE'[i],
@@ -466,8 +483,8 @@ try {
     ['E', 3, '17:00'],
   ]);
   await wait('Lokasi D');
-  await click('DI PERJALANAN');
-  await click('Sampai & mulai kerja');
+  assert.equal(await page.$eval('.visitCard h2', el=>el.textContent),'Lokasi D');
+  await click('Sudah sampai');
   await photo();
   await page.waitForSelector('img[alt="Foto 1"]');
   await page.evaluate(() => {
@@ -486,11 +503,14 @@ try {
       ),
     ),
   );
+  // Older Android browsers have AbortController but no AbortSignal.timeout.
+  await page.evaluate(() => { window.originalTimeout = AbortSignal.timeout; AbortSignal.timeout = undefined; });
   await click('Saya mengerti');
   await page.waitForFunction(() => !document.body.textContent.includes('Saya mengerti'));
+  await page.evaluate(() => { AbortSignal.timeout = window.originalTimeout; });
   await click('Kembali ke jadwal');
   await click('Keluar & Hapus');
-  await wait('2 Lokasi');
+  await wait('2 lokasi');
   assert(!(await page.evaluate(() => document.body.textContent.includes('Lokasi D'))));
   await page.evaluate(() => {
     window.open = () => ({
@@ -505,7 +525,7 @@ try {
     });
     window.jobs[4].status = 'reschedule';
     window.jobs[4].revision++;
-    [...document.querySelectorAll('button')].find((b) => b.textContent.includes('Tujuan 4')).click();
+    [...document.querySelectorAll('button')].find((b) => b.textContent.includes('Buka Maps')).click();
   });
   await page.waitForFunction(() => window.closedTab);
   assert(!(await page.evaluate(() => window.navigated)));
@@ -514,11 +534,24 @@ try {
     window.jobs[4].revision++;
     window.dispatchEvent(new Event('online'));
   });
-  await wait('MENUNGGU QC');
-  await click('SELESAI SHIFT');
+  await wait('Menunggu QC');
+  await page.evaluate(() => {
+    window.jobs.push({id:'F', customerName:'Lokasi F', technicianId:'tech-a',status:'pending', revision:1, serviceTime:'19:00'});
+    window.dispatchEvent(new Event('rhi:visit-change'));
+  });
+  await wait('Lokasi F');
+  await page.evaluate(() => [...document.querySelectorAll('.visitQueue button')].find(b=>b.textContent.includes('Lokasi E'))?.click());
+  const writes = await page.evaluate(() => window.saved.length);
+  await click('Lihat kunjungan berikutnya');
+  await wait('Mulai OTW');
+  assert.equal(await page.$eval('.visitCard h2', el=>el.textContent),'Lokasi F');
+  assert.equal(await page.evaluate(() => window.saved.length), writes);
+  await page.evaluate(() => { window.jobs.pop();window.dispatchEvent(new Event('rhi:visit-change')); });
+  await wait('2 lokasi');
+  await click('Akhiri shift');
   await click('Selesaikan Shift');
-  await wait('Tercatat:');
-  await page.waitForFunction(() => !document.body.textContent.includes('SELESAI SHIFT'));
+  await wait('Shift selesai');
+  await page.waitForFunction(() => !document.body.textContent.includes('Akhiri shift'));
   console.log(
     'PASS route renumbering, live cancellation with draft, acknowledgement, stale Maps and shift with open QC',
   );

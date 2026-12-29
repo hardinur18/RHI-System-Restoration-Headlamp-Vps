@@ -13,43 +13,28 @@ import {
 export function VisitContact({
   order,
   templates,
-  checkShiftActive,
+  disabled,
 }: {
   order: TechnicianOrder;
   templates: WATemplate[];
-  checkShiftActive?: () => boolean;
+  disabled?: boolean;
 }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <button
-          type="button"
-          className={
-            checkShiftActive
-              ? 'flex items-center gap-2.5 text-sm text-slate-600 hover:bg-green-50 w-full p-1 -ml-1 rounded-lg transition-colors group text-left'
-              : 'flex items-center gap-2 text-sm text-slate-600'
-          }
-          onClick={(e) => {
-            if (checkShiftActive && !checkShiftActive()) {
-              e.preventDefault();
-              e.stopPropagation();
-            }
-          }}
-        >
-          <div className="w-5 flex justify-center">
-            <MessageCircle className="w-4 h-4 text-green-600" aria-label="WhatsApp" />
-          </div>
-          <span className="font-medium group-hover:text-green-700 transition-colors">
-            {order.customerPhone || '-'}
-          </span>
+        <button type="button" disabled={disabled || !order.customerPhone} className="visitContact">
+          <MessageCircle size={16} className="text-emerald-600" aria-label="WhatsApp" />
+          WhatsApp
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent
         align="start"
-        className="w-[280px] bg-white dark:bg-slate-800 z-50 shadow-xl border-slate-200 dark:border-slate-700"
+        className="w-[280px] bg-white dark:bg-slate-800 z-[80] shadow-xl border-slate-200 dark:border-slate-700"
       >
         <div className="px-3 py-2 border-b border-slate-100 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800">
-          <h4 className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Pilih Template</h4>
+          <h4 className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">
+            {order.customerPhone} · Pilih template
+          </h4>
         </div>
         <TemplateItems templates={templates} order={order} />
         <div className="p-2 border-t border-slate-100 dark:border-slate-700">
