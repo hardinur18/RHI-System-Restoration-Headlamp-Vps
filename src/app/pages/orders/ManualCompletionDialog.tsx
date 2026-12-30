@@ -35,9 +35,9 @@ export function ManualCompletionDialog({ order, onClose, onConfirm }: {
     <AlertDialog open onOpenChange={open => { if (!open && !busy) onClose(); }}>
       <AlertDialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md">
         <AlertDialogHeader>
-          <AlertDialogTitle>Selesaikan tanpa QC teknisi?</AlertDialogTitle>
+          <AlertDialogTitle>Bukti pembayaran belum tersedia</AlertDialogTitle>
           <AlertDialogDescription>
-            Pastikan pekerjaan sudah selesai. Status pembayaran tidak berubah.
+            Isi alasan untuk menyelesaikan pesanan tanpa foto bukti pembayaran. Status pembayaran tidak berubah.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <div className="min-w-0 rounded-lg bg-slate-50 p-3 text-sm dark:bg-slate-800">
@@ -48,7 +48,7 @@ export function ManualCompletionDialog({ order, onClose, onConfirm }: {
           <label htmlFor="manual-order-reason" className="text-sm font-semibold">Alasan wajib</label>
           <Textarea
             id="manual-order-reason" required maxLength={500} rows={3} disabled={busy}
-            placeholder="Contoh, teknisi sudah mengirim bukti lewat WhatsApp karena HP bermasalah."
+            placeholder="Contoh, bukti diterima lewat WhatsApp dan belum diunggah."
             value={reason} onChange={event => setReason(event.target.value)}
           />
           <p className="text-xs text-slate-500">Alasan, nama PIC, dan waktu akan tercatat di log aktivitas.</p>

@@ -12,7 +12,7 @@ const fixture = `
     currentRole:window.testRole || 'Owner', currentUser:{id:'qa',role:window.testRole || 'Owner',name:'QA'},
     updateOrderPatch:async (id, patch, options) => {window.saves.push({id,patch,options});},
     users:Array.from({length:20}, (_,i)=>({id:'t'+i,name:'Teknisi '+i,status:'active',role:'Teknisi'})),
-    services:[], vehicles:[], branches:[], activeBranches:[], areas:[], payments:[], waTemplates:[],
+    services:[], vehicles:[], branches:[], activeBranches:[], areas:[], payments:[{id:'qr',name:'QRIS',accountType:'qris'}], waTemplates:[],
     leads:[], platforms:[], subChannels:[], cancelReasons:[], technicianSchedules:[], prospectBookings:[],
     adAccounts:[], adAccountAssignments:[], adAccountOwnerAssignments:[],
     isOrdersLoading:false, ensureOrdersForDateRange:async()=>{window.loads++},
@@ -20,6 +20,10 @@ const fixture = `
       revision:7,id:'TEST-'+i,customerName:'Test '+i,customerPhone:'',address:'Test',price:100, units:1,
       status: i < 27 && !window.allPending ? statuses[i%statuses.length] : 'pending',
       serviceDate:i<27?day:'2020-01-01', serviceTime:'08:00', leadDate:day, paymentStatus:'unpaid',
+      paymentType:i===2 || i===9 ? 'Cash' : 'Transfer', paymentMethodId:i===5?'qr':undefined,
+      photos:[1,2,5,9].includes(i)
+        ? {payment:['https://storage.example.test/pay/123.jpg'],paymentDeleted:i===9}
+        : {after:['https://storage.example.test/after/123.jpg']},
       cancelReason:'Test'
     }))
   };
@@ -171,6 +175,23 @@ try {
       assert.deepEqual(await page.evaluate(()=>window.saves), [{
         id:'TEST-0',patch:{status:'done'},options:{silent:true,qcReview:{revision:7,decision:'manual',note:'Bukti via WA'}}
       }]);
+      for (const index of [1,2,5]) {
+        assert.ok((await menu(index)).includes('Selesai'));
+        await (await page.$$('[role="menuitem"]')).at(-1).click();
+        await page.waitForSelector('[role="menu"]',{hidden:true});
+        assert.equal(await page.$('#manual-order-reason'),null);
+        assert.deepEqual(await page.evaluate(()=>window.saves.at(-1)), {
+          id:'TEST-'+index,patch:{status:'done'},options:{silent:true,qcReview:{revision:7,decision:'manual',note:''}}
+        });
+      }
+      await menu(9);
+      await (await page.$$('[role="menuitem"]')).at(-1).click();
+      await page.waitForSelector('#manual-order-reason');
+      assert.ok(await page.evaluate(()=>document.body.innerText.includes('Bukti pembayaran belum tersedia')));
+      await page.waitForSelector('[role="menu"]',{hidden:true});
+      await page.waitForFunction(()=>document.querySelector('[role="alertdialog"]').getAnimations().every(a=>a.playState!=='running'));
+      await page.click('[role="alertdialog"] button:first-of-type');
+      await page.waitForSelector('[role="alertdialog"]',{hidden:true});
       const qc = await menu(3);
       assert.ok(qc.includes('Periksa QC') && !qc.includes('Selesai'));
       await page.keyboard.press('Escape');
@@ -179,8 +200,14 @@ try {
       await page.waitForSelector('.orderMobileCard');
       await page.tap('.orderMobileCard .uiButton.w-full');
       await page.waitForSelector('#manual-order-reason');
-      await page.keyboard.press('Escape');
-      assert.equal(await page.evaluate(()=>window.saves.length),1);
+      await page.waitForSelector('[role="menu"]',{hidden:true});
+      await page.waitForFunction(()=>document.querySelector('[role="alertdialog"]').getAnimations().every(a=>a.playState!=='running'));
+      await page.click('[role="alertdialog"] button:first-of-type');
+      await page.waitForSelector('[role="alertdialog"]',{hidden:true});
+      assert.equal(await page.evaluate(()=>window.saves.length),4);
+      await (await page.$$('.orderMobileCard .uiButton.w-full'))[1].tap();
+      await page.waitForFunction(()=>window.saves.length===5);
+      assert.equal(await page.evaluate(()=>window.saves.at(-1).id),'TEST-1');
     }
     await page.close();
   }

@@ -339,6 +339,28 @@ try {
     assert.equal(orderWrite({ ...active, status }, manual, actor).code, 409);
   for (const note of ['', '   ', null, 'a'.repeat(501)])
     assert.equal(orderWrite(active, {revision:4, qcReview:{decision:'manual', note}}, actor).code, 422);
+  const proofUrl = 'https://storage.example.test/pay/123.jpg';
+  const quick = { revision: 4, qcReview: { decision: 'manual', note: '' } };
+  const proofPhotos = { payment: [proofUrl] };
+  for (const photos of [null, {}, {before:[proofUrl]}, {payment:[]}, {payment:[null,'  ','invalid']},
+    {payment:[proofUrl],paymentDeleted:true}]) {
+    // Only proof already saved on this order counts, never proof supplied by the request.
+    assert.equal(orderWrite({...active,photos}, {...quick,photos:proofPhotos}, actor).code,422);
+  }
+  const withProof = { ...active, photos:proofPhotos };
+  assert.equal(orderWrite(withProof, quick, {...actor,role:'CS'}).code,403);
+  assert.equal(orderWrite(withProof, {...quick,revision:3}, actor).code,409);
+  assert.equal(orderWrite({...withProof,status:'qc'}, quick, actor).code,409);
+  for (const payment of [proofUrl, [null, proofUrl]]) {
+    dbOrder = { ...withProof, photos:{payment} };
+    const result = await saveOrder(requestOrder(quick));
+    assert.equal(result.status,200);
+    assert.equal(dbOrder.status,'done');
+    assert.equal(dbOrder.payment_status,'unpaid');
+    assert.deepEqual(dbOrder.photos.payment,payment);
+    assert.equal(dbOrder.payload.qcReview.withPaymentPhoto,true);
+    assert.match(dbOrder.payload.qcReview.note,/catatan otomatis/);
+  }
   for (const status of ['pending','working','otw','processing']) {
     dbOrder = { ...active, status, payload: {} };
     const response = await saveOrder(requestOrder({ ...manual, payment_status:'paid' }));
@@ -384,7 +406,18 @@ try {
   assert.equal((await row("select count(*)::int as n from audit_logs")).n,1);
   assert.equal((await row("select metadata->>'reason' as reason from audit_logs")).reason,'Bukti diterima');
   assert.equal((await row("select payment_status from orders where id='manual' and status='done' and finished_at is not null")).payment_status,'unpaid');
-  console.log('PASS manual completion, permission checks, revision, payment and transactional audit');
+  const proofOrder = { ...withProof, revision:0 };
+  const picId = manualPayload.qcReview.by;
+  const proofPatch = orderWrite(proofOrder, {...quick,revision:0},
+    {...actor,profile:{...actor.profile,id:picId},authUser:{id:picId}}).patch;
+  await db.query("insert into orders(id,status,photos,payment_status) values ('proof','working',$1,'unpaid')",
+    [JSON.stringify(proofPhotos)]);
+  await db.exec('set role service_role');
+  await complete(proofPatch.payload,'proof');
+  await db.exec('reset role');
+  assert.match((await row("select metadata->>'reason' as reason from audit_logs where entity_id='proof'")).reason,/catatan otomatis/);
+  assert.equal((await row("select payment_status from orders where id='proof' and status='done'")).payment_status,'unpaid');
+  console.log('PASS manual completion with and without proof, permissions, revision, payment and transactional audit');
   await db.exec(`
     insert into orders (id,status,technician_id,service_date,service_time)
       values ('a','pending','tech1','2026-12-29','08:00'),('b','pending','tech1','2026-12-29','10:00');

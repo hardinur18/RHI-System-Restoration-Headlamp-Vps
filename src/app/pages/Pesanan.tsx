@@ -1,5 +1,5 @@
 import { PendingVisitChanges } from './orders/PendingVisitChanges';
-import { canCompleteManually, isReviewable } from '../data/visitPolicy';
+import { canCompleteManually, hasPaymentPhoto, isReviewable } from '../data/visitPolicy';
 import { ManualCompletionDialog } from './orders/ManualCompletionDialog';
 import { useMediaQuery } from '../hooks/use-media-query';
 import './orders/order-filters.css';
@@ -702,6 +702,7 @@ export function Pesanan() {
   const [isPaymentDialogOpen, setIsPaymentDialogOpen] = useState(false);
   const [paymentOrder, setPaymentOrder] = useState<Order | null>(null);
   const [manualOrder, setManualOrder] = useState<Order | null>(null);
+  const [completingOrderId, setCompletingOrderId] = useState<string | null>(null);
   const [photoViewerOrder, setPhotoViewerOrder] = useState<Order | null>(null);
   const [photoViewerTab, setPhotoViewerTab] = useState<OrderDocumentationKey>('before');
   const [expandedPhotoTabs, setExpandedPhotoTabs] = useState<Partial<Record<OrderDocumentationKey, boolean>>>({});
@@ -856,6 +857,31 @@ export function Pesanan() {
       setPhotoViewerOrder(latestOrder);
     }
   }, [orders, photoViewerOrder]);
+
+  const completeOrderAsPic = async (order: Order, note: string) => {
+    if (order.revision == null) throw Error('Muat ulang pesanan sebelum melanjutkan.');
+    await updateOrderPatch(order.id, { status: 'done' }, {
+      silent: true,
+      qcReview: { revision: order.revision, decision: 'manual', note },
+    });
+    toast.success('Pesanan ' + order.id + ' selesai. Status pembayaran tidak berubah.');
+  };
+
+  const handlePicCompletion = async (order: Order) => {
+    if (!canReviewQc || completingOrderId || !canCompleteManually(order)) return;
+    if (!hasPaymentPhoto(order)) {
+      setManualOrder(order);
+      return;
+    }
+    setCompletingOrderId(order.id);
+    try {
+      await completeOrderAsPic(order, '');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Pesanan belum tersimpan. Periksa kembali datanya.');
+    } finally {
+      setCompletingOrderId(null);
+    }
+  };
 
   const isOrderRowInteractiveTarget = (target: EventTarget | null, currentTarget?: HTMLElement) => {
     if (!(target instanceof HTMLElement)) return false;
@@ -3020,7 +3046,7 @@ export function Pesanan() {
                                     {hasPermission('order.status.edit') && !isOrderLocked(order.status) && (
                                     <DropdownMenu>
                                         <DropdownMenuTrigger asChild>
-                                        <Button aria-label="Ubah status pesanan" variant="ghost" size="icon" className="h-6 w-6 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-slate-600">
+                                        <Button aria-label="Ubah status pesanan" disabled={completingOrderId === order.id} variant="ghost" size="icon" className="h-6 w-6 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-slate-600">
                                             <ChevronDown className="w-3.5 h-3.5" />
                                         </Button>
                                         </DropdownMenuTrigger>
@@ -3033,13 +3059,14 @@ export function Pesanan() {
                                             { value: 'processing', label: 'Proses' },
                                             ...(canReviewQc && canCompleteManually(order) ? [{ value: 'manual', label: 'Selesai' }] : []),
                                             ].map((status) => {
-                                            const isDisabled = isReviewable(order) && status.value !== 'review';
+                                            const isDisabled = (isReviewable(order) && status.value !== 'review') ||
+                                              (status.value === 'manual' && completingOrderId !== null);
                                             return (
                                                 <DropdownMenuItem 
                                                 key={status.value}
                                                 disabled={isDisabled}
                                                 onClick={() => {
-                                                    if (status.value === 'manual') return setManualOrder(order);
+                                                    if (status.value === 'manual') return void handlePicCompletion(order);
                                                     if (status.value === 'review') return handleOpenPhotoViewer(order);
                                                     void handleInlineStatusChange(order, status.value as Order['status']);
                                                 }}
@@ -3450,8 +3477,9 @@ export function Pesanan() {
                         </div>
 
                         {canReviewQc && canCompleteManually(order) && (
-                          <Button size="sm" variant="outline" className="w-full" onClick={() => setManualOrder(order)}>
-                            <CheckCircle2 className="h-4 w-4" /> Selesai
+                          <Button size="sm" variant="outline" className="w-full" disabled={completingOrderId !== null}
+                            onClick={() => void handlePicCompletion(order)}>
+                            <CheckCircle2 className="h-4 w-4" /> {completingOrderId === order.id ? 'Menyimpan…' : 'Selesai'}
                           </Button>
                         )}
                         {/* Actions Footer */}
@@ -3724,14 +3752,7 @@ export function Pesanan() {
           <ManualCompletionDialog
             order={manualOrder}
             onClose={() => setManualOrder(null)}
-            onConfirm={async note => {
-              if (manualOrder.revision == null) throw Error('Muat ulang pesanan sebelum melanjutkan.');
-              await updateOrderPatch(manualOrder.id, { status: 'done' }, {
-                silent: true,
-                qcReview: { revision: manualOrder.revision, decision: 'manual', note },
-              });
-              toast.success('Pesanan selesai. Alasan dan waktu penyelesaian tercatat.');
-            }}
+            onConfirm={note => completeOrderAsPic(manualOrder, note)}
           />
         )}
 

@@ -1,4 +1,4 @@
-import { canCompleteManually, isReviewable, visitStatus } from '../../../src/app/data/visitPolicy.ts';
+import { canCompleteManually, hasPaymentPhoto, isReviewable, visitStatus } from '../../../src/app/data/visitPolicy.ts';
 import type { RequesterAccessContext } from './requester_access.ts';
 
 type Row = Record<string, any>;
@@ -24,9 +24,14 @@ export function orderWrite(old: Row | null, input: Row, actor?: RequesterAccessC
     if (!old || revision == null || revision !== old.revision) return conflict;
     if (qcReview?.decision === 'manual') {
       if (!canCompleteManually(old)) return conflict;
-      const note = typeof qcReview.note === 'string' ? qcReview.note.trim() : '';
-      if (!note || qcReview.note.length > 500)
-        return { error: 'Isi alasan penyelesaian manual, maksimal 500 karakter.', code: 422 };
+      const withPaymentPhoto = hasPaymentPhoto(old);
+      const reason = typeof qcReview.note === 'string' ? qcReview.note.trim() : '';
+      if (!withPaymentPhoto && !reason)
+        return { error: 'Bukti pembayaran belum tersedia. Isi alasan penyelesaian.', code: 422 };
+      if (reason && qcReview.note.length > 500)
+        return { error: 'Alasan maksimal 500 karakter.', code: 422 };
+      // Keep a server-generated audit note for one-click completion, without marking the order paid.
+      const note = reason || 'Foto bukti pembayaran terlampir (catatan otomatis).';
       const photos = { ...old.photos };
       delete photos._status;
       const at = new Date().toISOString();
@@ -38,7 +43,7 @@ export function orderWrite(old: Row | null, input: Row, actor?: RequesterAccessC
           payload: {
             ...old.payload,
             technicianStatus: 'done',
-            qcReview: { decision: 'manual', note, by: actor.authUser.id, at, revision },
+            qcReview: { decision: 'manual', note, withPaymentPhoto, by: actor.authUser.id, at, revision },
           },
         },
       };

@@ -43,3 +43,19 @@ export function isInProgress(order: { status?: unknown; payload?: any; photos?: 
 export function canCompleteManually(order: Parameters<typeof visitStatus>[0]) {
   return ['pending', 'otw', 'working'].includes(visitStatus(order));
 }
+
+// Use persisted payment photos only. Older orders can hold one URL instead of an array.
+export function hasPaymentPhoto(order: { photos?: { payment?: unknown; paymentDeleted?: boolean } | null }) {
+  const photos = order.photos;
+  if (!photos || photos.paymentDeleted) return false;
+  const urls = Array.isArray(photos.payment) ? photos.payment : [photos.payment];
+  return urls.some(value => {
+    if (typeof value !== 'string') return false;
+    try {
+      const url = new URL(value.trim());
+      return ['http:', 'https:'].includes(url.protocol) && url.pathname.length > 1;
+    } catch {
+      return false;
+    }
+  });
+}
