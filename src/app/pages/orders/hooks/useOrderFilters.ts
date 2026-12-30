@@ -82,12 +82,20 @@ export function useOrderFilters({
   const [dateFilterMode, setDateFilterMode] = useState<'service' | 'lead'>('service');
 
   // Derived filter lists
-  const technicians = users.filter((u) => isTechnicianRole(u.role) && u.status === 'active');
-  const csUsers = users.filter((u) => isCsRole(u.role) && u.status === 'active');
-  const advertisers = users.filter((u) => isAdvertiserRole(u.role) && u.status === 'active');
-  const activeServices = services.filter(s => s.status === 'active');
-  const serviceCategories = Array.from(new Set(services.map(s => s.category)));
-  const affiliateNames = Array.from(new Set(orders.map(o => o.affiliateName).filter(Boolean))) as string[];
+  const technicians = useMemo(
+    () => users.filter(u => isTechnicianRole(u.role) && u.status === 'active'), [users],
+  );
+  const csUsers = useMemo(
+    () => users.filter(u => isCsRole(u.role) && u.status === 'active'), [users],
+  );
+  const advertisers = useMemo(
+    () => users.filter(u => isAdvertiserRole(u.role) && u.status === 'active'), [users],
+  );
+  const activeServices = useMemo(() => services.filter(s => s.status === 'active'), [services]);
+  const serviceCategories = useMemo(() => Array.from(new Set(services.map(s => s.category))), [services]);
+  const affiliateNames = useMemo(
+    () => Array.from(new Set(orders.map(o => o.affiliateName).filter(Boolean))) as string[], [orders],
+  );
 
   // Accessible orders (role scoping)
   const accessibleOrders = useMemo(() => {
@@ -210,25 +218,28 @@ export function useOrderFilters({
       scheduleConflictFilter, serviceFilter, subChannelFilter, technicianFilter, users, vehicleFilter
   ]);
 
-  // Status counts
-  const statusCounts = useMemo(() => {
-    const counts: Record<string, number> = {};
-    filteredOrdersBase.forEach(o => {
-      const status = o.status || 'pending';
-      counts[status] = (counts[status] || 0) + 1;
-      if (status === 'teknisi_completed') {
-        counts['qc'] = (counts['qc'] || 0) + 1;
-      }
-    });
-    return counts;
+  // Index once per filtered dataset so switching status only selects an existing list.
+  const ordersByStatus = useMemo(() => {
+    const groups = new Map<string, Order[]>();
+    for (const order of filteredOrdersBase) {
+      const status = order.status === 'teknisi_completed' ? 'qc' : order.status || 'pending';
+      const group = groups.get(status);
+      if (group) group.push(order);
+      else groups.set(status, [order]);
+    }
+    return groups;
   }, [filteredOrdersBase]);
+
+  const statusCounts = useMemo(
+    () => Object.fromEntries(Array.from(ordersByStatus, ([status, group]) => [status, group.length])),
+    [ordersByStatus],
+  );
 
   // Cancel reason filter options
   const cancelReasonFilterOptions = useMemo(() => {
     const reasonCounts = new Map<string, { label: string; count: number }>();
 
-    filteredOrdersBase.forEach((order) => {
-      if (order.status !== 'cancelled') return;
+    ordersByStatus.get('cancelled')?.forEach((order) => {
       const reasonLabel = order.cancelReason?.trim();
       if (!reasonLabel) return;
 
@@ -262,25 +273,16 @@ export function useOrderFilters({
       });
 
     return options;
-  }, [filteredOrdersBase, cancelReasons]);
+  }, [ordersByStatus, cancelReasons]);
 
   // Final filtered orders (status + cancel reason applied)
   const filteredOrders = useMemo(() => {
-    return filteredOrdersBase.filter((order) => {
-      const matchesStatus =
-        statusFilter === 'all' ||
-        order.status === statusFilter ||
-        (statusFilter === 'qc' && order.status === 'teknisi_completed');
-
-      if (!matchesStatus) return false;
-
-      if (statusFilter !== 'cancelled' || cancelReasonFilter === 'all') {
-        return true;
-      }
-
-      return normalizeReasonFilterValue(order.cancelReason) === normalizeReasonFilterValue(cancelReasonFilter);
-    });
-  }, [filteredOrdersBase, statusFilter, cancelReasonFilter]);
+    if (statusFilter === 'all') return filteredOrdersBase;
+    const group = ordersByStatus.get(statusFilter) ?? [];
+    if (statusFilter !== 'cancelled' || cancelReasonFilter === 'all') return group;
+    const reason = normalizeReasonFilterValue(cancelReasonFilter);
+    return group.filter(order => normalizeReasonFilterValue(order.cancelReason) === reason);
+  }, [filteredOrdersBase, ordersByStatus, statusFilter, cancelReasonFilter]);
 
   // Auto-reset cancel reason filter
   useEffect(() => {
@@ -302,27 +304,15 @@ export function useOrderFilters({
 
   // Statistics
   const stats = useMemo(() => {
-    const data = filteredOrdersBase;
-    const total = data.length;
-    const done = data.filter(o => o.status === 'done').length;
-    const pending = data.filter(o => o.status === 'pending').length;
-    const reschedule = data.filter(o => o.status === 'reschedule').length;
-    const cancelled = data.filter(o => o.status === 'cancelled').length;
-    const processing = data.filter(o => o.status === 'processing').length;
-    const otw = data.filter(o => o.status === 'otw').length;
-    const working = data.filter(o => o.status === 'working').length;
-    const qc = data.filter(o => o.status === 'qc' || o.status === 'teknisi_completed').length;
-
-    const revenue = data
-      .filter(o => o.status === 'done')
-      .reduce((acc, curr) => acc + (curr.price || 0), 0);
-
-    const doneUnits = data
-      .filter(o => o.status === 'done')
-      .reduce((acc, curr) => acc + (curr.units || 1), 0);
-
-    return { total, done, pending, reschedule, cancelled, processing, otw, working, qc, revenue, doneUnits };
-  }, [filteredOrdersBase]);
+    const { done = 0, pending = 0, reschedule = 0, cancelled = 0, processing = 0, otw = 0, working = 0, qc = 0 } = statusCounts;
+    let revenue = 0;
+    let doneUnits = 0;
+    for (const order of ordersByStatus.get('done') ?? []) {
+      revenue += order.price || 0;
+      doneUnits += order.units || 1;
+    }
+    return { total: filteredOrdersBase.length, done, pending, reschedule, cancelled, processing, otw, working, qc, revenue, doneUnits };
+  }, [filteredOrdersBase.length, ordersByStatus, statusCounts]);
 
   // Active filter count
   const activeFilterCount = [

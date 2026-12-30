@@ -31,7 +31,7 @@ export function useOrderPagination({
   // Reset page when filters change
   useEffect(() => {
     setCurrentPage(1);
-    setSelectedIds(new Set());
+    setSelectedIds(previous => previous.size ? new Set<string>() : previous);
   }, [filteredOrdersBase, statusFilter, cancelReasonFilter]);
 
   const requestSort = useCallback((key: string) => {

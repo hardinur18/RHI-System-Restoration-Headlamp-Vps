@@ -153,6 +153,20 @@ const ImportPreviewModal = React.lazy(() =>
   import('./orders/ImportPreviewModal').then((module) => ({ default: module.ImportPreviewModal })),
 );
 
+const orderDayFormatter = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short' });
+const formatOrderDay = (value: string) => {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? '-' : orderDayFormatter.format(date);
+};
+
+// Radix mounts the menu content on open. Wait until then to look up each technician's schedule.
+function TechnicianOptions({ technicians, children }: {
+  technicians: User[];
+  children: (tech: User) => React.ReactNode;
+}) {
+  return <>{technicians.map(children)}</>;
+}
+
 const ORDER_TABLE_PAGE_SIZE_OPTIONS = [50, 100, 300, 500];
 const ORDER_TABLE_INTERACTIVE_SELECTOR =
   'button, a, input, textarea, select, [data-slot="checkbox"], [role="button"], [role="checkbox"], [role="menuitem"]';
@@ -878,7 +892,8 @@ export function Pesanan() {
   };
 
   const handleOrderStatusPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
-    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    // Touch scrolls natively. Keep clicks on the button until a drag is confirmed.
+    if (event.pointerType === 'touch' || !event.isPrimary || event.button !== 0) return;
 
     const scroller = event.currentTarget;
     if (scroller.scrollWidth <= scroller.clientWidth) return;
@@ -891,7 +906,6 @@ export function Pesanan() {
       scrollLeft: scroller.scrollLeft,
       startX: event.clientX,
     };
-    scroller.setPointerCapture?.(event.pointerId);
   };
 
   const handleOrderStatusPointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
@@ -899,13 +913,15 @@ export function Pesanan() {
     if (!drag.active || drag.pointerId !== event.pointerId) return;
 
     const deltaX = event.clientX - drag.startX;
-    if (Math.abs(deltaX) > 6) {
+    if (!drag.dragging) {
+      if (Math.abs(deltaX) <= 6) return;
+      event.currentTarget.setPointerCapture?.(event.pointerId);
       drag.dragging = true;
       suppressOrderStatusClickRef.current = true;
       event.currentTarget.setAttribute('data-dragging', 'true');
-      event.preventDefault();
-      event.currentTarget.scrollLeft = drag.scrollLeft - deltaX;
     }
+    event.preventDefault();
+    event.currentTarget.scrollLeft = drag.scrollLeft - deltaX;
   };
 
   const handleOrderStatusPointerEnd = (event: React.PointerEvent<HTMLDivElement>) => {
@@ -929,6 +945,8 @@ export function Pesanan() {
       return;
     }
 
+    if (statusFilter === nextStatus) return;
+    setCurrentPage(1);
     setStatusFilter(nextStatus);
   };
 
@@ -1783,10 +1801,14 @@ export function Pesanan() {
                 onPointerMove={handleOrderStatusPointerMove}
                 onPointerUp={handleOrderStatusPointerEnd}
                 onPointerCancel={handleOrderStatusPointerEnd}
+                onPointerLeave={handleOrderStatusPointerEnd}
+                onLostPointerCapture={handleOrderStatusPointerEnd}
               >
                 <Button
                   variant={statusFilter === 'all' ? 'default' : 'outline'}
                   size="sm"
+                  role="tab"
+                  aria-selected={statusFilter === 'all'}
                   onClick={(event) => handleOrderStatusFilterClick(event, 'all')}
                   className={`orderStatusChip ${statusFilter === 'all' ? 'isActive' : ''}`}
                 >
@@ -1800,6 +1822,8 @@ export function Pesanan() {
                       key={option.value}
                       variant={statusFilter === option.value ? 'default' : 'outline'}
                       size="sm"
+                      role="tab"
+                      aria-selected={statusFilter === option.value}
                       onClick={(event) => handleOrderStatusFilterClick(event, option.value)}
                       className={`orderStatusChip ${statusFilter === option.value ? 'isActive' : ''}`}
                     >
@@ -2085,8 +2109,8 @@ export function Pesanan() {
                                       <SelectTrigger className="bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 h-10"><SelectValue placeholder="Semua Affiliate" /></SelectTrigger>
                                       <SelectContent className="z-[200]">
                                          <SelectItem value="all">Semua Affiliate</SelectItem>
-                                         {Array.from(new Set(orders.map(o => o.affiliateName).filter(Boolean))).map(aff => (
-                                            <SelectItem key={aff as string} value={aff as string}>{aff}</SelectItem>
+                                         {affiliateNames.map(aff => (
+                                            <SelectItem key={aff} value={aff}>{aff}</SelectItem>
                                          ))}
                                       </SelectContent>
                                    </Select>
@@ -2513,7 +2537,7 @@ export function Pesanan() {
                           </div>
                           {order.leadDate && (
                             <span className="text-[10px] text-slate-400 dark:text-slate-500 font-medium uppercase tracking-wide">
-                              {new Date(order.leadDate).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })}
+                              {formatOrderDay(order.leadDate)}
                             </span>
                           )}
                           {order.created_at && (
@@ -2526,7 +2550,7 @@ export function Pesanan() {
                       <TableCell className="py-6 align-top">
                         <div className="flex flex-col gap-1">
                           <span className="font-semibold text-slate-900 dark:text-slate-200 text-sm">
-                             {new Date(order.serviceDate).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })}
+                             {formatOrderDay(order.serviceDate)}
                           </span>
                           <div className="flex flex-col gap-1">
                               <span className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
@@ -2771,7 +2795,7 @@ export function Pesanan() {
                                     {canAssignTechnician && !isOrderLocked(order.status) && (
                                        <DropdownMenu>
                                           <DropdownMenuTrigger asChild>
-                                             <Button variant="ghost" size="icon" className="h-6 w-6 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-slate-600 transition-opacity">
+                                             <Button aria-label="Pilih teknisi" variant="ghost" size="icon" className="h-6 w-6 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-slate-600 transition-opacity">
                                                 <ChevronDown className="w-3.5 h-3.5" />
                                              </Button>
                                           </DropdownMenuTrigger>
@@ -2796,7 +2820,8 @@ export function Pesanan() {
                                              >
                                                 <span className="italic">Lepas Teknisi</span>
                                              </DropdownMenuItem>
-                                             {technicians.map((tech) => {
+                                             <TechnicianOptions technicians={technicians}>
+                                             {(tech) => {
                                                 const technicianOffSchedule = getTechnicianOffSchedule(tech.id, order.serviceDate);
                                                 const isTechnicianOff = !!technicianOffSchedule;
                                                 return (
@@ -2838,7 +2863,8 @@ export function Pesanan() {
                                                    </div>
                                                    {order.technicianId === tech.id && <CheckCircle2 className="w-3.5 h-3.5 ml-auto text-blue-600" />}
                                                 </DropdownMenuItem>
-                                             )})}
+                                             );}}
+                                             </TechnicianOptions>
                                           </DropdownMenuContent>
                                        </DropdownMenu>
                                     )}
@@ -3351,7 +3377,7 @@ export function Pesanan() {
                             <div className="orderMobileCardMeta flex items-center gap-2">
                                 <span className="orderMobileOrderId font-bold text-blue-600 dark:text-blue-400 text-xs">#{order.id}</span>
                                 <span className="orderMobileSchedule text-[10px] text-slate-400">
-                                   {new Date(order.serviceDate).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })} - {order.serviceTime}
+                                   {formatOrderDay(order.serviceDate)} - {order.serviceTime}
                                 </span>
                             </div>
                             <div className={`orderMobileStatusStack flex flex-col items-end gap-0.5 ${order.status === 'reschedule' ? 'isRescheduled' : ''}`}>

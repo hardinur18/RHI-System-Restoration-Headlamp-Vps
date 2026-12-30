@@ -1,0 +1,147 @@
+import { build } from 'esbuild';
+import puppeteer from 'puppeteer-core';
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+
+// Run after npm run build. All orders are synthetic and all network access is blocked.
+const assets = process.env.RHI_TEST_ASSETS || 'dist/assets';
+const fixture = `
+  const day = new Date().toLocaleDateString('sv-SE');
+  const statuses = ['pending','otw','working','qc','teknisi_completed','processing','done','reschedule','cancelled'];
+  const data = {
+    currentRole:'Owner', currentUser:{id:'qa',role:'Owner',name:'QA'},
+    users:Array.from({length:20}, (_,i)=>({id:'t'+i,name:'Teknisi '+i,status:'active',role:'Teknisi'})),
+    services:[], vehicles:[], branches:[], activeBranches:[], areas:[], payments:[], waTemplates:[],
+    leads:[], platforms:[], subChannels:[], cancelReasons:[], technicianSchedules:[], prospectBookings:[],
+    adAccounts:[], adAccountAssignments:[], adAccountOwnerAssignments:[],
+    isOrdersLoading:false, ensureOrdersForDateRange:async()=>{window.loads++},
+    orders:Array.from({length:10000},(_,i)=>({
+      id:'TEST-'+i,customerName:'Test '+i,customerPhone:'',address:'Test',price:100, units:1,
+      status: i < 27 && !window.allPending ? statuses[i%statuses.length] : 'pending',
+      serviceDate:i<27?day:'2020-01-01', serviceTime:'08:00', leadDate:day, paymentStatus:'unpaid',
+      cancelReason:'Test'
+    }))
+  };
+  export const useMasterData=()=>data;
+  export const usePermissions=()=>({hasPermission:()=>true,isOrderLocked:()=>false});
+  export const PendingVisitChanges=()=>null;
+  export const rhiVpsClient={rpc:async()=>({data:[],error:null})};
+`;
+const out=await build({
+  stdin:{contents:`
+    import {createRoot} from 'react-dom/client';
+    import {Pesanan} from './src/app/pages/Pesanan';
+    window.loads=0;
+    createRoot(document.getElementById('root')).render(<Pesanan/>);
+  `,loader:'tsx',resolveDir:process.cwd()},
+  bundle:true,write:false,jsx:'automatic',minify:true,loader:{'.css':'empty'},logLevel:'silent',
+  define:{'process.env.NODE_ENV':'"production"','import.meta.env':JSON.stringify({VITE_RHI_API_URL:'https://test.invalid',VITE_RHI_PROJECT_ID:'offline',VITE_RHI_PUBLIC_KEY:'fixture'})},
+  plugins:[{name:'offline',setup(b){
+    b.onResolve({filter:/\/(master-data\/context|usePermissions|PendingVisitChanges|rhiVpsClient)$/},()=>({path:'stub',namespace:'fixture'}));
+    b.onLoad({filter:/.*/,namespace:'fixture'},()=>({contents:fixture}));
+    b.onResolve({filter:/.*/},a=>a.kind==='dynamic-import'?{path:a.path,external:true}:undefined);
+  }}]
+});
+const browser=await puppeteer.launch({headless:true,executablePath:process.env.CHROME_PATH||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',args:['--disable-background-networking','--disable-extensions']});
+try {
+  const css = readdirSync(assets)
+    .filter(f => /^(index|Pesanan)-.*\.css$/.test(f))
+    .map(f => readFileSync(assets + '/' + f, 'utf8')).join('\n');
+  assert.ok(css.includes('.orderStatusStrip'), 'Build the app first');
+  const tab = n => '.orderStatusChip:nth-child(' + n + ')';
+  const times = [];
+  for (const allPending of [true, false]) {
+    const p = await browser.newPage();
+    const errors = [];
+    p.setDefaultTimeout(4000);
+    await p.setRequestInterception(true);
+    p.on('request', r => r.abort());
+    p.on('pageerror', e => errors.push(e.message));
+    await p.setViewport({width:1050, height:900, hasTouch:true});
+    await p.setContent('<meta name="viewport" content="width=device-width, initial-scale=1"><style>' + css + '</style><div id="root"></div>');
+    await p.evaluate(flag => { window.allPending = flag; }, allPending);
+    await p.addScriptTag({content:out.outputFiles[0].text});
+    await p.waitForSelector('[data-order-id]');
+    await p.waitForFunction(() => window.loads === 1);
+    const overflow = () => p.$eval('.orderStatusStrip', el => el.scrollWidth > el.clientWidth);
+    assert.ok(await overflow());
+    await p.evaluate(() => {
+      document.addEventListener('click', e => {
+        if (!e.target.closest('.orderStatusChip')) return;
+        const start = performance.now();
+        window.timing = new Promise(res => requestAnimationFrame(() =>
+          requestAnimationFrame(() => res(Math.round(performance.now() - start)))));
+      }, true);
+    });
+    const check = async n => {
+      const result = await p.evaluate(async () => {
+        const ms = await window.timing;
+        return {
+          ms, loads:window.loads,
+          active:[...document.querySelectorAll('.orderStatusChip')].map((el,i) =>
+            el.matches('.isActive[aria-selected="true"]') ? i+1 : 0).filter(Boolean),
+          rows:[...document.querySelectorAll('[data-order-id]')].map(el => el.dataset.orderId),
+          empty:document.body.innerText.includes('Tidak ada pesanan ditemukan')
+        };
+      });
+      assert.deepEqual(result.active, [n]);
+      const expected = [null, null, [0], [1], [2], [3,4], [5], [6], [7], [8]][n];
+      const ids = Array.from({length:27}, (_,i) => i).filter(i =>
+        n === 1 || (allPending ? n === 2 : expected.includes(i%9)));
+      assert.deepEqual(result.rows, ids.map(i => 'TEST-' + i));
+      assert.equal(result.empty, ids.length === 0);
+      assert.equal(result.loads, 1);
+      return result.ms;
+    };
+    for (const n of [4,2,3,5,6,7,8,9,1,4,1]) {
+      await p.click(tab(n));
+      times.push(await check(n));
+    }
+    const strip = await p.$('.orderStatusStrip');
+    await strip.evaluate(el => { el.scrollLeft = 0; });
+    const box = await (await p.$(tab(4))).boundingBox();
+    const x = box.x + box.width / 2, y = box.y + box.height / 2;
+    await p.mouse.move(x,y);
+    await p.mouse.down();
+    await p.mouse.move(x-4,y);
+    await p.mouse.up();
+    await check(4);
+    await p.mouse.move(x,y);
+    await p.mouse.down();
+    await p.mouse.move(x-150,y,{steps:8});
+    await p.mouse.up();
+    assert.ok(await strip.evaluate(el => el.scrollLeft > 100 && !el.hasAttribute('data-dragging')));
+    await check(4);
+    await p.tap(tab(3));
+    await check(3);
+    await p.focus(tab(2));
+    await p.keyboard.press('Enter');
+    await check(2);
+    await p.setViewport({width:1920,height:900,hasTouch:true});
+    assert.equal(await overflow(), false);
+    await p.click(tab(4)+' .orderStatusCount');
+    await check(4);
+    await p.click(tab(2));
+    await check(2);
+    await p.click('button[aria-label="Pilih teknisi"]');
+    await p.waitForSelector('[role="menuitem"]');
+    assert.ok(await p.evaluate(() => document.body.innerText.includes('Teknisi 19')));
+    await p.keyboard.press('Escape');
+    await p.setViewport({width:390,height:844,hasTouch:true});
+    await p.waitForSelector('.orderMobileSurface');
+    await p.tap(tab(4));
+    await p.waitForSelector(tab(4) + '.isActive');
+    assert.equal(await p.$$eval('.orderMobileCard', cards => cards.length), allPending ? 0 : 3);
+    await p.tap(tab(2));
+    await p.waitForSelector(tab(2) + '.isActive');
+    assert.equal(await p.$$eval('.orderMobileCard', cards => cards.length), allPending ? 27 : 3);
+    assert.deepEqual(errors, []);
+    await p.close();
+  }
+  times.sort((a,b) => a-b);
+  console.log('PASS 9 status tabs, exact rows, empty results, no order reload, drag, touch and keyboard');
+  const middle = times.length / 2;
+  console.log('Click through second animation frame (ms)', times, 'median', (times[middle-1]+times[middle])/2);
+} finally {
+  await browser.close();
+}
