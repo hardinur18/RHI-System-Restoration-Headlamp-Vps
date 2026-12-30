@@ -37,6 +37,12 @@ def check(name, condition):
     print('PASS ' + name, flush=True)
 
 
+def transition(run, action):
+    return call('POST', prefix + '/runs/' + run['id'] + '/transition', headers, json={
+        'action': action, 'updatedAt': run['updated_at'],
+    })['run']
+
+
 try:
     password = secrets.token_urlsafe(36)
     email = marker + '@example.invalid'
@@ -111,9 +117,7 @@ try:
         'periodStart': '2097-01-28', 'periodEnd': '2097-02-27',
     })['run']
     future_run_ids.append(source['id'])
-    call('POST', prefix + '/runs/' + source['id'] + '/transition', headers, json={'action': 'review'})
-    call('POST', prefix + '/runs/' + source['id'] + '/transition', headers, json={'action': 'lock'})
-    call('POST', prefix + '/runs/' + source['id'] + '/transition', headers, json={'action': 'paid'})
+    source = transition(transition(source, 'review'), 'lock')
     call('PATCH', '/rest/v1/orders?id=eq.' + late_order_id, admin, json={
         'status': 'done', 'finished_at': '2097-03-05T10:00:00+07:00',
     })
@@ -137,7 +141,7 @@ try:
     included = call('POST', prefix + '/runs/calculate', headers, json={
         'periodStart': '2097-02-28', 'periodEnd': '2097-03-27',
         'reconciliationDecisions': [{
-            'sourcePeriodStart': '2097-01-28', 'decision': 'include', 'note': '',
+            **reconciliation[0], 'decision': 'include', 'note': '',
         }],
     })['run']
     future_run_ids.append(included['id'])
@@ -152,9 +156,7 @@ try:
         len(included_items) == 2
         and all(str(item['order_id']).startswith('recon:2097-01-28:') for item in included_items),
     )
-    call('POST', prefix + '/runs/' + included['id'] + '/transition', headers, json={'action': 'review'})
-    call('POST', prefix + '/runs/' + included['id'] + '/transition', headers, json={'action': 'lock'})
-    call('POST', prefix + '/runs/' + included['id'] + '/transition', headers, json={'action': 'paid'})
+    included = transition(transition(included, 'review'), 'lock')
 
     future = call('POST', prefix + '/runs/calculate', headers, json={
         'periodStart': '2098-01-28', 'periodEnd': '2098-02-27',
@@ -170,15 +172,21 @@ try:
         'rate': 2, 'commission_amount': 2000, 'calculation_basis': 'UAT anti-duplikasi',
     }
     call('POST', '/rest/v1/internal_commission_run_items', admin, json=fixture_item)
-    reviewed = call('POST', prefix + '/runs/' + future_run_id + '/transition', headers, json={'action': 'review'})['run']
-    locked = call('POST', prefix + '/runs/' + future_run_id + '/transition', headers, json={'action': 'lock'})['run']
-    paid = call('POST', prefix + '/runs/' + future_run_id + '/transition', headers, json={'action': 'paid'})['run']
-    check('review lock and paid workflow is enforced', reviewed['status'] == 'review' and locked['status'] == 'locked' and paid['status'] == 'paid')
+    reviewed = transition(future, 'review')
+    locked = transition(reviewed, 'lock')
+    check('review and lock workflow is enforced', reviewed['status'] == 'review' and locked['status'] == 'locked')
+    # Synthetic future periods cannot be paid today. Real receipt flow is tested in isolated PostgreSQL.
+    bulk = call('POST', prefix + '/runs/' + future_run_id + '/transition', headers,
+                expected=[400], json={'action': 'paid', 'updatedAt': locked['updated_at']})
+    check('bulk payment is refused', bool(bulk.get('error')))
+    corrections = call('GET', prefix + '/data?periodStart=2098-02-28&periodEnd=2098-03-27', headers)['reconciliationGroups']
+    check('only the negative correction remains', len(corrections) == 1 and
+          corrections[0]['sourcePeriodStart'] == '2098-01-28' and not corrections[0]['canInclude'])
 
     duplicate = call('POST', prefix + '/runs/calculate', headers, json={
         'periodStart': '2098-02-28', 'periodEnd': '2098-03-27',
         'reconciliationDecisions': [{
-            'sourcePeriodStart': '2098-01-28',
+            **corrections[0],
             'decision': 'defer',
             'note': 'UAT koreksi negatif ditunda',
         }],
@@ -189,8 +197,8 @@ try:
         **fixture_item, 'run_id': duplicate_run_id,
         'source_period_start': '2098-02-28', 'source_period_end': '2098-03-27',
     })
-    call('POST', prefix + '/runs/' + duplicate_run_id + '/transition', headers, json={'action': 'review'})
-    duplicate_lock = requests.post(base + prefix + '/runs/' + duplicate_run_id + '/transition', headers=headers, json={'action': 'lock'}, timeout=30)
+    duplicate = transition(duplicate, 'review')
+    duplicate_lock = requests.post(base + prefix + '/runs/' + duplicate_run_id + '/transition', headers=headers, json={'action': 'lock', 'updatedAt': duplicate['updated_at']}, timeout=30)
     print('Duplicate lock response', duplicate_lock.status_code, duplicate_lock.text[:500], flush=True)
     check('duplicate settlement is rejected before lock', duplicate_lock.status_code == 500 and 'sudah pernah dikunci' in duplicate_lock.text)
 

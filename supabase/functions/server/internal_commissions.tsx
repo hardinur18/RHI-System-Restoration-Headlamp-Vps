@@ -1,3 +1,4 @@
+import { paymentError, sameCommissionDeltas } from "./commission_payments.ts";
 import { Hono } from "npm:hono";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { getRequesterAccessContext } from "./requester_access.ts";
@@ -116,7 +117,7 @@ function calculateAggregatePeriod(
   const ads = historicalAds.filter((ad: any) =>
     ad.date >= start && ad.date <= end && String(ad.advertiser_id || "") === agreement.aditAdvertiserId
   );
-  const cutoffTime = Date.parse(`${addDays(recognizedBeforeOrOn, 1)}T00:00:00Z`);
+  const cutoffTime = Date.parse(`${addDays(recognizedBeforeOrOn, 1)}T00:00:00+07:00`);
   const eligible = (orders || []).filter((order: any) => {
     if (order.status !== "done") return false;
     if (!order.finished_at) return true;
@@ -265,9 +266,12 @@ async function buildAggregateReconciliationGroups(
     const hasCommissionMovement = [delta.avitCommission, delta.nidaCommission, delta.aditCommission]
       .some((value) => Math.abs(Number(value) || 0) >= 0.5);
     if (!hasCommissionMovement) continue;
-    const savedDecision = decisionByPeriod.get(sourceStart) || {};
+    const previous = decisionByPeriod.get(sourceStart);
     const canInclude = delta.totalCommission > 0 &&
-      delta.avitCommission >= -0.5 && delta.nidaCommission >= -0.5 && delta.aditCommission >= -0.5;
+      delta.avitCommission >= 0 && delta.nidaCommission >= 0 && delta.aditCommission >= 0;
+    const savedDecision = previous && sameCommissionDeltas([previous], [
+      { sourcePeriodStart: sourceStart, locked, delta, canInclude },
+    ]) ? previous : {};
     groups.push({
       key: `${sourceStart}:${sourceEnd}`,
       sourcePeriodStart: sourceStart, sourcePeriodEnd: sourceEnd,
@@ -407,7 +411,14 @@ app.get("/history", async (c) => {
       .order("period_start", { ascending: false })
       .limit(limit);
     if (error) throw error;
-    return c.json({ runs: data || [] });
+    const payments = data?.length ? await fetchAllPages<any>((from, to) => supabase
+      .from("internal_commission_payments").select("run_id,amount").in("run_id", data.map(run => run.id))
+      .order("id").range(from,to)) : [];
+    c.header("Cache-Control", "private, no-store");
+    return c.json({ runs: (data || []).map(run => ({
+      ...run, paid_amount: run.status === "paid" ? Number(run.grand_total) : roundMoney(payments
+        .filter(row => row.run_id === run.id).reduce((sum,row) => sum + Number(row.amount),0)),
+    })) });
   } catch (error) {
     console.error("[InternalCommission] history failed", error);
     return c.json({ error: errorMessage(error, "Gagal memuat riwayat komisi.") }, 500);
@@ -433,9 +444,7 @@ app.get("/data", async (c) => {
       fetchAllPages<any>((from, to) => supabase.from("internal_commission_run_events").select("*").eq("run_id", run.id).order("created_at", { ascending: false }).order("id", { ascending: true }).range(from, to)),
     ]) : [[], []];
     const savedDecisions = Array.isArray(run?.metrics?.reconciliationGroups)
-      ? run.metrics.reconciliationGroups.map((group: any) => ({
-        sourcePeriodStart: group.sourcePeriodStart, decision: group.decision, note: group.note,
-      }))
+      ? run.metrics.reconciliationGroups
       : [];
     const reconciliationGroups = run && ["locked", "paid"].includes(run.status)
       ? run.metrics?.reconciliationGroups || []
@@ -456,7 +465,19 @@ app.get("/data", async (c) => {
       orders: calculation.orderRows,
       reconciliationGroups,
     } : null;
-    return c.json({ agreement, run, items, events, preview, reconciliationGroups });
+    const payments = run && ["locked","paid"].includes(run.status)
+      ? await fetchAllPages<any>((from, to) => supabase.from("internal_commission_payments")
+        .select("id,run_id,recipient_key,recipient_user_id,recipient_name,amount,paid_on,account_label,note,has_proof,actor_name,created_at")
+        .eq("run_id",run.id).order("created_at",{ascending:false}).order("id").range(from,to)) : [];
+    const accounts = run?.status === "locked" ? await supabase.from("payment_methods")
+      .select("id,bank_name,account_number").eq("status","active").eq("account_type","bank").order("bank_name")
+      : { data: [], error: null };
+    if (accounts.error) throw accounts.error;
+    const banks = (accounts.data || []).map(bank => ({
+      id: bank.id, label: bank.bank_name + " ••••" + String(bank.account_number || "").slice(-4),
+    }));
+    c.header("Cache-Control","private, no-store");
+    return c.json({ agreement, run, items, events, preview, reconciliationGroups, payments, banks });
   } catch (error) {
     console.error("[InternalCommission] data failed", error);
     return c.json({ error: errorMessage(error, "Gagal memuat komisi.") }, 500);
@@ -502,6 +523,8 @@ app.post("/runs/calculate", async (c) => {
     if (!agreement) return c.json({ error: "Akad aktif belum disimpan untuk periode ini." }, 409);
     const decisions = Array.isArray(body?.reconciliationDecisions) ? body.reconciliationDecisions : [];
     const reconciliationGroups = await buildAggregateReconciliationGroups(supabase, periodStart, periodEnd, decisions);
+    if (!sameCommissionDeltas(decisions, reconciliationGroups))
+      return c.json({error:"Selisih berubah. Muat ulang dan periksa rekonsiliasi."},409);
     const invalidGroup = reconciliationGroups.find((group: any) =>
       !["include", "defer"].includes(group.decision) ||
       (group.decision === "include" && !group.canInclude) ||
@@ -533,20 +556,54 @@ app.post("/runs/calculate", async (c) => {
   }
 });
 
+app.post("/runs/:runId/payments", async (c) => {
+  try {
+    const auth = await requireOwner(c.req.raw);
+    if (auth.response || !auth.requester) return c.json({ error: auth.response?.error || "Forbidden" }, auth.response?.status || 403);
+    const body = await c.req.json();
+    const invalid = paymentError(body);
+    if (invalid) return c.json({ error: invalid }, 422);
+    const { data, error } = await createAdminClient().rpc("record_internal_commission_payment", {
+      p_run_id: c.req.param("runId"), p_request_id: body.requestId, p_key: body.key,
+      p_user: body.user, p_amount: body.amount, p_expected_paid: body.expectedPaid,
+      p_date: body.date, p_account: body.account, p_note: body.note.trim(), p_proof: body.proof ?? null,
+      p_actor: auth.requester.authUser.id, p_actor_name: auth.requester.actorName,
+    });
+    if (error) return c.json({error: error.code === "P0001" ? error.message : "Gagal mencatat pembayaran. Periksa riwayat sebelum mencoba lagi."}, 409);
+    return c.json({ id: data });
+  } catch {
+    return c.json({error:"Status pembayaran belum bisa dipastikan. Periksa riwayat."}, 500);
+  }
+});
+
+app.get("/payments/:id/proof", async (c) => {
+  const auth = await requireOwner(c.req.raw);
+  if (auth.response) return c.json({ error: auth.response.error }, auth.response.status);
+  const { data, error } = await createAdminClient().from("internal_commission_payments")
+    .select("proof").eq("id", c.req.param("id")).single();
+  c.header("Cache-Control", "private, no-store");
+  if (error || !data?.proof) return c.json({error:"Bukti tidak tersedia."}, 404);
+  return c.json({ proof: data.proof });
+});
+
 app.post("/runs/:runId/transition", async (c) => {
   try {
     const auth = await requireOwner(c.req.raw);
     if (auth.response || !auth.requester) return c.json({ error: auth.response?.error || "Forbidden" }, auth.response?.status || 403);
-    const action = toText((await c.req.json())?.action);
-    if (!["review", "reopen", "lock", "paid"].includes(action)) return c.json({ error: "Aksi tidak valid." }, 400);
+    const body = await c.req.json();
+    const action = toText(body.action);
+    if (!["review", "reopen", "lock"].includes(action)) return c.json({ error: "Aksi tidak valid." }, 400);
     const supabase = createAdminClient();
-    if (action === "review") {
+    if (action === "review" || action === "lock") {
       const { data: pendingRun, error: pendingRunError } = await supabase
-        .from("internal_commission_runs").select("metrics").eq("id", c.req.param("runId")).single();
+        .from("internal_commission_runs").select("period_start,period_end,metrics").eq("id", c.req.param("runId")).single();
       if (pendingRunError) throw pendingRunError;
       const groups = Array.isArray(pendingRun?.metrics?.reconciliationGroups)
         ? pendingRun.metrics.reconciliationGroups
         : [];
+      const live = await buildAggregateReconciliationGroups(supabase, pendingRun.period_start, pendingRun.period_end);
+      if (!sameCommissionDeltas(groups,live))
+        return c.json({error:"Selisih periode sebelumnya berubah. Perbarui draft dan tinjau ulang."},409);
       if (groups.some((group: any) =>
         !["include", "defer"].includes(group.decision) ||
         (group.decision === "include" && !group.canInclude) ||
@@ -555,9 +612,10 @@ app.post("/runs/:runId/transition", async (c) => {
         return c.json({ error: "Rekonsiliasi periode sebelumnya belum divalidasi." }, 409);
       }
     }
-    const { data, error } = await supabase.rpc("fn_internal_commission_transition", {
+    const { data, error } = await supabase.rpc("transition_commission_snapshot", {
+      p_updated_at: body.updatedAt,
       p_run_id: c.req.param("runId"), p_action: action,
-      p_actor_id: auth.requester.authUser.id, p_actor_name: auth.requester.actorName, p_note: "",
+      p_actor_id: auth.requester.authUser.id, p_actor_name: auth.requester.actorName,
     });
     if (error) throw error;
     return c.json({ run: data });

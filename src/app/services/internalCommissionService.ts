@@ -33,7 +33,7 @@ export type CommissionRun = {
   updated_at?: string;
 };
 
-export type CommissionHistorySummary = Pick<CommissionRun,
+export type CommissionHistorySummary = { paid_amount?: number } & Pick<CommissionRun,
   | 'id'
   | 'period_start'
   | 'period_end'
@@ -132,7 +132,25 @@ export type CommissionPreviewOrder = {
   revenue: number;
 };
 
+export type CommissionBank = { id: string; label: string };
+export type CommissionPayment = {
+  id: string;
+  run_id: string;
+  recipient_key: CommissionRunItem['recipient_key'];
+  recipient_user_id: string;
+  recipient_name: string;
+  amount: number;
+  paid_on: string;
+  account_label: string;
+  note: string;
+  has_proof: boolean;
+  actor_name: string;
+  created_at: string;
+};
+
 type CommissionDataResponse = {
+  payments: CommissionPayment[];
+  banks: CommissionBank[];
   agreement: CommissionAgreement | null;
   run: CommissionRun | null;
   items: CommissionRunItem[];
@@ -144,6 +162,7 @@ type CommissionDataResponse = {
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(buildRhiApiUrl(`/internal-commissions${path}`), {
     ...init,
+    cache: 'no-store',
     headers: await getSessionApiHeaders({
       includeJsonContentType: Boolean(init?.body),
       headers: init?.headers,
@@ -169,7 +188,7 @@ export const saveInternalCommissionAgreement = (agreement: CommissionAgreement) 
 export const calculateInternalCommissionRun = (
   periodStart: string,
   periodEnd: string,
-  reconciliationDecisions: Array<Pick<CommissionReconciliationGroup, 'sourcePeriodStart' | 'decision' | 'note'>> = [],
+  reconciliationDecisions: Array<Pick<CommissionReconciliationGroup, 'sourcePeriodStart' | 'decision' | 'note' | 'delta' | 'locked' | 'canInclude'>> = [],
 ) =>
   request<{ run: CommissionRun }>('/runs/calculate', {
     method: 'POST',
@@ -178,8 +197,26 @@ export const calculateInternalCommissionRun = (
 
 export const transitionInternalCommissionRun = (
   runId: string,
-  action: 'review' | 'reopen' | 'lock' | 'paid',
+  action: 'review' | 'reopen' | 'lock',
+  updatedAt: string,
 ) => request<{ run: CommissionRun }>(`/runs/${encodeURIComponent(runId)}/transition`, {
   method: 'POST',
-  body: JSON.stringify({ action }),
+  body: JSON.stringify({ action, updatedAt }),
 });
+
+export const recordCommissionPayment = (runId: string, fields: {
+  requestId: string;
+  key: CommissionRunItem['recipient_key'];
+  user: string;
+  expectedPaid: number;
+  amount: number;
+  date: string;
+  account: string;
+  note: string;
+  proof: string | null;
+}) => request<{ id: string }>(`/runs/${encodeURIComponent(runId)}/payments`, {
+  method: 'POST', body: JSON.stringify(fields),
+});
+
+export const getCommissionProof = (id: string) =>
+  request<{ proof: string }>(`/payments/${encodeURIComponent(id)}/proof`, { cache: 'no-store' });

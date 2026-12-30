@@ -1,4 +1,6 @@
+import { commissionBalances } from './commissionBalances';
 import React from 'react';
+import { CommissionPayments, PaymentHistory } from './CommissionPayments';
 import {
   AlertTriangle,
   BadgePercent,
@@ -40,6 +42,8 @@ import {
   saveInternalCommissionAgreement,
   transitionInternalCommissionRun,
   type CommissionRun,
+  type CommissionPayment,
+  type CommissionBank,
   type CommissionRunEvent,
   type CommissionHistorySummary,
   type CommissionReconciliationDecision,
@@ -86,7 +90,7 @@ const RUN_STATUS_LABEL: Record<NonNullable<CommissionRun['status']>, string> = {
   draft: 'Draft',
   review: 'Menunggu review',
   locked: 'Terkunci',
-  paid: 'Dibayar',
+  paid: 'Lunas',
 };
 
 const runStatusTone = (status: CommissionRun['status']) => {
@@ -299,6 +303,10 @@ export function InternalCommissionPage() {
   const [serverPreview, setServerPreview] = React.useState<CommissionPreview | null>(null);
   const [reconciliationGroups, setReconciliationGroups] = React.useState<CommissionReconciliationGroup[]>([]);
   const [runItems, setRunItems] = React.useState<CommissionRunItem[]>([]);
+  const [payments, setPayments] = React.useState<CommissionPayment[]>([]);
+  const [banks, setBanks] = React.useState<CommissionBank[]>([]);
+  const ledgerRequest = React.useRef(0);
+  const historyRequest = React.useRef(0);
   const [runEvents, setRunEvents] = React.useState<CommissionRunEvent[]>([]);
   const [effectiveFrom, setEffectiveFrom] = React.useState('2026-01-01');
   const [activeTab, setActiveTab] = React.useState('summary');
@@ -337,10 +345,14 @@ export function InternalCommissionPage() {
   }, [ensureAdPerformanceInputsForDateRange, ensureOrdersForDateRange, period]);
 
   const loadLedger = React.useCallback(async () => {
+    const request = ++ledgerRequest.current;
     setIsLedgerLoading(true);
     setLedgerNotice('');
     try {
       const data = await getInternalCommissionData(period.start, period.end);
+      if (request !== ledgerRequest.current) return;
+      setPayments(data.payments || []);
+      setBanks(data.banks || []);
       setRun(data.run);
       setServerPreview(data.preview || null);
       setReconciliationGroups(data.reconciliationGroups || data.preview?.reconciliationGroups || []);
@@ -358,6 +370,9 @@ export function InternalCommissionPage() {
         setEffectiveFrom(data.agreement.effectiveFrom);
       }
     } catch (error) {
+      if (request !== ledgerRequest.current) return;
+      setPayments([]);
+      setBanks([]);
       setRun(null);
       setServerPreview(null);
       setReconciliationGroups([]);
@@ -365,25 +380,34 @@ export function InternalCommissionPage() {
       setRunEvents([]);
       setLedgerNotice(error instanceof Error ? error.message : 'Ledger belum tersedia.');
     } finally {
-      setIsLedgerLoading(false);
+      if (request === ledgerRequest.current) setIsLedgerLoading(false);
     }
   }, [period.end, period.start]);
 
   const loadHistory = React.useCallback(async () => {
+    const request = ++historyRequest.current;
     setIsHistoryLoading(true);
     setHistoryError('');
     try {
       const data = await getInternalCommissionHistory();
-      setHistoryRuns(data.runs || []);
+      if (request === historyRequest.current) setHistoryRuns(data.runs || []);
     } catch (error) {
+      if (request !== historyRequest.current) return;
       setHistoryRuns([]);
       setHistoryError(error instanceof Error ? error.message : 'Riwayat periode gagal dimuat.');
     } finally {
-      setIsHistoryLoading(false);
+      if (request === historyRequest.current) setIsHistoryLoading(false);
     }
   }, []);
 
   React.useEffect(() => {
+    setRun(null);
+    setRunItems([]);
+    setRunEvents([]);
+    setPayments([]);
+    setBanks([]);
+    setServerPreview(null);
+    setReconciliationGroups([]);
     void loadLedger();
   }, [loadLedger]);
 
@@ -509,6 +533,9 @@ export function InternalCommissionPage() {
         period.end,
         reconciliationGroups.map((group) => ({
           sourcePeriodStart: group.sourcePeriodStart,
+          locked: group.locked,
+          delta: group.delta,
+          canInclude: group.canInclude,
           decision: group.decision,
           note: group.note,
         })),
@@ -523,16 +550,15 @@ export function InternalCommissionPage() {
     }
   };
 
-  const transitionRun = async (action: 'review' | 'reopen' | 'lock' | 'paid') => {
-    if (!run) return;
+  const transitionRun = async (action: 'review' | 'reopen' | 'lock') => {
+    if (!run?.updated_at || run.period_start !== period.start || isLedgerLoading) return;
     const confirmations: Partial<Record<typeof action, string>> = {
-      lock: 'Kunci periode ini? Snapshot tidak dapat dihitung ulang dan setiap order dicatat agar tidak dibayar dua kali.',
-      paid: 'Tandai seluruh komisi periode ini sudah dibayar?',
+      lock: `Kunci ${period.label} sebesar ${formatCurrency(Number(run.grand_total))}? Hak komisi menjadi final dan dicatat sekali di Biaya Operasional. Pembayaran dicatat terpisah.`,
     };
     if (confirmations[action] && !window.confirm(confirmations[action])) return;
     setIsMutating(true);
     try {
-      const result = await transitionInternalCommissionRun(run.id, action);
+      const result = await transitionInternalCommissionRun(run.id, action, run.updated_at);
       setRun(result.run);
       toast.success(`Status periode menjadi ${RUN_STATUS_LABEL[result.run.status]}`);
       await Promise.all([loadLedger(), loadHistory()]);
@@ -571,7 +597,7 @@ export function InternalCommissionPage() {
       end: historyRun.period_end,
       label: `${formatDateKey(historyRun.period_start)} - ${formatDateKey(historyRun.period_end)}`,
     });
-    setActiveTab('summary');
+    setActiveTab(historyRun.status === 'paid' || historyRun.status === 'locked' ? 'payments' : 'summary');
   };
 
   if (currentRole !== 'Owner') {
@@ -598,18 +624,14 @@ export function InternalCommissionPage() {
   const visibleAditRate = Number(authoritativeMetrics?.aditRate ?? calculation.aditRate);
   const visibleUnattributedCount = Number(authoritativeMetrics?.unattributedOrderCount ?? calculation.unattributedOrders.length);
   const visibleCancelledCount = Number(authoritativeMetrics?.cancelledOrderCount ?? calculation.cancelledOrders.length);
-  const snapshotAmountByRecipient = runItems.reduce<Record<string, number>>((totals, item) => {
-    totals[item.recipient_key] = (totals[item.recipient_key] || 0) + Number(item.commission_amount || 0);
-    return totals;
-  }, {});
-  const recipientRows = [
+  const baseRows = [
     {
       key: 'avit',
       name: userNameById.get(settings.avitUserId) || (settings.avitUserId ? 'Muhamad Avit Apipudin' : 'Avit belum dipilih'),
       basis: 'Seluruh omset selesai',
       revenue: visibleEligibleRevenue,
       rate: settings.avitRate,
-      amount: run ? snapshotAmountByRecipient.avit || 0 : serverPreview?.recipientTotals.avit ?? calculation.avitCommission,
+      amount: run ? 0 : serverPreview?.recipientTotals.avit ?? calculation.avitCommission,
     },
     {
       key: 'nida',
@@ -617,7 +639,7 @@ export function InternalCommissionPage() {
       basis: 'Seluruh omset selesai',
       revenue: visibleEligibleRevenue,
       rate: settings.nidaRate,
-      amount: run ? snapshotAmountByRecipient.nida || 0 : serverPreview?.recipientTotals.nida ?? calculation.nidaCommission,
+      amount: run ? 0 : serverPreview?.recipientTotals.nida ?? calculation.nidaCommission,
     },
     {
       key: 'adit',
@@ -625,9 +647,23 @@ export function InternalCommissionPage() {
       basis: 'Omset order atribusi Adit',
       revenue: visibleAditRevenue,
       rate: visibleAditRate,
-      amount: run ? snapshotAmountByRecipient.adit || 0 : serverPreview?.recipientTotals.adit ?? calculation.aditCommission,
+      amount: run ? 0 : serverPreview?.recipientTotals.adit ?? calculation.aditCommission,
     },
   ];
+  const snapshotRecipients = commissionBalances(runItems, [], false);
+  const recipientRows = baseRows.flatMap<Omit<typeof baseRows[number], 'rate'> & { rate: number | null }>(row => {
+    const recipients = snapshotRecipients.filter(person => person.key === row.key);
+    if (!recipients.length) return [row];
+    return recipients.map(person => {
+      const base = runItems.find(item => item.recipient_key === person.key &&
+        item.recipient_user_id === person.user && item.item_kind === 'base');
+      return {
+        ...row, key: person.key + ':' + person.user, name: person.name, amount: person.due,
+        basis: !base ? 'Selisih periode sebelumnya' : row.basis,
+        revenue: base ? row.revenue : 0, rate: base ? Number(base.rate) : null,
+      };
+    });
+  });
   const displayedBaseTotal = run ? Number(run.base_commission_total) : serverPreview?.baseTotal ?? calculation.totalCommission;
   const displayedReconciliationTotal = run ? Number(run.reconciliation_total) : serverPreview?.reconciliationTotal ?? 0;
   const displayedGrandTotal = run ? Number(run.grand_total) : serverPreview?.grandTotal ?? calculation.totalCommission;
@@ -646,11 +682,28 @@ export function InternalCommissionPage() {
   const previewPendingOrders = previewOrders.filter((order) => !['done', 'cancelled'].includes(order.status));
   const dataSnapshotAt = run?.source_snapshot_at || serverPreview?.sourceSnapshotAt;
   const isCurrentPeriod = period.start === getCommissionPeriod().start;
+  const paymentProgress = (entry: CommissionHistorySummary) => {
+    if (entry.status !== 'locked' && entry.status !== 'paid') return null;
+    const paid = Number(entry.paid_amount || 0);
+    return <p className="mt-1 text-xs font-normal text-slate-500">
+      Dibayar {formatCurrency(paid)} · Sisa {formatCurrency(Number(entry.grand_total) - paid)}
+    </p>;
+  };
   const historyOpenCount = historyRuns.filter((item) => item.status === 'draft' || item.status === 'review').length;
   const historyLockedCount = historyRuns.filter((item) => item.status === 'locked').length;
-  const historyPaidTotal = historyRuns
-    .filter((item) => item.status === 'paid')
-    .reduce((total, item) => total + Number(item.grand_total || 0), 0);
+  const historyPaidTotal = historyRuns.reduce((sum,item) => sum + Number(item.paid_amount || 0), 0);
+  const unpaidPeriods = historyRuns.filter(item => item.period_start < period.start &&
+    item.status === 'locked' && Number(item.grand_total) > Number(item.paid_amount || 0));
+  const finalRun = run?.status === 'locked' || run?.status === 'paid';
+  const savedGroups = (run?.metrics.reconciliationGroups || []) as CommissionReconciliationGroup[];
+  const needsSnapshot = !finalRun && (reconciliationGroups.length !== savedGroups.length ||
+    reconciliationGroups.some(group => {
+      const old = savedGroups.find(item => item.sourcePeriodStart === group.sourcePeriodStart);
+      return !old || old.decision !== group.decision || old.note !== group.note ||
+        old.delta.avitCommission !== group.delta.avitCommission || old.delta.nidaCommission !== group.delta.nidaCommission ||
+        old.delta.aditCommission !== group.delta.aditCommission;
+    }));
+  const refreshPayments = async () => { await Promise.all([loadLedger(),loadHistory()]); };
 
   return (
     <OperationalPageShell className="space-y-5">
@@ -680,27 +733,27 @@ export function InternalCommissionPage() {
                       'border-slate-200 bg-slate-50/80 text-slate-600',
               )}>
                 {run?.status === 'paid' || run?.status === 'locked' ? <LockKeyhole className="h-3 w-3" /> : <Clock3 className="h-3 w-3" />}
-                {run ? RUN_STATUS_LABEL[run.status] : 'Estimasi langsung'}
+                {run?.status === 'locked' && payments.length > 0 ? 'Dibayar sebagian' : run ? RUN_STATUS_LABEL[run.status] : 'Estimasi langsung'}
               </Badge>
             </div>
             <p className="mt-2 text-base font-semibold tracking-tight text-slate-950 dark:text-white">{period.label}</p>
             <p className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">
               Diperbarui {dataSnapshotAt ? formatDateTime(dataSnapshotAt) : 'sedang dimuat'}
               <span className="mx-1.5 text-slate-300 dark:text-slate-600">•</span>
-              Final setelah periode dikunci
+              {finalRun ? 'Hak komisi final' : 'Final setelah periode dikunci'}
             </p>
           </div>
           <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center xl:justify-end">
             <div className="flex items-center gap-2">
-              <Button type="button" variant="outline" size="icon" aria-label="Periode sebelumnya" onClick={() => {
+              <Button type="button" variant="outline" size="icon" disabled={isMutating} aria-label="Periode sebelumnya" onClick={() => {
                 userSelectedPeriodRef.current = true;
                 setPeriod((value) => shiftCommissionPeriod(value, -1));
               }}><ChevronLeft className="h-4 w-4" /></Button>
-              <Button type="button" variant="outline" className="flex-1 sm:flex-none" onClick={() => {
+              <Button type="button" variant="outline" disabled={isMutating} className="flex-1 sm:flex-none" onClick={() => {
                 userSelectedPeriodRef.current = true;
                 setPeriod(getCommissionPeriod());
               }}>Periode berjalan</Button>
-              <Button type="button" variant="outline" size="icon" aria-label="Periode berikutnya" onClick={() => {
+              <Button type="button" variant="outline" size="icon" disabled={isMutating} aria-label="Periode berikutnya" onClick={() => {
                 userSelectedPeriodRef.current = true;
                 setPeriod((value) => shiftCommissionPeriod(value, 1));
               }}><ChevronRight className="h-4 w-4" /></Button>
@@ -708,10 +761,10 @@ export function InternalCommissionPage() {
             <Button type="button" variant="outline" onClick={exportRun} disabled={!run || isMutating}>
               <Download className="h-4 w-4" /> Export
             </Button>
-            <Button type="button" onClick={calculateSnapshot} disabled={isMutating || isLedgerLoading || run?.status === 'locked' || run?.status === 'paid'}>
+            {!finalRun && <Button type="button" onClick={calculateSnapshot} disabled={isMutating || isLedgerLoading}>
               <RefreshCw className={cn('h-4 w-4', (isLoading || isMutating) && 'animate-spin')} />
               {run?.status === 'draft' ? 'Perbarui draft' : run?.status === 'review' ? 'Hitung ulang' : 'Hitung & simpan'}
-            </Button>
+            </Button>}
           </div>
         </div>
       </div>
@@ -727,23 +780,25 @@ export function InternalCommissionPage() {
         <div className="flex gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-amber-900">
           <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" />
           <div>
-            <p className="text-sm font-semibold">Preview perhitungan aktif; ledger database belum tersambung</p>
+            <p className="text-sm font-semibold">Data komisi belum terhubung. Nominal masih berupa estimasi.</p>
             <p className="mt-1 text-sm">{ledgerNotice}</p>
           </div>
         </div>
       )}
 
-      <div className="space-y-3">
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          <OperationalKpiCard icon={Banknote} tone="emerald" label="Omset selesai" value={formatCurrency(visibleEligibleRevenue)} description={`${visibleEligibleOrderCount} order selesai`} />
-          <OperationalKpiCard icon={Clock3} tone="amber" label="Potensi tertunda" value={formatCurrency(visiblePendingRevenue)} description={`${visiblePendingOrderCount} order belum selesai`} />
-          <OperationalKpiCard className="sm:col-span-2 xl:col-span-1" icon={BadgePercent} tone="rose" label={run ? 'Total hak komisi' : 'Estimasi komisi'} value={formatCurrency(displayedGrandTotal)} description={displayedReconciliationTotal > 0 ? `Termasuk sisa ${formatCurrency(displayedReconciliationTotal)}` : 'Avit + Nida + Adit'} />
+      {activeTab !== 'payments' && activeTab !== 'history' && (
+        <div className="space-y-3">
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            <OperationalKpiCard icon={Banknote} tone="emerald" label="Omset selesai" value={formatCurrency(visibleEligibleRevenue)} description={`${visibleEligibleOrderCount} order selesai`} />
+            <OperationalKpiCard icon={Clock3} tone="amber" label="Potensi tertunda" value={formatCurrency(visiblePendingRevenue)} description={`${visiblePendingOrderCount} order belum selesai`} />
+            <OperationalKpiCard className="sm:col-span-2 xl:col-span-1" icon={BadgePercent} tone="rose" label={run ? 'Total hak komisi' : 'Estimasi komisi'} value={formatCurrency(displayedGrandTotal)} description={displayedReconciliationTotal > 0 ? `Termasuk selisih ${formatCurrency(displayedReconciliationTotal)}` : 'Avit + Nida + Adit'} />
+          </div>
+          <div className="grid gap-3 md:grid-cols-2">
+            <OperationalKpiCard icon={ReceiptText} tone="blue" label="Spend iklan Adit" value={formatCurrency(visibleAditSpend)} description="Dasar dashboard · tanpa PPN & fee" />
+            <OperationalKpiCard icon={Calculator} tone="violet" label="CPR Deal Adit" value={formatCurrency(visibleAditCprDeal)} description={`${formatCurrency(visibleAditSpend)} ÷ ${visibleAditDealCount} deal · tier ${formatNumber(visibleAditRate)}%`} />
+          </div>
         </div>
-        <div className="grid gap-3 md:grid-cols-2">
-          <OperationalKpiCard icon={ReceiptText} tone="blue" label="Spend iklan Adit" value={formatCurrency(visibleAditSpend)} description="Dasar dashboard · tanpa PPN & fee" />
-          <OperationalKpiCard icon={Calculator} tone="violet" label="CPR Deal Adit" value={formatCurrency(visibleAditCprDeal)} description={`${formatCurrency(visibleAditSpend)} ÷ ${visibleAditDealCount} deal · tier ${formatNumber(visibleAditRate)}%`} />
-        </div>
-      </div>
+      )}
 
       {(!settings.avitUserId || !settings.nidaUserId || !settings.aditAdvertiserId) && (
         <div className="flex gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-amber-900">
@@ -756,18 +811,31 @@ export function InternalCommissionPage() {
       )}
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="gap-4">
-        <TabsList className="grid h-auto w-full grid-cols-2 gap-1 p-1 sm:inline-grid sm:w-auto sm:grid-cols-5">
+        <TabsList className="grid h-auto w-full grid-cols-2 gap-1 p-1 sm:inline-grid sm:w-auto sm:grid-cols-3 lg:grid-cols-6">
           <TabsTrigger value="summary"><FileCheck2 className="h-4 w-4" /> Ringkasan</TabsTrigger>
           <TabsTrigger value="details"><ReceiptText className="h-4 w-4" /> Detail</TabsTrigger>
+          <TabsTrigger value="payments"><Banknote className="h-4 w-4" /> Pembayaran</TabsTrigger>
           <TabsTrigger value="reconciliation"><RefreshCw className="h-4 w-4" /> Rekonsiliasi</TabsTrigger>
           <TabsTrigger value="history"><History className="h-4 w-4" /> Riwayat</TabsTrigger>
-          <TabsTrigger value="settings" className="col-span-2 sm:col-span-1"><Settings2 className="h-4 w-4" /> Akad</TabsTrigger>
+          <TabsTrigger value="settings"><Settings2 className="h-4 w-4" /> Akad</TabsTrigger>
         </TabsList>
 
+        {!isLedgerLoading && !finalRun && reconciliationGroups.length > 0 && activeTab !== 'reconciliation' && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+            <div><strong>{reconciliationGroups.length} periode dengan selisih hak komisi</strong>
+              <p className="mt-1">Periksa perubahan per penerima sebelum mengunci periode. Selisih negatif tidak dipotong otomatis.</p></div>
+            <Button type="button" variant="outline" onClick={()=>setActiveTab('reconciliation')}>Lihat selisih</Button>
+          </div>
+        )}
         <TabsContent value="summary" className="space-y-4">
           <OperationalTableCard>
             <div className="border-b border-slate-200 px-5 py-4 dark:border-slate-800">
-              <h2 className="font-bold text-slate-900 dark:text-white">Ringkasan hak komisi</h2>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="font-bold text-slate-900 dark:text-white">Ringkasan hak komisi</h2>
+                <Button type="button" size="sm" onClick={()=>setActiveTab('payments')}>
+                  <Banknote className="size-4"/> {finalRun ? 'Lihat pembayaran' : 'Kelola pembayaran'}
+                </Button>
+              </div>
               <p className="mt-1 text-sm text-slate-500">Nominal dihitung hanya dari order berstatus Selesai.</p>
             </div>
             <div className="grid gap-3 p-4 md:hidden">
@@ -778,7 +846,7 @@ export function InternalCommissionPage() {
                     <p className="shrink-0 text-base font-extrabold text-blue-700">{formatCurrency(row.amount)}</p>
                   </div>
                   <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-3 text-xs dark:border-slate-800">
-                    <span className="text-slate-500">Dasar {formatCurrency(row.revenue)}</span><strong className="text-blue-700">{formatNumber(row.rate)}%</strong>
+                    <span className="text-slate-500">Dasar {row.rate == null ? '—' : formatCurrency(row.revenue)}</span><strong className="text-blue-700">{row.rate == null ? '—' : formatNumber(row.rate) + '%'}</strong>
                   </div>
                 </div>
               ))}
@@ -802,8 +870,8 @@ export function InternalCommissionPage() {
                     <tr key={row.key} className="border-b border-slate-100 last:border-0 dark:border-slate-800">
                       <td className="px-5 py-4 font-semibold text-slate-900 dark:text-white">{row.name}</td>
                       <td className="px-5 py-4 text-slate-600 dark:text-slate-300">{row.basis}</td>
-                      <td className="px-5 py-4 text-right font-medium">{formatCurrency(row.revenue)}</td>
-                      <td className="px-5 py-4 text-right font-semibold text-blue-700 dark:text-blue-300">{formatNumber(row.rate)}%</td>
+                      <td className="px-5 py-4 text-right font-medium">{row.rate == null ? '—' : formatCurrency(row.revenue)}</td>
+                      <td className="px-5 py-4 text-right font-semibold text-blue-700 dark:text-blue-300">{row.rate == null ? '—' : formatNumber(row.rate) + '%'}</td>
                       <td className="px-5 py-4 text-right font-bold text-slate-950 dark:text-white">{formatCurrency(row.amount)}</td>
                     </tr>
                   ))}
@@ -817,7 +885,7 @@ export function InternalCommissionPage() {
                   )}
                   {displayedReconciliationTotal > 0 && (
                     <tr className="border-t border-slate-200 dark:border-slate-700">
-                      <td colSpan={4} className="px-5 py-3 font-semibold text-slate-600 dark:text-slate-300">Sisa periode sebelumnya</td>
+                      <td colSpan={4} className="px-5 py-3 font-semibold text-slate-600 dark:text-slate-300">Tambahan hak periode sebelumnya</td>
                       <td className="px-5 py-3 text-right font-bold text-amber-700">{formatCurrency(displayedReconciliationTotal)}</td>
                     </tr>
                   )}
@@ -1057,7 +1125,74 @@ export function InternalCommissionPage() {
           )}
         </TabsContent>
 
+        <TabsContent value="payments" className="space-y-4">
+          {unpaidPeriods.map(item => (
+            <div key={item.id} className="surfacePanel flex flex-wrap items-center justify-between gap-2 p-4 text-sm">
+              <span>Belum dibayar · {formatDateKey(item.period_start)} – {formatDateKey(item.period_end)} · <strong>{formatCurrency(Number(item.grand_total)-Number(item.paid_amount || 0))}</strong></span>
+              <Button type="button" variant="outline" size="sm" disabled={isMutating} onClick={() => openHistoryRun(item)}>Buka pembayaran</Button>
+            </div>
+          ))}
+          {isLedgerLoading || (run && run.period_start !== period.start) ?
+            <div className="surfacePanel flex items-center gap-2 p-5 text-sm"><RefreshCw className="size-4 animate-spin"/>Memuat pembayaran…</div>
+          : ledgerNotice ?
+            <Button onClick={refreshPayments}>Coba lagi</Button>
+          : <>
+          {run && finalRun && (
+            <CommissionPayments key={run.id} run={run} items={runItems} payments={payments} banks={banks} refresh={refreshPayments}/>
+          )}
+          <div className="surfacePanel p-5">
+            <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+              <div>
+                <h2 className="font-bold text-slate-900 dark:text-white">{finalRun ? 'Status periode' : 'Persetujuan sebelum pembayaran'}</h2>
+                <p className="mt-1 text-sm text-slate-500">{
+                  finalRun ? 'Hak sudah dikunci. Perubahan hak berikutnya masuk ke Rekonsiliasi periode selanjutnya.' :
+                  'Periksa hak setiap penerima, ajukan review, lalu kunci periode untuk mencatat transfer.'
+                }</p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {needsSnapshot && <Button type="button" onClick={calculateSnapshot} disabled={isMutating}>Perbarui draft</Button>}
+                {!run && !needsSnapshot && <Button type="button" onClick={calculateSnapshot} disabled={isMutating}>Hitung snapshot</Button>}
+                {run?.status === 'draft' && !needsSnapshot && <Button type="button" onClick={() => transitionRun('review')} disabled={isMutating}><FileCheck2 className="h-4 w-4" /> Ajukan review</Button>}
+                {run?.status === 'review' && <Button type="button" variant="outline" onClick={() => transitionRun('reopen')} disabled={isMutating}>Buka kembali</Button>}
+                {run?.status === 'review' && !needsSnapshot && <Button type="button" onClick={() => transitionRun('lock')} disabled={isMutating}><LockKeyhole className="h-4 w-4" /> Kunci periode</Button>}
+              </div>
+            </div>
+            {run && (
+              <dl className="mt-5 grid gap-3 text-sm md:grid-cols-2 xl:grid-cols-4">
+                <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-900"><dt className="text-slate-500">Snapshot data</dt><dd className="mt-1 font-semibold">{formatDateTime(run.source_snapshot_at)}</dd></div>
+                <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-900"><dt className="text-slate-500">Dihitung oleh</dt><dd className="mt-1 font-semibold">{run.calculated_by_name || '-'}</dd></div>
+                <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-900"><dt className="text-slate-500">Dikunci</dt><dd className="mt-1 font-semibold">{run.locked_at ? `${run.locked_by_name} · ${formatDateTime(run.locked_at)}` : '-'}</dd></div>
+                <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-900"><dt className="text-slate-500">Dibayar</dt><dd className="mt-1 font-semibold">{run.paid_at ? `${run.paid_by_name} · ${formatDateKey(run.paid_at.slice(0,10))}` : '-'}</dd></div>
+              </dl>
+            )}
+          </div>
+
+          {run && !finalRun && (
+            <div className="surfacePanel p-5 text-sm">
+              <h3 className="font-semibold">Hak sebelum dikunci</h3>
+              {snapshotRecipients.map(row => <div key={row.key + ':' + row.user} className="flex flex-wrap justify-between gap-2 border-b py-3">
+                <span>{row.name}</span><strong>{formatCurrency(row.due)}</strong>
+              </div>)}
+              <div className="mt-4 flex flex-wrap justify-between gap-2 font-bold"><span>Total hak komisi</span>{formatCurrency(displayedGrandTotal)}</div>
+            </div>
+          )}
+          {runEvents.length > 0 && (
+            <OperationalTableCard>
+              <div className="border-b border-slate-200 px-5 py-4 dark:border-slate-800"><h2 className="font-bold">Aktivitas periode</h2></div>
+              <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                {runEvents.map((event) => (
+                  <div key={event.id} className="flex flex-col gap-1 px-5 py-3 text-sm sm:flex-row sm:items-center sm:justify-between">
+                    <span><strong>{event.actor_name || 'System'}</strong> · {({payment:'Pembayaran dicatat',paid:'Lunas',review:'Diajukan untuk review',lock:'Periode dikunci',reopen:'Kembali ke draft',calculated:'Draft dihitung'} as Record<string,string>)[event.event_type] || event.event_type}</span>
+                    <span className="text-slate-500">{formatDateTime(event.created_at)}</span>
+                  </div>
+                ))}
+              </div>
+            </OperationalTableCard>
+          )}
+          </>}
+        </TabsContent>
         <TabsContent value="history" className="space-y-4">
+          {run && finalRun && !isLedgerLoading && <PaymentHistory key={run.id} run={run} payments={payments}/>}
           <div className="grid gap-3 sm:grid-cols-3">
             <div className="surfacePanel p-4 sm:p-5">
               <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Periode tersimpan</p>
@@ -1072,7 +1207,7 @@ export function InternalCommissionPage() {
             <div className="surfacePanel p-4 sm:p-5">
               <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Komisi telah dibayar</p>
               <p className="mt-2 text-2xl font-extrabold text-emerald-700">{formatCurrency(historyPaidTotal)}</p>
-              <p className="mt-1 text-sm text-slate-500">Akumulasi periode berstatus Dibayar</p>
+              <p className="mt-1 text-sm text-slate-500">Termasuk pembayaran sebagian pada periode yang ditampilkan</p>
             </div>
           </div>
 
@@ -1115,13 +1250,14 @@ export function InternalCommissionPage() {
                           <p className="font-bold text-slate-950 dark:text-white">{formatDateKey(historyRun.period_start)} – {formatDateKey(historyRun.period_end)}</p>
                           <p className="mt-1 text-xs text-slate-500">Diperbarui {formatDateTime(historyRun.updated_at || historyRun.source_snapshot_at)}</p>
                         </div>
-                        <Badge variant="outline" className={runStatusTone(historyRun.status)}>{RUN_STATUS_LABEL[historyRun.status]}</Badge>
+                        <Badge variant="outline" className={runStatusTone(historyRun.status)}>{historyRun.status === 'locked' && Number(historyRun.paid_amount) > 0 ? 'Dibayar sebagian' : RUN_STATUS_LABEL[historyRun.status]}</Badge>
                       </div>
                       <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
                         <div><dt className="text-xs text-slate-500">Omset selesai</dt><dd className="mt-1 font-semibold">{formatCurrency(Number(historyRun.metrics?.eligibleRevenue || 0))}</dd></div>
                         <div className="text-right"><dt className="text-xs text-slate-500">Total komisi</dt><dd className="mt-1 font-bold text-blue-700">{formatCurrency(Number(historyRun.grand_total || 0))}</dd></div>
                       </dl>
-                      <Button type="button" variant="outline" className="mt-4 w-full" onClick={() => openHistoryRun(historyRun)}>Buka rekap</Button>
+                      {paymentProgress(historyRun)}
+                      <Button type="button" variant="outline" className="mt-4 w-full" disabled={isMutating} onClick={() => openHistoryRun(historyRun)}>Buka rekap</Button>
                     </div>
                   ))}
                 </div>
@@ -1149,15 +1285,15 @@ export function InternalCommissionPage() {
                             <p className="font-semibold text-slate-950 dark:text-white">{formatDateKey(historyRun.period_start)} – {formatDateKey(historyRun.period_end)}</p>
                             <p className="mt-1 text-xs text-slate-500">{Number(historyRun.metrics?.eligibleOrderCount || 0)} order selesai</p>
                           </td>
-                          <td className="px-5 py-4"><Badge variant="outline" className={runStatusTone(historyRun.status)}>{RUN_STATUS_LABEL[historyRun.status]}</Badge></td>
+                          <td className="px-5 py-4"><Badge variant="outline" className={runStatusTone(historyRun.status)}>{historyRun.status === 'locked' && Number(historyRun.paid_amount) > 0 ? 'Dibayar sebagian' : RUN_STATUS_LABEL[historyRun.status]}</Badge></td>
                           <td className="px-5 py-4 text-right font-medium">{formatCurrency(Number(historyRun.metrics?.eligibleRevenue || 0))}</td>
                           <td className="px-5 py-4 text-right">{formatCurrency(Number(historyRun.metrics?.aditCprDeal || 0))}</td>
-                          <td className="px-5 py-4 text-right font-bold text-blue-700 dark:text-blue-300">{formatCurrency(Number(historyRun.grand_total || 0))}</td>
+                          <td className="px-5 py-4 text-right font-bold text-blue-700 dark:text-blue-300">{formatCurrency(Number(historyRun.grand_total || 0))}{paymentProgress(historyRun)}</td>
                           <td className="px-5 py-4 text-slate-600 dark:text-slate-300">
                             <p>{formatDateTime(historyRun.updated_at || historyRun.source_snapshot_at)}</p>
                             <p className="mt-1 text-xs text-slate-500">{historyRun.calculated_by_name || 'System'}</p>
                           </td>
-                          <td className="px-5 py-4 text-right"><Button type="button" variant="outline" onClick={() => openHistoryRun(historyRun)}>Buka rekap</Button></td>
+                          <td className="px-5 py-4 text-right"><Button type="button" variant="outline" disabled={isMutating} onClick={() => openHistoryRun(historyRun)}>Buka rekap</Button></td>
                         </tr>
                       ))}
                     </tbody>
@@ -1218,43 +1354,6 @@ export function InternalCommissionPage() {
             </div>
           </div>
 
-          <div className="surfacePanel p-5">
-            <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-              <div>
-                <h2 className="font-bold text-slate-900 dark:text-white">Alur persetujuan periode</h2>
-                <p className="mt-1 text-sm text-slate-500">Hitung snapshot → review → kunci → tandai dibayar. Periode terkunci tidak bisa berubah.</p>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                {!run && <Button type="button" onClick={calculateSnapshot} disabled={isMutating}>Hitung snapshot</Button>}
-                {run?.status === 'draft' && <Button type="button" onClick={() => transitionRun('review')} disabled={isMutating}><FileCheck2 className="h-4 w-4" /> Ajukan review</Button>}
-                {run?.status === 'review' && <Button type="button" variant="outline" onClick={() => transitionRun('reopen')} disabled={isMutating}>Buka kembali</Button>}
-                {run?.status === 'review' && <Button type="button" onClick={() => transitionRun('lock')} disabled={isMutating}><LockKeyhole className="h-4 w-4" /> Kunci periode</Button>}
-                {run?.status === 'locked' && <Button type="button" onClick={() => transitionRun('paid')} disabled={isMutating}><Banknote className="h-4 w-4" /> Tandai dibayar</Button>}
-              </div>
-            </div>
-            {run && (
-              <dl className="mt-5 grid gap-3 text-sm md:grid-cols-2 xl:grid-cols-4">
-                <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-900"><dt className="text-slate-500">Snapshot data</dt><dd className="mt-1 font-semibold">{formatDateTime(run.source_snapshot_at)}</dd></div>
-                <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-900"><dt className="text-slate-500">Dihitung oleh</dt><dd className="mt-1 font-semibold">{run.calculated_by_name || '-'}</dd></div>
-                <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-900"><dt className="text-slate-500">Dikunci</dt><dd className="mt-1 font-semibold">{run.locked_at ? `${run.locked_by_name} · ${formatDateTime(run.locked_at)}` : '-'}</dd></div>
-                <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-900"><dt className="text-slate-500">Dibayar</dt><dd className="mt-1 font-semibold">{run.paid_at ? `${run.paid_by_name} · ${formatDateTime(run.paid_at)}` : '-'}</dd></div>
-              </dl>
-            )}
-          </div>
-
-          {runEvents.length > 0 && (
-            <OperationalTableCard>
-              <div className="border-b border-slate-200 px-5 py-4 dark:border-slate-800"><h2 className="font-bold">Audit trail</h2></div>
-              <div className="divide-y divide-slate-100 dark:divide-slate-800">
-                {runEvents.map((event) => (
-                  <div key={event.id} className="flex flex-col gap-1 px-5 py-3 text-sm sm:flex-row sm:items-center sm:justify-between">
-                    <span><strong>{event.actor_name || 'System'}</strong> · {event.event_type}</span>
-                    <span className="text-slate-500">{formatDateTime(event.created_at)}</span>
-                  </div>
-                ))}
-              </div>
-            </OperationalTableCard>
-          )}
         </TabsContent>
       </Tabs>
     </OperationalPageShell>
