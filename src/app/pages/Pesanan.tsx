@@ -501,7 +501,25 @@ export function Pesanan() {
     };
   }, [missingOrderBranchLookupKey, missingOrderServiceLookupKey, missingOrderUserLookupKey, missingOrderVehicleLookupKey]);
 
-  const statusActions = useOrderStatusActions({ updateOrder, currentUser });
+  const statusActions = useOrderStatusActions({
+    currentUser,
+    updateOrder: async (updated, original) => {
+      if (!isReviewable(original)) return updateOrder(updated);
+      const decision = updated.status;
+      if (!canReviewQc || (decision !== 'processing' && decision !== 'reschedule' && decision !== 'cancelled'))
+        throw Error('Hanya PIC yang dapat mengubah status QC.');
+      if (original.revision == null) throw Error('Muat ulang pesanan sebelum melanjutkan.');
+      return updateOrderPatch(original.id, { status: decision }, {
+        silent: true,
+        qcReview: {
+          revision: original.revision,
+          decision,
+          reason: updated.cancelReason,
+          note: updated.cancelReasonNote || '',
+        },
+      });
+    },
+  });
   const {
     quickStatusChange, quickStatusReason, quickStatusReasonNote,
     setQuickStatusReason, setQuickStatusReasonNote,
@@ -862,13 +880,13 @@ export function Pesanan() {
     if (order.revision == null) throw Error('Muat ulang pesanan sebelum melanjutkan.');
     await updateOrderPatch(order.id, { status: 'done' }, {
       silent: true,
-      qcReview: { revision: order.revision, decision: 'manual', note },
+      qcReview: { revision: order.revision, decision: isReviewable(order) ? 'approve' : 'manual', note },
     });
     toast.success('Pesanan ' + order.id + ' selesai. Status pembayaran tidak berubah.');
   };
 
   const handlePicCompletion = async (order: Order) => {
-    if (!canReviewQc || completingOrderId || !canCompleteManually(order)) return;
+    if (!canReviewQc || completingOrderId || !(isReviewable(order) || canCompleteManually(order))) return;
     if (!hasPaymentPhoto(order)) {
       setManualOrder(order);
       return;
@@ -3031,9 +3049,9 @@ export function Pesanan() {
                             // Resolve Effective Status (Shadow Status from photos._status)
                             const rawStatus = order.status;
                             const customStatus = order.photos?._status;
-                            const effectiveStatus = customStatus && (rawStatus === 'processing' || rawStatus === 'pending') 
-                                ? customStatus 
-                                : rawStatus;
+                            const reviewing = isReviewable(order);
+                            const shadow = (rawStatus === 'processing' || rawStatus === 'pending') && customStatus;
+                            const effectiveStatus = reviewing ? 'qc' : shadow || rawStatus;
                             
                             const reasonSummary = getStatusReasonSummary(order, effectiveStatus);
 
@@ -3043,7 +3061,7 @@ export function Pesanan() {
                                     <div className={`inline-flex items-center px-2.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider border ${getStatusBadgeVariant(effectiveStatus)}`}>
                                         {getStatusLabel(effectiveStatus)}
                                     </div>
-                                    {hasPermission('order.status.edit') && !isOrderLocked(order.status) && (
+                                    {hasPermission('order.status.edit') && !isOrderLocked(order.status) && (!reviewing || canReviewQc) && (
                                     <DropdownMenu>
                                         <DropdownMenuTrigger asChild>
                                         <Button aria-label="Ubah status pesanan" disabled={completingOrderId === order.id} variant="ghost" size="icon" className="h-6 w-6 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-slate-600">
@@ -3052,21 +3070,22 @@ export function Pesanan() {
                                         </DropdownMenuTrigger>
                                         <DropdownMenuContent align="center" className="bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 min-w-[160px] p-1">
                                             {[
-                                            { value: 'pending', label: 'Terjadwal' },
-                                            ...(canReviewQc && isReviewable(order) ? [{ value: 'review', label: 'Periksa QC' }] : []),
+                                            ...(reviewing ? [
+                                              { value: 'review', label: 'Periksa QC' },
+                                              { value: 'complete', label: 'Selesai' },
+                                            ] : [{ value: 'pending', label: 'Terjadwal' }]),
                                             { value: 'reschedule', label: 'Jadwal Ulang' },
                                             { value: 'cancelled', label: 'Cancel' },
                                             { value: 'processing', label: 'Proses' },
-                                            ...(canReviewQc && canCompleteManually(order) ? [{ value: 'manual', label: 'Selesai' }] : []),
+                                            ...(canReviewQc && canCompleteManually(order) ? [{ value: 'complete', label: 'Selesai' }] : []),
                                             ].map((status) => {
-                                            const isDisabled = (isReviewable(order) && status.value !== 'review') ||
-                                              (status.value === 'manual' && completingOrderId !== null);
+                                            const isDisabled = status.value === 'complete' && completingOrderId !== null;
                                             return (
                                                 <DropdownMenuItem 
                                                 key={status.value}
                                                 disabled={isDisabled}
                                                 onClick={() => {
-                                                    if (status.value === 'manual') return void handlePicCompletion(order);
+                                                    if (status.value === 'complete') return void handlePicCompletion(order);
                                                     if (status.value === 'review') return handleOpenPhotoViewer(order);
                                                     void handleInlineStatusChange(order, status.value as Order['status']);
                                                 }}
@@ -3075,8 +3094,8 @@ export function Pesanan() {
                                                 }`}
                                                 >
                                                     <div className="flex items-center justify-between w-full">
-                                                    <span className={order.status === status.value ? 'font-medium' : ''}>{status.label}</span>
-                                                    {order.status === status.value && <CheckCircle2 className="w-4 h-4 text-slate-600 dark:text-slate-400" />}
+                                                    <span className={effectiveStatus === status.value ? 'font-medium' : ''}>{status.label}</span>
+                                                    {effectiveStatus === status.value && <CheckCircle2 className="w-4 h-4 text-slate-600 dark:text-slate-400" />}
                                                     </div>
                                                 </DropdownMenuItem>
                                             );
@@ -3476,7 +3495,12 @@ export function Pesanan() {
                             )}
                         </div>
 
-                        {canReviewQc && canCompleteManually(order) && (
+                        {canReviewQc && isReviewable(order) && (
+                          <Button size="sm" variant="outline" className="w-full" onClick={() => handleOpenPhotoViewer(order)}>
+                            Periksa QC
+                          </Button>
+                        )}
+                        {canReviewQc && (isReviewable(order) || canCompleteManually(order)) && (
                           <Button size="sm" variant="outline" className="w-full" disabled={completingOrderId !== null}
                             onClick={() => void handlePicCompletion(order)}>
                             <CheckCircle2 className="h-4 w-4" /> {completingOrderId === order.id ? 'Menyimpan…' : 'Selesai'}
@@ -3760,6 +3784,11 @@ export function Pesanan() {
         <OrderPhotoViewerDialog
           order={photoViewerOrder}
           onReview={canReviewQc ? async (order, decision, note) => {
+            if (decision === 'approve' && !hasPaymentPhoto(order)) {
+              handleClosePhotoViewer();
+              setManualOrder(order);
+              return;
+            }
             if (order.revision == null) throw Error('Muat ulang pesanan untuk memeriksa QC.');
             await updateOrderPatch(order.id, { status: decision === 'approve' ? 'done' : 'qc' }, {
               silent: true, qcReview: { revision: order.revision, decision, note },

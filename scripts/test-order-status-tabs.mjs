@@ -21,7 +21,7 @@ const fixture = `
       status: i < 27 && !window.allPending ? statuses[i%statuses.length] : 'pending',
       serviceDate:i<27?day:'2020-01-01', serviceTime:'08:00', leadDate:day, paymentStatus:'unpaid',
       paymentType:i===2 || i===9 ? 'Cash' : 'Transfer', paymentMethodId:i===5?'qr':undefined,
-      photos:[1,2,5,9].includes(i)
+      photos:[1,2,3,5,9].includes(i)
         ? {payment:['https://storage.example.test/pay/123.jpg'],paymentDeleted:i===9}
         : {after:['https://storage.example.test/after/123.jpg']},
       cancelReason:'Test'
@@ -161,6 +161,9 @@ try {
     };
     const permitted = role === 'Admin PIC' && !omit;
     assert.equal((await menu(0)).includes('Selesai'),permitted);
+    if (!permitted) {
+      assert.equal(await page.$('[data-order-id="TEST-3"] button[aria-label="Ubah status pesanan"]'), null);
+    }
     if (permitted) {
       const done = (await page.$$('[role="menuitem"]')).at(-1);
       await done.click();
@@ -193,9 +196,44 @@ try {
       await page.click('[role="alertdialog"] button:first-of-type');
       await page.waitForSelector('[role="alertdialog"]',{hidden:true});
       const qc = await menu(3);
-      assert.ok(qc.includes('Periksa QC') && !qc.includes('Selesai'));
-      await page.keyboard.press('Escape');
-      await page.waitForSelector('[role="menu"]',{hidden:true});
+      assert.deepEqual(qc,['Periksa QC','Selesai','Jadwal Ulang','Cancel','Proses']);
+      assert.equal(await page.$$eval('[role="menuitem"][aria-disabled="true"]',els=>els.length),0);
+      const pickQc = async label => {
+        await (await page.$$('[role="menuitem"]'))[qc.indexOf(label)].click();
+        await page.waitForSelector('[role="menu"]',{hidden:true});
+      };
+      await pickQc('Selesai');
+      assert.equal(await page.$('#manual-order-reason'),null);
+      assert.deepEqual(await page.evaluate(()=>window.saves.at(-1)), {
+        id:'TEST-3',patch:{status:'done'},options:{silent:true,qcReview:{revision:7,decision:'approve',note:''}}
+      });
+      assert.deepEqual(await menu(4),qc);
+      await pickQc('Selesai');
+      await page.waitForSelector('#manual-order-reason');
+      assert.ok(await page.$eval(confirm,el=>el.disabled));
+      await page.type('#manual-order-reason','Diterima via WA');
+      await page.waitForFunction(()=>document.querySelector('[role="alertdialog"]').getAnimations().every(a=>a.playState!=='running'));
+      await page.click(confirm);
+      await page.waitForSelector('[role="alertdialog"]',{hidden:true});
+      assert.deepEqual(await page.evaluate(()=>window.saves.at(-1)), {
+        id:'TEST-4',patch:{status:'done'},options:{silent:true,qcReview:{revision:7,decision:'approve',note:'Diterima via WA'}}
+      });
+      await menu(4);
+      await pickQc('Periksa QC');
+      const checked = '.orderReviewDialog input[type="checkbox"]';
+      await page.waitForSelector(checked);
+      await page.$eval(checked,el=>el.click());
+      await page.waitForSelector('.orderReviewDialog fieldset button:last-child:enabled');
+      await page.$eval('.orderReviewDialog fieldset button:last-child',el=>el.click());
+      await page.waitForSelector('#manual-order-reason');
+      assert.ok(await page.$eval(confirm,el=>el.disabled));
+      await page.waitForFunction(()=>document.querySelector('[role="alertdialog"]').getAnimations().every(a=>a.playState!=='running'));
+      await page.click('[role="alertdialog"] button:first-of-type');
+      await page.waitForSelector('[role="alertdialog"]',{hidden:true});
+      assert.equal(await page.evaluate(()=>window.saves.length),6);
+      await menu(3);
+      await pickQc('Proses');
+      assert.equal(await page.evaluate(()=>window.saves.at(-1).options.qcReview.decision),'processing');
       await page.setViewport({width:390,height:844,hasTouch:true});
       await page.waitForSelector('.orderMobileCard');
       await page.tap('.orderMobileCard .uiButton.w-full');
@@ -204,14 +242,17 @@ try {
       await page.waitForFunction(()=>document.querySelector('[role="alertdialog"]').getAnimations().every(a=>a.playState!=='running'));
       await page.click('[role="alertdialog"] button:first-of-type');
       await page.waitForSelector('[role="alertdialog"]',{hidden:true});
-      assert.equal(await page.evaluate(()=>window.saves.length),4);
+      assert.equal(await page.evaluate(()=>window.saves.length),7);
       await (await page.$$('.orderMobileCard .uiButton.w-full'))[1].tap();
-      await page.waitForFunction(()=>window.saves.length===5);
+      await page.waitForFunction(()=>window.saves.length===8);
       assert.equal(await page.evaluate(()=>window.saves.at(-1).id),'TEST-1');
+      await (await page.$$('.orderMobileCard .uiButton.w-full'))[4].tap();
+      await page.waitForFunction(()=>window.saves.length===9);
+      assert.equal(await page.evaluate(()=>window.saves.at(-1).options.qcReview.decision),'approve');
     }
     await page.close();
   }
-  console.log('PASS manual PIC desktop, phone, mandatory reason, cancel, role, permission and normal QC');
+  console.log('PASS PIC desktop and phone, proof, mandatory reason, cancel, permissions, direct and detailed QC');
   times.sort((a,b) => a-b);
   console.log('PASS 9 status tabs, exact rows, empty results, no order reload, drag, touch and keyboard');
   const middle = times.length / 2;

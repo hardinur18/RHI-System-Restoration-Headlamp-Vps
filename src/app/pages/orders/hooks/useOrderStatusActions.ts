@@ -5,9 +5,10 @@ import { isReasonRequiredStatus } from '../cancelReasonOptions';
 import { getOrderCrudErrorMessage } from '../orderCrudErrors';
 import { getStatusLabel } from '../orderHelpers';
 import { logActivity } from '@/app/services/auditService';
+import { isReviewable } from '../../../data/visitPolicy';
 
 interface UseOrderStatusActionsParams {
-  updateOrder: (order: Order) => Promise<unknown> | unknown;
+  updateOrder: (order: Order, previousOrder: Order) => Promise<unknown> | unknown;
   currentUser: User | null;
 }
 
@@ -77,7 +78,7 @@ export function useOrderStatusActions({
   }, []);
 
   const handleInlineStatusChange = useCallback(async (order: Order, nextStatus: Order['status']) => {
-    if (order.status === nextStatus) return;
+    if (order.status === nextStatus && !isReviewable(order)) return;
 
     if (isReasonRequiredStatus(nextStatus)) {
       openQuickStatusChange(order, nextStatus as Extract<Order['status'], 'cancelled' | 'reschedule'>);
@@ -85,7 +86,7 @@ export function useOrderStatusActions({
     }
 
     try {
-      await updateOrder(buildStatusUpdatePayload(order, nextStatus));
+      await updateOrder(buildStatusUpdatePayload(order, nextStatus), order);
       toast.success(`Status diperbarui menjadi ${getStatusLabel(nextStatus)}`);
       if (currentUser) {
         logActivity(
@@ -126,6 +127,7 @@ export function useOrderStatusActions({
           quickStatusReason,
           quickStatusReasonNote,
         ),
+        quickStatusChange.order,
       );
       toast.success(`Status diperbarui menjadi ${getStatusLabel(quickStatusChange.nextStatus)}`);
       if (currentUser) {

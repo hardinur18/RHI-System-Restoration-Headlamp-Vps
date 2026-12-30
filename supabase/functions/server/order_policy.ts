@@ -22,61 +22,57 @@ export function orderWrite(old: Row | null, input: Row, actor?: RequesterAccessC
       return { error: 'Hanya PIC yang dapat memvalidasi QC.', code: 403 };
     }
     if (!old || revision == null || revision !== old.revision) return conflict;
-    if (qcReview?.decision === 'manual') {
-      if (!canCompleteManually(old)) return conflict;
-      const withPaymentPhoto = hasPaymentPhoto(old);
-      const reason = typeof qcReview.note === 'string' ? qcReview.note.trim() : '';
-      if (!withPaymentPhoto && !reason)
-        return { error: 'Bukti pembayaran belum tersedia. Isi alasan penyelesaian.', code: 422 };
-      if (reason && qcReview.note.length > 500)
-        return { error: 'Alasan maksimal 500 karakter.', code: 422 };
-      // Keep a server-generated audit note for one-click completion, without marking the order paid.
-      const note = reason || 'Foto bukti pembayaran terlampir (catatan otomatis).';
-      const photos = { ...old.photos };
-      delete photos._status;
-      const at = new Date().toISOString();
-      // Only use the stored row. Payment data and the identity of the PIC never come from the form.
-      return {
-        patch: {
-          status: 'done',
-          photos,
-          payload: {
-            ...old.payload,
-            technicianStatus: 'done',
-            qcReview: { decision: 'manual', note, withPaymentPhoto, by: actor.authUser.id, at, revision },
-          },
-        },
-      };
-    }
-    if (!isReviewable(old)) return conflict;
-    const approve = qcReview?.decision === 'approve';
-    if (
-      !approve &&
-      (qcReview?.decision !== 'correct' ||
-        typeof qcReview.note !== 'string' ||
-        !qcReview.note.trim() ||
-        qcReview.note.length > 500)
-    )
-      return { error: 'Tuliskan bagian yang perlu diperbaiki.', code: 422 };
-    const status = approve ? 'done' : 'qc';
+    const action = qcReview?.decision;
+    if (action === 'manual' ? !canCompleteManually(old) : !isReviewable(old)) return conflict;
+
+    // Only the persisted order, authenticated PIC and reviewed revision can supply these fields.
     const photos = { ...old.photos };
     delete photos._status;
-    return {
+    const note = typeof qcReview?.note === 'string' ? qcReview.note.trim() : '';
+    if (note.length > 500) return { error: 'Catatan maksimal 500 karakter.', code: 422 };
+    const audit = { by: actor.authUser.id, at: new Date().toISOString(), revision };
+    const change = (status: string, review: Row, fields: Row = {}): Decision => ({
       patch: {
+        ...fields,
         status,
         photos,
         payload: {
           ...old.payload,
-          technicianStatus: status,
-          qcReview: {
-            by: actor.authUser.id,
-            at: new Date().toISOString(),
-            decision: approve ? 'approved' : 'correction',
-            note: approve ? '' : qcReview.note.trim(),
-          },
+          technicianStatus: status === 'processing' ? 'working' : status,
+          qcReview: { ...audit, ...review },
         },
       },
-    };
+    });
+    if (action === 'manual' || action === 'approve') {
+      const withPaymentPhoto = hasPaymentPhoto(old);
+      if (!withPaymentPhoto && !note)
+        return { error: 'Bukti pembayaran belum tersedia. Isi alasan penyelesaian.', code: 422 };
+      return change('done', {
+        decision: action === 'approve' ? 'approved' : 'manual',
+        note: note || 'Foto bukti pembayaran terlampir (catatan otomatis).',
+        withPaymentPhoto,
+      });
+    }
+    if (action === 'correct') {
+      if (!note) return { error: 'Tuliskan bagian yang perlu diperbaiki.', code: 422 };
+      return change('qc', { decision: 'correction', note });
+    }
+    if (action === 'processing')
+      return change(action, { decision: action }, { cancel_reason: null, cancel_reason_note: null });
+    if (action === 'cancelled' || action === 'reschedule') {
+      const reason = typeof qcReview.reason === 'string' ? qcReview.reason.trim() : '';
+      if (!reason || reason.length > 500 || (reason === 'Lainnya' && !note))
+        return { error: 'Lengkapi alasan perubahan status.', code: 422 };
+      return change(action, { decision: action, reason }, {
+        cancel_reason: reason,
+        cancel_reason_note: reason === 'Lainnya' ? note : null,
+        is_followed_up: false,
+        followed_up_at: null,
+        followed_up_by: null,
+        follow_up_note: null,
+      });
+    }
+    return { error: 'Tindakan QC tidak valid.', code: 422 };
   }
   const next = { ...old, ...patch };
   const previous = old && visitStatus(old);

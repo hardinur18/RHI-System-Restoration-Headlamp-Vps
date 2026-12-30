@@ -320,6 +320,7 @@ export function registerAppDataRoutes(app: Hono, deps: RegisterAppDataRoutesDepe
       }
 
       let expected: string | undefined;
+      let auditDetail = `Updated ${type} ${id}`;
       if (config.table === 'orders') {
         if (!payload || Array.isArray(payload) || typeof payload !== 'object') return c.json({error:'Pesanan tidak valid.'}, 400);
         const existing = await deps.supabase.from('orders')
@@ -329,6 +330,9 @@ export function registerAppDataRoutes(app: Hono, deps: RegisterAppDataRoutesDepe
         if ('error' in decision) return c.json({error:decision.error}, decision.code);
         payload = decision.patch;
         expected = String(existing.data.revision);
+        const review = decision.patch.payload?.qcReview;
+        if (decision.patch.status === 'done' && review?.decision === 'approved' && review.revision === existing.data.revision)
+          auditDetail = `QC disetujui PIC untuk pesanan ${id}. ${review.note}`;
       }
       const write = (row: AppDataPayload) => {
         let query = deps.supabase.from(config.table).update(row).eq("id", id);
@@ -349,7 +353,7 @@ export function registerAppDataRoutes(app: Hono, deps: RegisterAppDataRoutesDepe
       const actor = auth.requester?.actorName || "System";
       deps.runBackgroundTask(
         `audit update ${type}`,
-        deps.logActivity(actor, `Update ${type}`, `Updated ${type} ${id}`, "System"),
+        deps.logActivity(actor, `Update ${type}`, auditDetail, "System"),
       );
 
       return c.json({ row: data });

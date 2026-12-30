@@ -219,7 +219,7 @@ try {
     permissions: new Set(['order.status.edit', 'order.status.mark_done']),
   };
   const review = { revision: 4, qcReview: { decision: 'approve' } };
-  const submitted = { ...qc, revision: 4 };
+  const submitted = { ...qc, revision: 4, photos: { ...qc.photos, payment: ['https://storage.example.test/payment.jpg'] } };
   for (const role of ['CS', 'Teknisi', 'Owner', 'Super Admin', 'Finance']) {
     assert.equal(orderWrite(submitted, review, { ...actor, role }).code, 403);
     assert.equal(orderWrite(submitted, { status: 'done', revision: 4 }, { ...actor, role }).code, 403);
@@ -238,6 +238,42 @@ try {
     orderWrite({ ...submitted, status: 'done' }, { payment_status: 'paid' }, actor).patch.payment_status,
     'paid',
   );
+  const missing = { ...submitted, photos: { ...submitted.photos, paymentDeleted: true } };
+  assert.equal(orderWrite(missing, { ...review, photos: submitted.photos }, actor).code, 422);
+  for (const note of ['', '   ', 'x'.repeat(501)]) {
+    assert.equal(orderWrite(missing, {revision:4,qcReview:{decision:'approve',note}}, actor).code,422);
+  }
+  const explained = orderWrite(missing, {revision:4,qcReview:{decision:'approve',note:' Verifikasi via WA '}}, actor).patch;
+  assert.equal(explained.payload.qcReview.note,'Verifikasi via WA');
+  assert.equal(explained.payload.qcReview.withPaymentPhoto,false);
+  const approved = orderWrite(submitted, {...review, payment_status:'paid'}, actor).patch;
+  assert.equal(approved.payload.qcReview.decision,'approved');
+  assert.equal(approved.payload.qcReview.by,'pic');
+  assert.equal(approved.payload.qcReview.revision,4);
+  assert.ok(Date.parse(approved.payload.qcReview.at));
+  assert.equal(approved.payload.qcReview.withPaymentPhoto,true);
+  assert.equal(approved.payment_status,undefined);
+  assert.deepEqual(approved.photos.payment,submitted.photos.payment);
+  for (const decision of ['processing','reschedule','cancelled']) {
+    const input = {revision:4,qcReview:{decision,reason:'Lainnya',note:'Permintaan pelanggan'}};
+    assert.equal(orderWrite(submitted, input, {...actor,role:'CS'}).code,403);
+    assert.equal(orderWrite(submitted, {...input,revision:3}, actor).code,409);
+    assert.equal(orderWrite({...submitted,status:'done'}, input, actor).code,409);
+    const result = orderWrite({...submitted,status:'processing',payload:{technicianStatus:'qc'}}, input, actor).patch;
+    assert.equal(result.status,decision);
+    assert.equal(result.payload.technicianStatus,decision==='processing'?'working':decision);
+    assert.equal(result.photos._status,undefined);
+    assert.equal(result.payment_status,undefined);
+    if (decision!=='processing') {
+      assert.equal(result.cancel_reason_note,'Permintaan pelanggan');
+      assert.equal(result.is_followed_up,false);
+      for (const reason of ['', 'Lainnya'])
+        assert.equal(orderWrite(submitted,{revision:4,qcReview:{decision,reason}},actor).code,422);
+    }
+  }
+  assert.equal(orderWrite(submitted,{revision:4,qcReview:{decision:'pending'}},actor).code,422);
+  assert.equal(orderWrite(submitted,{revision:4,status:'cancelled'},actor).code,409);
+  console.log('PASS PIC approval, stored proof, mandatory reason, QC transitions and revision guard');
   const correction = orderWrite(
     submitted,
     { revision: 4, qcReview: { decision: 'correct', note: 'Foto buram' } },
@@ -283,10 +319,11 @@ try {
       saveOrder = handler;
     },
   };
+  const orderLogs = [];
   let dbOrder = submitted;
   registerAppDataRoutes(app, {
     requireAuthorizedRequester: async () => ({ requester: acting }),
-    logActivity: async () => {},
+    logActivity: async (...args) => { orderLogs.push(args); },
     runBackgroundTask() {},
     getHttpErrorStatus: () => 500,
     supabase: {
@@ -329,6 +366,8 @@ try {
   race = false;
   assert.equal((await saveOrder(requestOrder(review))).data.row.status, 'done');
   assert.equal((await saveOrder(requestOrder(review))).status, 409);
+  assert.equal(orderLogs.length,1);
+  assert.match(orderLogs[0][2],/QC disetujui PIC/);
   const manual = { revision: 4, qcReview: { decision: 'manual', note: '  Bukti diterima melalui WA  ' } };
   const active = { ...submitted, status: 'working', payment_status: 'unpaid', photos: { payment: ['proof'] } };
   for (const role of ['Owner', 'Super Admin', 'CS', 'Teknisi', 'Finance'])
