@@ -183,7 +183,7 @@ import { toast } from 'sonner';
 
 type MutationOptions = {
   expectedRevision?: number;
-  qcReview?: { revision: number; decision: "approve" | "correct"; note: string };
+  qcReview?: { revision: number; decision: "approve" | "correct" | "manual"; note: string };
   silent?: boolean;
   throwOnError?: boolean;
   skipFreshScheduleValidation?: boolean;

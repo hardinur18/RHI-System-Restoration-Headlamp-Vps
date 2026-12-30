@@ -38,3 +38,8 @@ export function isReviewable(order: { status?: unknown; payload?: any; photos?: 
 export function isInProgress(order: { status?: unknown; payload?: any; photos?: any }) {
   return ['otw', 'working'].includes(visitStatus(order));
 }
+
+// Only active visits without a submitted QC report can use the PIC exception.
+export function canCompleteManually(order: Parameters<typeof visitStatus>[0]) {
+  return ['pending', 'otw', 'working'].includes(visitStatus(order));
+}

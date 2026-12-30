@@ -9,21 +9,22 @@ const fixture = `
   const day = new Date().toLocaleDateString('sv-SE');
   const statuses = ['pending','otw','working','qc','teknisi_completed','processing','done','reschedule','cancelled'];
   const data = {
-    currentRole:'Owner', currentUser:{id:'qa',role:'Owner',name:'QA'},
+    currentRole:window.testRole || 'Owner', currentUser:{id:'qa',role:window.testRole || 'Owner',name:'QA'},
+    updateOrderPatch:async (id, patch, options) => {window.saves.push({id,patch,options});},
     users:Array.from({length:20}, (_,i)=>({id:'t'+i,name:'Teknisi '+i,status:'active',role:'Teknisi'})),
     services:[], vehicles:[], branches:[], activeBranches:[], areas:[], payments:[], waTemplates:[],
     leads:[], platforms:[], subChannels:[], cancelReasons:[], technicianSchedules:[], prospectBookings:[],
     adAccounts:[], adAccountAssignments:[], adAccountOwnerAssignments:[],
     isOrdersLoading:false, ensureOrdersForDateRange:async()=>{window.loads++},
     orders:Array.from({length:10000},(_,i)=>({
-      id:'TEST-'+i,customerName:'Test '+i,customerPhone:'',address:'Test',price:100, units:1,
+      revision:7,id:'TEST-'+i,customerName:'Test '+i,customerPhone:'',address:'Test',price:100, units:1,
       status: i < 27 && !window.allPending ? statuses[i%statuses.length] : 'pending',
       serviceDate:i<27?day:'2020-01-01', serviceTime:'08:00', leadDate:day, paymentStatus:'unpaid',
       cancelReason:'Test'
     }))
   };
   export const useMasterData=()=>data;
-  export const usePermissions=()=>({hasPermission:()=>true,isOrderLocked:()=>false});
+  export const usePermissions=()=>({hasPermission:key=>key!==window.omitPermission,isOrderLocked:()=>false});
   export const PendingVisitChanges=()=>null;
   export const rhiVpsClient={rpc:async()=>({data:[],error:null})};
 `;
@@ -138,6 +139,52 @@ try {
     assert.deepEqual(errors, []);
     await p.close();
   }
+  for (const [role, omit] of [['Owner',null],['Admin PIC','order.status.mark_done'],['Admin PIC',null]]) {
+    const page = await browser.newPage();
+    page.setDefaultTimeout(5000);
+    await page.setRequestInterception(true);
+    page.on('request', r => r.abort());
+    await page.setViewport({width:1350,height:870,hasTouch:true});
+    await page.setContent('<style>'+css+'</style><div id="root"></div>');
+    await page.evaluate((r,o) => { window.testRole=r; window.omitPermission=o; window.saves=[]; },role,omit);
+    await page.addScriptTag({content:out.outputFiles[0].text});
+    const menu = async index => {
+      const selector = '[data-order-id="TEST-'+index+'"] button[aria-label="Ubah status pesanan"]';
+      await page.waitForSelector(selector);
+      await page.click(selector);
+      await page.waitForSelector('[role="menuitem"]');
+      return page.$$eval('[role="menuitem"]', els => els.map(el=>el.innerText.trim()));
+    };
+    const permitted = role === 'Admin PIC' && !omit;
+    assert.equal((await menu(0)).includes('Selesai'),permitted);
+    if (permitted) {
+      const done = (await page.$$('[role="menuitem"]')).at(-1);
+      await done.click();
+      await page.waitForSelector('#manual-order-reason');
+      const confirm = '[role="alertdialog"] button:last-child';
+      await page.type('#manual-order-reason','   ');
+      assert.ok(await page.$eval(confirm, el => el.disabled));
+      await page.type('#manual-order-reason','Bukti via WA');
+      await page.waitForSelector(confirm+':enabled');
+      await page.click(confirm);
+      await page.waitForSelector('[role="alertdialog"]',{hidden:true});
+      assert.deepEqual(await page.evaluate(()=>window.saves), [{
+        id:'TEST-0',patch:{status:'done'},options:{silent:true,qcReview:{revision:7,decision:'manual',note:'Bukti via WA'}}
+      }]);
+      const qc = await menu(3);
+      assert.ok(qc.includes('Periksa QC') && !qc.includes('Selesai'));
+      await page.keyboard.press('Escape');
+      await page.waitForSelector('[role="menu"]',{hidden:true});
+      await page.setViewport({width:390,height:844,hasTouch:true});
+      await page.waitForSelector('.orderMobileCard');
+      await page.tap('.orderMobileCard .uiButton.w-full');
+      await page.waitForSelector('#manual-order-reason');
+      await page.keyboard.press('Escape');
+      assert.equal(await page.evaluate(()=>window.saves.length),1);
+    }
+    await page.close();
+  }
+  console.log('PASS manual PIC desktop, phone, mandatory reason, cancel, role, permission and normal QC');
   times.sort((a,b) => a-b);
   console.log('PASS 9 status tabs, exact rows, empty results, no order reload, drag, touch and keyboard');
   const middle = times.length / 2;

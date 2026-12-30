@@ -1,5 +1,6 @@
 import { PendingVisitChanges } from './orders/PendingVisitChanges';
-import { isReviewable } from '../data/visitPolicy';
+import { canCompleteManually, isReviewable } from '../data/visitPolicy';
+import { ManualCompletionDialog } from './orders/ManualCompletionDialog';
 import { useMediaQuery } from '../hooks/use-media-query';
 import './orders/order-filters.css';
 import { useRescheduleQueue } from './orders/useRescheduleQueue';
@@ -700,6 +701,7 @@ export function Pesanan() {
   const [detailOrder, setDetailOrder] = useState<Order | null>(null);
   const [isPaymentDialogOpen, setIsPaymentDialogOpen] = useState(false);
   const [paymentOrder, setPaymentOrder] = useState<Order | null>(null);
+  const [manualOrder, setManualOrder] = useState<Order | null>(null);
   const [photoViewerOrder, setPhotoViewerOrder] = useState<Order | null>(null);
   const [photoViewerTab, setPhotoViewerTab] = useState<OrderDocumentationKey>('before');
   const [expandedPhotoTabs, setExpandedPhotoTabs] = useState<Partial<Record<OrderDocumentationKey, boolean>>>({});
@@ -3018,7 +3020,7 @@ export function Pesanan() {
                                     {hasPermission('order.status.edit') && !isOrderLocked(order.status) && (
                                     <DropdownMenu>
                                         <DropdownMenuTrigger asChild>
-                                        <Button variant="ghost" size="icon" className="h-6 w-6 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-slate-600">
+                                        <Button aria-label="Ubah status pesanan" variant="ghost" size="icon" className="h-6 w-6 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-slate-600">
                                             <ChevronDown className="w-3.5 h-3.5" />
                                         </Button>
                                         </DropdownMenuTrigger>
@@ -3029,6 +3031,7 @@ export function Pesanan() {
                                             { value: 'reschedule', label: 'Jadwal Ulang' },
                                             { value: 'cancelled', label: 'Cancel' },
                                             { value: 'processing', label: 'Proses' },
+                                            ...(canReviewQc && canCompleteManually(order) ? [{ value: 'manual', label: 'Selesai' }] : []),
                                             ].map((status) => {
                                             const isDisabled = isReviewable(order) && status.value !== 'review';
                                             return (
@@ -3036,6 +3039,7 @@ export function Pesanan() {
                                                 key={status.value}
                                                 disabled={isDisabled}
                                                 onClick={() => {
+                                                    if (status.value === 'manual') return setManualOrder(order);
                                                     if (status.value === 'review') return handleOpenPhotoViewer(order);
                                                     void handleInlineStatusChange(order, status.value as Order['status']);
                                                 }}
@@ -3445,6 +3449,11 @@ export function Pesanan() {
                             )}
                         </div>
 
+                        {canReviewQc && canCompleteManually(order) && (
+                          <Button size="sm" variant="outline" className="w-full" onClick={() => setManualOrder(order)}>
+                            <CheckCircle2 className="h-4 w-4" /> Selesai
+                          </Button>
+                        )}
                         {/* Actions Footer */}
                         {canShowOrderActions && (
                             <div className="orderMobileCardFooter mt-3 flex items-center justify-end border-t border-slate-100 pt-3 dark:border-slate-700">
@@ -3709,6 +3718,21 @@ export function Pesanan() {
               order={paymentOrder}
             />
           </React.Suspense>
+        )}
+
+        {canReviewQc && manualOrder && (
+          <ManualCompletionDialog
+            order={manualOrder}
+            onClose={() => setManualOrder(null)}
+            onConfirm={async note => {
+              if (manualOrder.revision == null) throw Error('Muat ulang pesanan sebelum melanjutkan.');
+              await updateOrderPatch(manualOrder.id, { status: 'done' }, {
+                silent: true,
+                qcReview: { revision: manualOrder.revision, decision: 'manual', note },
+              });
+              toast.success('Pesanan selesai. Alasan dan waktu penyelesaian tercatat.');
+            }}
+          />
         )}
 
         {/* Photo Viewer Modal */}

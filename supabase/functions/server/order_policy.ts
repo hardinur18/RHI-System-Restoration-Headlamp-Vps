@@ -1,4 +1,4 @@
-import { isReviewable, visitStatus } from '../../../src/app/data/visitPolicy.ts';
+import { canCompleteManually, isReviewable, visitStatus } from '../../../src/app/data/visitPolicy.ts';
 import type { RequesterAccessContext } from './requester_access.ts';
 
 type Row = Record<string, any>;
@@ -21,7 +21,29 @@ export function orderWrite(old: Row | null, input: Row, actor?: RequesterAccessC
     ) {
       return { error: 'Hanya PIC yang dapat memvalidasi QC.', code: 403 };
     }
-    if (!old || !isReviewable(old) || revision !== old.revision) return conflict;
+    if (!old || revision == null || revision !== old.revision) return conflict;
+    if (qcReview?.decision === 'manual') {
+      if (!canCompleteManually(old)) return conflict;
+      const note = typeof qcReview.note === 'string' ? qcReview.note.trim() : '';
+      if (!note || qcReview.note.length > 500)
+        return { error: 'Isi alasan penyelesaian manual, maksimal 500 karakter.', code: 422 };
+      const photos = { ...old.photos };
+      delete photos._status;
+      const at = new Date().toISOString();
+      // Only use the stored row. Payment data and the identity of the PIC never come from the form.
+      return {
+        patch: {
+          status: 'done',
+          photos,
+          payload: {
+            ...old.payload,
+            technicianStatus: 'done',
+            qcReview: { decision: 'manual', note, by: actor.authUser.id, at, revision },
+          },
+        },
+      };
+    }
+    if (!isReviewable(old)) return conflict;
     const approve = qcReview?.decision === 'approve';
     if (
       !approve &&
@@ -54,7 +76,7 @@ export function orderWrite(old: Row | null, input: Row, actor?: RequesterAccessC
   const next = { ...old, ...patch };
   const previous = old && visitStatus(old);
   if (visitStatus(next) === 'done' && previous !== 'done')
-    return { error: 'Selesai hanya melalui pemeriksaan QC oleh PIC.', code: 403 };
+    return { error: 'Gunakan pemeriksaan QC atau konfirmasi manual oleh PIC.', code: 403 };
   if (previous === 'qc' && visitStatus(next) !== 'qc')
     return { error: 'Pesanan menunggu pemeriksaan PIC.', code: 409 };
   if (isReviewable(next) && previous !== 'qc')

@@ -329,6 +329,27 @@ try {
   race = false;
   assert.equal((await saveOrder(requestOrder(review))).data.row.status, 'done');
   assert.equal((await saveOrder(requestOrder(review))).status, 409);
+  const manual = { revision: 4, qcReview: { decision: 'manual', note: '  Bukti diterima melalui WA  ' } };
+  const active = { ...submitted, status: 'working', payment_status: 'unpaid', photos: { payment: ['proof'] } };
+  for (const role of ['Owner', 'Super Admin', 'CS', 'Teknisi', 'Finance'])
+    assert.equal(orderWrite(active, manual, { ...actor, role }).code, 403);
+  for (const permission of actor.permissions)
+    assert.equal(orderWrite(active, manual, { ...actor, permissions: new Set([permission]) }).code, 403);
+  for (const status of ['qc','teknisi_completed','cancelled','reschedule','done'])
+    assert.equal(orderWrite({ ...active, status }, manual, actor).code, 409);
+  for (const note of ['', '   ', null, 'a'.repeat(501)])
+    assert.equal(orderWrite(active, {revision:4, qcReview:{decision:'manual', note}}, actor).code, 422);
+  for (const status of ['pending','working','otw','processing']) {
+    dbOrder = { ...active, status, payload: {} };
+    const response = await saveOrder(requestOrder({ ...manual, payment_status:'paid' }));
+    assert.equal(response.status,200);
+    assert.equal(dbOrder.status,'done');
+    assert.equal(dbOrder.payment_status,'unpaid');
+    assert.deepEqual(dbOrder.photos.payment,['proof']);
+    assert.equal(dbOrder.payload.qcReview.by,'pic');
+    assert.equal(dbOrder.payload.qcReview.note,'Bukti diterima melalui WA');
+    assert.equal((await saveOrder(requestOrder(manual))).status,409);
+  }
   console.log('PASS registered order endpoints, competing edit and stale review');
   await db.exec(`
     alter table profiles add role text, add status text;
@@ -339,6 +360,31 @@ try {
       add address text, add maps_url text, add lat numeric, add lng numeric, add payload jsonb, add photos jsonb;
   `);
   for (let i = 0; i < 2; i++) await migration('202612291400_visit_changes');
+  await db.exec(`
+    alter table profiles add name text;
+    alter table orders add payment_status text, add payment_type text, add payment_validation text,
+      add payment_method_id text, add finished_at timestamptz;
+    create table audit_logs(user_id uuid,user_name text,user_role text,action text,entity text,entity_id text,details text,metadata jsonb);
+    grant select,update on orders to service_role;
+    grant select on profiles to service_role;
+    grant insert on audit_logs to service_role;
+    insert into orders(id,status,payment_status) values ('manual','pending','unpaid'), ('closed','cancelled','unpaid');
+  `);
+  for (let i=0;i<2;i++) await migration('202612300900_pic_manual_completion');
+  const manualPayload = { qcReview: {decision:'manual', by:'00000000-0000-0000-0000-000000000001', note:'Bukti diterima', revision:0} };
+  const complete = (payload, id='manual', payment='unpaid') => db.query(
+    "update orders set status='done',payload=$1,payment_status=$2 where id=$3", [JSON.stringify(payload),payment,id]);
+  await db.exec('set role service_role');
+  await assert.rejects(complete(manualPayload, 'closed'), /PIC/);
+  await assert.rejects(complete(manualPayload, 'manual', 'paid'), /PIC/);
+  for (const invalid of [{note:'   '},{revision:1},{by:'wrong'}])
+    await assert.rejects(complete({qcReview:{...manualPayload.qcReview,...invalid}}), /PIC/);
+  await complete(manualPayload);
+  await db.exec('reset role');
+  assert.equal((await row("select count(*)::int as n from audit_logs")).n,1);
+  assert.equal((await row("select metadata->>'reason' as reason from audit_logs")).reason,'Bukti diterima');
+  assert.equal((await row("select payment_status from orders where id='manual' and status='done' and finished_at is not null")).payment_status,'unpaid');
+  console.log('PASS manual completion, permission checks, revision, payment and transactional audit');
   await db.exec(`
     insert into orders (id,status,technician_id,service_date,service_time)
       values ('a','pending','tech1','2026-12-29','08:00'),('b','pending','tech1','2026-12-29','10:00');

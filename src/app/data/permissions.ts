@@ -19,7 +19,7 @@ export const PERMISSIONS = definePermissions([
   { key: 'order.delete', label: 'Hapus Pesanan', group: 'Pesanan' },
   { key: 'order.view_details', label: 'Lihat Detail Modal', group: 'Pesanan' },
   { key: 'order.status.edit', label: 'Ubah Status Order', group: 'Pesanan Status' },
-  { key: 'order.status.mark_done', label: 'Ubah Status ke Selesai', group: 'Pesanan Status', description: 'Khusus Admin PIC setelah pemeriksaan QC' },
+  { key: 'order.status.mark_done', label: 'Ubah Status ke Selesai', group: 'Pesanan Status', description: 'Khusus Admin PIC melalui QC atau penyelesaian manual dengan alasan wajib' },
   { key: 'order.status.edit_completed', label: 'Ubah Status (Jika Selesai)', group: 'Pesanan Status', description: 'Izin mengubah status pada pesanan yang sudah Selesai/Done' },
   { key: 'order.payment.view', label: 'Lihat Kolom Pembayaran', group: 'Pesanan Pembayaran' },
   { key: 'order.payment.edit_type', label: 'Ubah Metode Bayar', group: 'Pesanan Pembayaran', description: 'Transfer Bank / QRIS / Cash' },
